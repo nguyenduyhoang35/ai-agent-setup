@@ -116,15 +116,6 @@ it('should not return duplicate items (regression #123)', async () => {
 });
 ```
 
-Then prove the guard and that nothing else broke (see `/fix-issue` step 7):
-
-```bash
-npx create-ai-agent-setup gates run --gate gate.regression-proof --gate gate.no-regression
-```
-
-`gate.regression-proof` passes only if the new test fails on the code before the fix;
-`gate.no-regression` fails if any test that passed on the base branch now fails, is skipped or was deleted.
-
 ### Step 6: Verify End-to-End
 
 ```bash
