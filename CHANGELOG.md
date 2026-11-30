@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Regression gates ([docs/v2/17](docs/v2/17-regression-gates.md)), comparing the working tree with
+  the base commit it starts from, run in a temporary git worktree:
+  - `gate.no-regression`: FAIL when a test that passed on the base now fails, is skipped or no
+    longer runs (each one named; deliberate removals go in `allow`);
+  - `gate.regression-proof`: PASS only when a test fails on the base code with the new tests and
+    passes with the change;
+  - `gate.coverage-no-drop`: FAIL when a coverage metric drops more than 0.5 points.
+- Per-test report readers: JUnit XML, TRX, Jest/Vitest JSON, RSpec JSON, `go test -json`,
+  `cargo test` output, Dart/Flutter JSON; default report commands for every supported stack.
+
+### Changed
+- `/fix-issue` is rewritten: trace to the root cause, failing test first, sweep for the same defect,
+  measure impact, explain blocked actions to the user, prove with the regression gates. `/debug`
+  points to the same gates. Generated files change for these two workflows only.
+
 ## [2.1.1] - 2026-11-26
 
 Re-release. 2.0.0-alpha.0, 2.0.0 and 2.1.0 were removed from npm on 2026-11-25 (21:44 UTC), and npm

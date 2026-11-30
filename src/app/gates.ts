@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { ProjectProfile } from '../core/contracts';
 import { detectProject } from '../core/project-detection';
 import { readManifest, MANIFEST_PATH } from '../installer';
-import { GATES, gateReportErrors, resolveCommand, runGates, renderGateReport, validateGateConfig, type Ecosystem, type GateConfig, type GateReport, type ProjectFacts } from '../quality';
+import { type BaselineCache, GATES, gateReportErrors, resolveCommand, runGates, renderGateReport, validateGateConfig, type Ecosystem, type GateConfig, type GateReport, type ProjectFacts } from '../quality';
 import { Registry, SchemaValidator, validateCatalog } from '../registry';
 import { ensureIgnoredDir, GATES_DIR, newRunId, projectIdentity, projectPath, readJsonLines, runDir, sha256, writeJson } from './run-files';
 
@@ -147,6 +147,18 @@ export function checkedGateReport(report: GateReport, validateSchema: (value: un
   return downgraded;
 }
 
+/** Base-commit measurements of the regression gates, one file per key (git-ignored). */
+function baselineCache(root: string): BaselineCache {
+  const file = (key: string) => join(root, GATES_DIR, 'baselines', `${key}.json`);
+  return {
+    read: (key) => (existsSync(file(key)) ? readFileSync(file(key), 'utf8') : null),
+    write: (key, content) => {
+      mkdirSync(join(ensureIgnoredDir(root, GATES_DIR), 'baselines'), { recursive: true });
+      writeFileSync(file(key), content);
+    },
+  };
+}
+
 /** Runs the gates, stores records, report and history under .ai-agent-setup (git-ignored). */
 export async function runQualityGates(options: GateRunOptions): Promise<GateRunOutcome> {
   const now = options.now ?? (() => new Date());
@@ -179,6 +191,7 @@ export async function runQualityGates(options: GateRunOptions): Promise<GateRunO
       },
       validate: (record) => validator.validate(RECORD_SCHEMA, record),
       now,
+      cache: baselineCache(options.root),
       ...(options.signal ? { signal: options.signal } : {}),
     },
   );

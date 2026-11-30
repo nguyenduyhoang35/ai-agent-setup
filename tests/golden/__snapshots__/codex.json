@@ -105,7 +105,7 @@
   },
   {
     "path": ".agents/skills/debug/SKILL.md",
-    "sha256": "e5bfd96ca4f030afb51c4fb64e393c9fafd2830ac455a6cf9e7a6d4e2e856cd2"
+    "sha256": "f7b94d7a46cbf64e5b9ceeeaa2b91f26a7be9203ba97062837316563ea0d3d7c"
   },
   {
     "path": ".agents/skills/deploy-workflow/SKILL.md",
@@ -121,7 +121,7 @@
   },
   {
     "path": ".agents/skills/fix-issue/SKILL.md",
-    "sha256": "660c88b952c9bd328c43fe10e19cd96f4a400eddbd8b927bf28493cb1c662aa6"
+    "sha256": "9ac8588cac5f22d2775a6db0dcb46098e08444ee923c9702a16f191090318eac"
   },
   {
     "path": ".agents/skills/go-patterns/SKILL.md",
@@ -345,6 +345,6 @@
   },
   {
     "path": "AGENTS.md",
-    "sha256": "e4d6240ae41d3544cce2cd818c5a653db39248c95886ab503ba698cee57fb5c6"
+    "sha256": "10094aa52823a7aea8ccce81d796f03833242a06dabd01739d2988b7b4d7a5b6"
   }
 ]

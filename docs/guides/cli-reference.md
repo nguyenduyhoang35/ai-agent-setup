@@ -57,6 +57,12 @@ Gate commands come from your configuration first, then your `package.json` scrip
 of your stack (see [docs/v2/16](../v2/16-language-packs.md)). A gate with no command, or whose tool is
 missing, is NOT_VERIFIED with the reason and the fix, never PASS.
 
+Regression gates compare the working tree with the commit it starts from (merge base with
+`origin/HEAD`, `main` or `master`; `gates["<id>"].base` to change): `gate.no-regression` (no test that
+passed there fails, is skipped or disappears), `gate.regression-proof` (a test fails before the
+change and passes after it) and `gate.coverage-no-drop`. They are not in any profile; run them with
+`--gate`, or add them to `required` in `gates.json`. See [docs/v2/17](../v2/17-regression-gates.md).
+
 ## Execution runs (preview)
 
 `run <action>` delivers an approved plan to a host CLI and verifies each step with the gates:

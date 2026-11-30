@@ -1,5 +1,7 @@
 import { AUDIT_TOOLS } from './audits';
-import { COVERAGE_ARTIFACTS, NODE_COVERAGE_ARTIFACT, type Ecosystem, type GateDefinition } from './gates';
+import { GIT_REF } from './base-tree';
+import { COVERAGE_ARTIFACTS, NODE_COVERAGE_ARTIFACT, TEST_REPORT_DEFAULTS, type Ecosystem, type GateDefinition } from './gates';
+import { REPORT_DIR } from './report-files';
 
 /** What the engine needs to know about the project to find gate commands. */
 export interface ProjectFacts {
@@ -12,8 +14,18 @@ export interface ProjectFacts {
 }
 
 /** `.ai-agent-setup/gates.json`: per-gate commands and extra required gates (policy can only add). */
+export interface GateEntryConfig {
+  command?: string;
+  timeoutMs?: number;
+  artifact?: string;
+  /** Regression gates: the branch or ref the work starts from (default: origin/HEAD, main, master). */
+  base?: string;
+  /** gate.no-regression: test ids allowed to stop passing (renamed or deleted on purpose); `*` is a wildcard. */
+  allow?: string[];
+}
+
 export interface GateConfig {
-  gates?: Record<string, { command?: string; timeoutMs?: number; artifact?: string }>;
+  gates?: Record<string, GateEntryConfig>;
   required?: string[];
 }
 
@@ -21,6 +33,8 @@ export interface ResolvedCommand {
   command: string | null;
   source: 'config' | 'script' | 'default' | 'built-in' | 'none';
   timeoutMs: number;
+  /** Regression gates: the per-test report the command writes. */
+  artifact?: string;
   /** For `script`: the script's own text in package.json, which is what actually runs. */
   scriptBody?: string;
   /** For `default`: the stack whose default command it is. */
@@ -36,8 +50,40 @@ function scriptCommand(packageManager: string, script: string): string {
   return packageManager === 'yarn' ? `yarn ${script}` : `${packageManager} run ${script}`;
 }
 
+/** The regression gates share one test command: gate.regression-proof falls back to gate.no-regression's. */
+export function gateEntry(definition: GateDefinition, config: GateConfig): GateEntryConfig | undefined {
+  const own = config.gates?.[definition.id];
+  if (definition.check === 'regression-proof') return { ...config.gates?.['gate.no-regression'], ...own };
+  return own;
+}
+
+const NODE_REPORT = `${REPORT_DIR}/test-results.json`;
+
+/** Vitest and Jest write a per-test JSON report when asked; other Node runners need a configured command. */
+function nodeTestReport(facts: ProjectFacts, timeoutMs: number): ResolvedCommand | null {
+  const script = ['test:unit', 'test'].find((name) => facts.scripts[name] !== undefined);
+  if (!script || !facts.nodePackageManager) return null;
+  const body = facts.scripts[script]!;
+  const flags = /\bvitest\b/.test(body) ? `--reporter=json --outputFile=${NODE_REPORT}` : /\bjest\b/.test(body) ? `--json --outputFile=${NODE_REPORT}` : null;
+  if (!flags) return null;
+  const separator = facts.nodePackageManager === 'npm' ? ' --' : '';
+  return { command: `${scriptCommand(facts.nodePackageManager, script)}${separator} ${flags}`, source: 'script', timeoutMs, scriptBody: body, artifact: NODE_REPORT };
+}
+
+function testReportCommand(definition: GateDefinition, facts: ProjectFacts, config: GateConfig): ResolvedCommand {
+  const configured = gateEntry(definition, config);
+  const timeoutMs = configured?.timeoutMs ?? definition.timeoutMs;
+  if (configured?.command) return { command: configured.command, source: 'config', timeoutMs, ...(configured.artifact ? { artifact: configured.artifact } : {}) };
+  const node = facts.ecosystems.includes('node') ? nodeTestReport(facts, timeoutMs) : null;
+  if (node) return node;
+  const ecosystem = facts.ecosystems.find((name) => TEST_REPORT_DEFAULTS[name]);
+  if (ecosystem) return { ...TEST_REPORT_DEFAULTS[ecosystem]!, source: 'default', timeoutMs, ecosystem };
+  return { command: null, source: 'none', timeoutMs };
+}
+
 /** Finds the command for a gate: configuration first, then a known script, then a stack default. */
 export function resolveCommand(definition: GateDefinition, facts: ProjectFacts, config: GateConfig): ResolvedCommand {
+  if (definition.check === 'no-regression' || definition.check === 'regression-proof') return testReportCommand(definition, facts, config);
   const configured = config.gates?.[definition.id];
   const timeoutMs = configured?.timeoutMs ?? definition.timeoutMs;
   if (configured?.command) return { command: configured.command, source: 'config', timeoutMs };
@@ -54,8 +100,22 @@ export function resolveCommand(definition: GateDefinition, facts: ProjectFacts, 
   return { command: null, source: 'none', timeoutMs };
 }
 
+const NODE_RUNNER_HINTS: Array<[RegExp, string]> = [
+  [/\bnode\b.*--test\b/, `node --test --test-reporter=junit --test-reporter-destination=${REPORT_DIR}/junit.xml`],
+  [/\bmocha\b/, `npx mocha --reporter xunit --reporter-option output=${REPORT_DIR}/junit.xml`],
+];
+
+/** Why a regression gate has no test command, with the exact setting to add. */
+function testReportReason(definition: GateDefinition, facts?: ProjectFacts): string {
+  const body = facts?.scripts['test:unit'] ?? facts?.scripts.test ?? '';
+  const hint = NODE_RUNNER_HINTS.find(([pattern]) => pattern.test(body))?.[1];
+  const example = hint ? `{ "command": "${hint}", "artifact": "${REPORT_DIR}/junit.xml" }` : '{ "command": "<test command that writes a report>", "artifact": "<report path>" }';
+  return `no test command that writes a per-test report for this stack; set gates["${definition.id}"] = ${example} in .ai-agent-setup/gates.json (formats read: JUnit XML, TRX, Jest/Vitest JSON, RSpec JSON, go test -json, cargo test output, Dart/Flutter JSON)`;
+}
+
 /** Why a gate has no command, with the fix. */
-export function missingCommandReason(definition: GateDefinition): string {
+export function missingCommandReason(definition: GateDefinition, facts?: ProjectFacts): string {
+  if (definition.check === 'no-regression' || definition.check === 'regression-proof') return testReportReason(definition, facts);
   const scripts = definition.scripts.length ? `add a "${definition.scripts[0]}" script or ` : '';
   if (definition.check === 'dependency-audit') return `no dependency audit for this stack (npm needs package-lock.json; Go: govulncheck, Python: pip-audit, Rust: cargo-audit, Ruby: bundler-audit, PHP: composer audit, .NET: dotnet list package); ${scripts}set gates["${definition.id}"].command in .ai-agent-setup/gates.json`;
   return `no command found; ${scripts}set gates["${definition.id}"].command in .ai-agent-setup/gates.json`;
@@ -81,8 +141,10 @@ export function validateGateConfig(value: unknown): { config: GateConfig; proble
         const ok =
           (item.command === undefined || (typeof item.command === 'string' && item.command.trim() !== '')) &&
           (item.timeoutMs === undefined || (Number.isInteger(item.timeoutMs) && (item.timeoutMs as number) > 0)) &&
-          (item.artifact === undefined || typeof item.artifact === 'string');
-        if (!ok) problems.push(`gates["${id}"]: command must be a non-empty string, timeoutMs a positive integer, artifact a path`);
+          (item.artifact === undefined || typeof item.artifact === 'string') &&
+          (item.base === undefined || (typeof item.base === 'string' && GIT_REF.test(item.base))) &&
+          (item.allow === undefined || (Array.isArray(item.allow) && item.allow.every((entry) => typeof entry === 'string' && entry !== '')));
+        if (!ok) problems.push(`gates["${id}"]: command must be a non-empty string, timeoutMs a positive integer, artifact a path, base a git ref, allow a list of test ids`);
         else config.gates[id] = item;
       }
     }
