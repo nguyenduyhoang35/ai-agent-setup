@@ -65,6 +65,7 @@ const SWITCHES: Record<string, string> = {
   '--changed': 'changed',
   '--decline': 'decline',
   '--kpi': 'kpi',
+  '--all': 'all',
 };
 
 export interface ParsedArgs {
@@ -102,7 +103,9 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
 
   const first = positionals[0];
   const explicit = first !== undefined && (COMMANDS as readonly string[]).includes(first);
-  const command: Command = switches.has('help') ? 'help' : switches.has('version') ? 'version' : explicit ? (first as Command) : 'create';
+  if (switches.has('all') && !switches.has('help')) throw new UsageError('Option --all goes with --help');
+  if (switches.has('help')) return { command: 'help', positionals, values, switches };
+  const command: Command = switches.has('version') ? 'version' : explicit ? (first as Command) : 'create';
   return { command, positionals: explicit ? positionals.slice(1) : positionals, values, switches };
 }
 

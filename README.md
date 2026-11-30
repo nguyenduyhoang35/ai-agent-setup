@@ -93,8 +93,8 @@ code review, and agents for planning, implementation, review and security.
 | `gates run [dir]` | Run the required quality gates and record evidence |
 | `create <name>` | Create a project from a template (Express, NestJS, Next.js, Vite, fullstack, Expo, React Native) |
 
-Planning, impact analysis, execution runs, reports and runtime isolation are in the
-[CLI reference](docs/guides/cli-reference.md), with every option.
+Planning, impact analysis, execution runs, reports and runtime isolation are advanced commands:
+`--help --all` lists them, and the [CLI reference](docs/guides/cli-reference.md) has every option.
 
 ## What gets installed
 
