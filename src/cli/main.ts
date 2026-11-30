@@ -26,6 +26,7 @@ export interface CliIO {
   ask: Ask | null;
 }
 
+/** Everyday commands: what most users need. */
 const HELP = `${BIN} — AI engineering configuration for Claude Code and Codex
 
 Usage:
@@ -36,16 +37,7 @@ Usage:
   ${BIN} update [dir] [options]          Update a V2 installation to this version's catalog (keeps adapters and profile)
   ${BIN} doctor [dir]                    Check an install against its manifest
   ${BIN} rollback [dir] [--force]        Undo the latest install transaction
-  ${BIN} catalog validate [catalog-dir]  Validate a catalog
-  ${BIN} plan "<task>" [options]         Propose a plan: domains, agents, skills, gates, cost (V2.1 preview)
-  ${BIN} explain <plan-id>               Show the explanation of a saved plan
-  ${BIN} impact [files...] [--since ref] What changed files touch: areas, risk, tests, owners
-  ${BIN} gates list|run|history [dir]    Quality gates: support status, run with evidence, history (V2.2)
-  ${BIN} isolation check                 Runtime isolation (W2.2-09): what this platform can enforce
-  ${BIN} report [dir] [--since d] [--json]  Execution report across runs and gate history (W2.2-05)
-  ${BIN} report [dir] --kpi [--since d] [--json]  Every KPI of docs/v2/09 §6, measured or NOT_VERIFIED (W2.2-07)
-  ${BIN} run <action> …                  Execution runs (V2.1 preview): create <plan-id>, approve, deliver,
-                                         event, verify, approve-step, cancel, status <run-id>
+  ${BIN} gates list|run|history [dir]    Quality gates: support status, run with evidence, history
 
 Create options (V1):
   -t, --type <type>        backend, frontend, fullstack, mobile
@@ -65,6 +57,33 @@ Setup / diff options:
       --dry-run            Plan only
   -y, --yes                Apply without asking
 
+Gate options:
+      --gate <ids>         Gates to run in addition to the required ones
+                           (regression gates: gate.no-regression, gate.regression-proof, gate.coverage-no-drop)
+      --skip <ids>         Skip gates (a skipped required gate is NOT_VERIFIED, never PASS)
+      --run <run-id>       Attach the results to an existing run
+  Exit codes: 0 PASS, 1 FAIL, 2 NOT_VERIFIED.
+
+Advanced commands: plan, explain, impact, run, report, isolation, catalog.
+  See them with: ${BIN} --help --all   (or ${BIN} <command> --help)
+
+  -h, --help               Show this help
+  -v, --version            Show the version
+`;
+
+/** Planning, execution runs, reports and isolation: shown with --help --all or <command> --help. */
+const ADVANCED_HELP = `
+Advanced commands:
+  ${BIN} plan "<task>" [options]         Propose a plan: domains, agents, skills, gates, cost (preview)
+  ${BIN} explain <plan-id>               Show the explanation of a saved plan
+  ${BIN} impact [files...] [--since ref] What changed files touch: areas, risk, tests, owners
+  ${BIN} run <action> …                  Execution runs (preview): create <plan-id>, approve, deliver,
+                                         event, verify, approve-step, cancel, status <run-id>
+  ${BIN} report [dir] [--since d] [--json]  Execution report across runs and gate history
+  ${BIN} report [dir] --kpi [--since d] [--json]  Every KPI, measured or NOT_VERIFIED
+  ${BIN} isolation check                 What runtime isolation this platform can enforce
+  ${BIN} catalog validate [catalog-dir]  Validate a catalog
+
 Plan options:
       --project <dir>      Project to plan for (default: current directory)
       --mode <m>           hybrid (default: propose), automatic, manual
@@ -78,12 +97,6 @@ Plan options:
       --since <ref>        Use git changes since a ref
       --json               Print the plan as JSON
 
-Gate options:
-      --gate <ids>         Gates to run in addition to the required ones
-      --skip <ids>         Skip gates (a skipped required gate is NOT_VERIFIED, never PASS)
-      --run <run-id>       Attach the results to an existing run
-  Exit codes: 0 PASS, 1 FAIL, 2 NOT_VERIFIED.
-
 Run options:
       --host <id>          deliver: claude-code or codex (needs the CLI on PATH; --dry-run prints it)
       --timeout <seconds>  deliver: stop the host after this long (default 3600); Ctrl-C cancels
@@ -93,10 +106,15 @@ Run options:
       --pass-env <names>   deliver: extra environment variable names the isolated agent may see (comma-separated)
       --type, --step, --reason, --message, --evidence   event: what the agent reports
       --decline            approve-step: decline instead of approve
-
-  -h, --help               Show this help
-  -v, --version            Show the version
 `;
+
+const ADVANCED_COMMANDS = ['plan', 'explain', 'impact', 'run', 'report', 'isolation', 'catalog'];
+
+/** Everyday help, plus the advanced commands with --all or when asking about one of them. */
+function helpText(args: ParsedArgs): string {
+  const topic = args.positionals[0];
+  return args.switches.has('all') || (topic !== undefined && ADVANCED_COMMANDS.includes(topic)) ? HELP + ADVANCED_HELP : HELP;
+}
 
 function packageVersion(): string {
   return (JSON.parse(readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8')) as { version: string }).version;
@@ -263,7 +281,7 @@ export async function main(argv: readonly string[], io: CliIO): Promise<number> 
     const args = parseArgs(argv);
     switch (args.command) {
       case 'help':
-        io.write(HELP);
+        io.write(helpText(args));
         return 0;
       case 'version':
         io.write(`${BIN} ${packageVersion()}\n`);

@@ -60,6 +60,24 @@ describe('main — general', () => {
     expect((await cli(REPO_ROOT, ['--version'])).out).toBe(`create-ai-agent-setup ${version}\n`);
   });
 
+  it('should keep everyday commands in --help and group the advanced ones under --help --all', async () => {
+    const everyday = (await cli(REPO_ROOT, ['--help'])).out;
+    for (const command of ['create', 'setup', 'diff', 'update', 'doctor', 'rollback', 'gates']) expect(everyday).toContain(`create-ai-agent-setup ${command}`);
+    expect(everyday).toContain('Advanced commands: plan, explain, impact, run, report, isolation, catalog.');
+    expect(everyday).not.toContain('Plan options:');
+
+    for (const argv of [['--help', '--all'], ['plan', '--help'], ['run', '--help']]) {
+      const full = (await cli(REPO_ROOT, argv)).out;
+      expect(full, argv.join(' ')).toContain('Plan options:');
+      expect(full, argv.join(' ')).toContain('Run options:');
+      expect(full, argv.join(' ')).toContain('create-ai-agent-setup isolation check');
+    }
+    expect((await cli(REPO_ROOT, ['setup', '--help'])).out).not.toContain('Plan options:');
+    const misuse = await cli(REPO_ROOT, ['setup', '--all']);
+    expect(misuse.code).toBe(1);
+    expect(misuse.err).toContain('Option --all goes with --help');
+  });
+
   it('should report usage errors with exit 1 and a pointer to --help', async () => {
     const result = await cli(REPO_ROOT, ['plan', '--nope']);
 

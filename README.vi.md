@@ -93,8 +93,8 @@ cùng các agent lập kế hoạch, triển khai, review và bảo mật.
 | `gates run [thư mục]` | Chạy các quality gate bắt buộc và lưu bằng chứng |
 | `create <tên>` | Tạo dự án từ template (Express, NestJS, Next.js, Vite, fullstack, Expo, React Native) |
 
-Lập kế hoạch, phân tích ảnh hưởng, chạy run, báo cáo và cô lập khi chạy agent có trong
-[tham chiếu CLI](docs/guides/cli-reference.md) (tiếng Anh), kèm mọi tuỳ chọn.
+Lập kế hoạch, phân tích ảnh hưởng, chạy run, báo cáo và cô lập khi chạy agent là lệnh nâng cao:
+`--help --all` liệt kê chúng, [tham chiếu CLI](docs/guides/cli-reference.md) (tiếng Anh) có mọi tuỳ chọn.
 
 ## Những gì được cài
 

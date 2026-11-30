@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cargo test` output, Dart/Flutter JSON; default report commands for every supported stack.
 
 ### Changed
+- `--help` lists only the everyday commands (create, setup, diff, update, doctor, rollback, gates);
+  planning, execution runs, reports, isolation and catalog are grouped under `--help --all` (also
+  shown by `<command> --help`). No command or option changed.
 - `profile.strict` requires the three regression gates. A strict project whose tests cannot be
   compared with the base (no base branch, no per-test report) now gets NOT_VERIFIED instead of PASS,
   with the setting to add in the reason.

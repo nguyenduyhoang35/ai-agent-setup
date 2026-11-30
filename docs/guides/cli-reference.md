@@ -1,7 +1,8 @@
 # CLI reference
 
 Every command of `create-ai-agent-setup` (run with `npx create-ai-agent-setup <command>`). The
-everyday commands are in the [README](../../README.md#everyday-commands). Commands marked *preview*
+everyday commands are in the [README](../../README.md#everyday-commands) and in `--help`; the
+advanced ones (planning, runs, reports, isolation, catalog) in `--help --all` or `<command> --help`. Commands marked *preview*
 work and are tested, but their output and options may still change.
 
 ## Project setup
