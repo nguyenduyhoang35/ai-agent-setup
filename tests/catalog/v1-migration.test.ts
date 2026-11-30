@@ -72,7 +72,14 @@ const SKILLS: Array<[source: string, id: string]> = [
   ['.agents/skills/react-native-mobile/SKILL.md', 'skill.react-native-mobile'],
 ];
 
-const v1Commands = readdirSync(join(V1, 'commands')).map((file) => file.replace(/\.md$/, ''));
+/**
+ * V2 rewrote these workflows (regression gates, docs/v2/17). The V1 copies stay as 1.6.1 shipped
+ * them: 1.x downloads `.claude/` from this repository's main branch when it creates a project.
+ */
+const REWRITTEN_IN_V2 = ['debug', 'fix-issue'];
+const v1Commands = readdirSync(join(V1, 'commands'))
+  .map((file) => file.replace(/\.md$/, ''))
+  .filter((name) => !REWRITTEN_IN_V2.includes(name));
 const v1Rules = readdirSync(join(V1, 'rules'))
   .map((file) => file.replace(/\.md$/, ''))
   .filter((name) => name !== 'TIERS' && name !== 'react-native');
@@ -111,6 +118,19 @@ describe('V1 → catalog migration (W2.0-05, docs/v2/07 §2)', () => {
   it.each(v1Commands)('command %s becomes a workflow with the same body', (name) => {
     expect(byId.get(`wf.${name}`)?.entry.kind).toBe('Workflow');
     expect(bodyOf(`wf.${name}`)).toBe(v1Source(`.claude/commands/${name}.md`));
+  });
+
+  it.each(REWRITTEN_IN_V2)('command %s is rewritten in V2 while the V1 copy keeps the 1.x text', (name) => {
+    expect(byId.get(`wf.${name}`)?.entry.kind).toBe('Workflow');
+    expect(bodyOf(`wf.${name}`)).toContain('gate.regression-proof');
+    expect(v1Source(`.claude/commands/${name}.md`)).not.toContain('gate.');
+  });
+
+  it('keeps V2-only commands out of the V1 folder that 1.x downloads', () => {
+    const V2_ONLY = /create-ai-agent-setup\s+(gates|plan|explain|impact|run|report|isolation|setup|diff|update|doctor|rollback|catalog)\b/;
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]));
+    const offenders = walk(V1).filter((file) => file.endsWith('.md') && V2_ONLY.test(readFileSync(file, 'utf8')));
+    expect(offenders).toEqual([]);
   });
 
   it.each(v1Rules)('rule %s keeps its body', (name) => {
