@@ -37,6 +37,9 @@ hoàn tác được.
 - **Kiểm chứng, không hứa suông.** Quality gate chạy chính lệnh build, test, linter, coverage và audit
   thư viện của dự án, rồi lưu bằng chứng. Thứ gì không kiểm được thì báo NOT_VERIFIED, không bao giờ
   báo đạt.
+- **Sửa xong không hỏng lại.** Các gate chống hồi quy so bản đang làm với nhánh nó bắt đầu: test nào
+  đã đạt ở đó thì không được hỏng, bị bỏ qua hay biến mất; bản sửa lỗi phải kèm test hỏng khi chưa
+  sửa; coverage không được tụt.
 
 ## Bắt đầu nhanh
 
@@ -161,6 +164,7 @@ Phiên bản hiện tại có trên [npm](https://www.npmjs.com/package/create-a
 - [Chuyển từ V1](docs/guides/migrating-from-v1.md)
 - [Cô lập khi chạy agent](docs/guides/runtime-isolation.md)
 - [Gói ngôn ngữ và gate](docs/v2/16-language-packs.md)
+- [Gate chống hồi quy](docs/v2/17-regression-gates.md)
 - [Tài liệu thiết kế](docs/v2/README.md): kiến trúc, quyết định, lộ trình và trạng thái
 - [Changelog](CHANGELOG.md)
 

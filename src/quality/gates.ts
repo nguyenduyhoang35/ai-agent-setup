@@ -80,8 +80,32 @@ export const COVERAGE_ARTIFACTS: Partial<Record<Ecosystem, string>> = {
   'simplecov-minitest': 'coverage/.last_run.json',
 };
 
+/**
+ * Test command per stack that writes a per-test report (regression gates); the report is under
+ * REPORT_DIR unless the tool has a fixed place. Node test scripts are handled in resolve.ts.
+ */
+export const TEST_REPORT_DEFAULTS: Partial<Record<Ecosystem, { command: string; artifact: string }>> = {
+  go: { command: 'go test -json ./... > .ai-agent-setup/reports/go-test.json', artifact: '.ai-agent-setup/reports/go-test.json' },
+  rust: { command: 'cargo test --no-fail-fast > .ai-agent-setup/reports/cargo-test.txt', artifact: '.ai-agent-setup/reports/cargo-test.txt' },
+  python: { command: 'pytest -q --junitxml=.ai-agent-setup/reports/junit.xml', artifact: '.ai-agent-setup/reports/junit.xml' },
+  maven: { command: 'mvn -q test -Dmaven.test.failure.ignore=true', artifact: 'target/surefire-reports/TEST-*.xml' },
+  gradle: { command: './gradlew cleanTest test --continue', artifact: 'build/test-results/test/*.xml' },
+  dotnet: { command: 'dotnet test --logger "trx;LogFileName=test.trx" --results-directory .ai-agent-setup/reports', artifact: '.ai-agent-setup/reports/test.trx' },
+  rspec: { command: 'bundle exec rspec --format progress --format json --out .ai-agent-setup/reports/rspec.json', artifact: '.ai-agent-setup/reports/rspec.json' },
+  phpunit: { command: 'vendor/bin/phpunit --log-junit .ai-agent-setup/reports/junit.xml', artifact: '.ai-agent-setup/reports/junit.xml' },
+  pest: { command: 'vendor/bin/pest --log-junit .ai-agent-setup/reports/junit.xml', artifact: '.ai-agent-setup/reports/junit.xml' },
+  swiftpm: { command: 'swift test --parallel --xunit-output .ai-agent-setup/reports/junit.xml', artifact: '.ai-agent-setup/reports/junit.xml' },
+  flutter: { command: 'flutter test --machine > .ai-agent-setup/reports/flutter-test.json', artifact: '.ai-agent-setup/reports/flutter-test.json' },
+  dart: { command: 'dart test --reporter json > .ai-agent-setup/reports/dart-test.json', artifact: '.ai-agent-setup/reports/dart-test.json' },
+  ctest: { command: `${CMAKE_BUILD} && ctest --test-dir build --output-junit junit.xml`, artifact: 'build/junit.xml' },
+};
+
 /** The Istanbul json-summary that Node coverage scripts write. */
 export const NODE_COVERAGE_ARTIFACT = 'coverage/coverage-summary.json';
+
+/** Checks that compare the working tree with the base commit it starts from. */
+export const BASE_CHECKS = ['no-regression', 'regression-proof', 'coverage-drop'] as const;
+export type GateCheck = 'secret-scan' | 'coverage' | 'dependency-audit' | (typeof BASE_CHECKS)[number];
 
 export interface GateDefinition {
   id: string;
@@ -95,7 +119,8 @@ export interface GateDefinition {
   defaults: Partial<Record<Ecosystem, string>>;
   timeoutMs: number;
   /** Built-in check applied after (or instead of) the command. */
-  check?: 'secret-scan' | 'coverage' | 'dependency-audit';
+  check?: GateCheck;
+  /** Coverage: the minimum percentage; coverage-drop: the largest drop allowed, in points. */
   threshold?: number;
   /** Composite gates: the gates that must PASS. */
   requires?: string[];
@@ -162,6 +187,33 @@ export const GATES: readonly GateDefinition[] = [
   // 1.1.0: every metric (statements, branches, functions, lines) must meet the threshold; 1.0.0 checked lines only.
   gate({ id: 'gate.coverage-80', version: '1.1.0', category: 'unit', title: 'Coverage >= 80% (statements, branches, functions, lines)', support: 'built-in', scripts: ['test:coverage', 'coverage'], defaults: COVERAGE_DEFAULTS, check: 'coverage', threshold: 80 }),
   gate({ id: 'gate.coverage-95', version: '1.1.0', category: 'unit', title: 'Coverage >= 95% (statements, branches, functions, lines)', support: 'built-in', scripts: ['test:coverage', 'coverage'], defaults: COVERAGE_DEFAULTS, check: 'coverage', threshold: 95 }),
+  gate({
+    id: 'gate.no-regression',
+    category: 'unit',
+    title: 'No regression: every test that passed on the base branch still passes',
+    support: 'built-in',
+    check: 'no-regression',
+    timeoutMs: 20 * MINUTE,
+  }),
+  gate({
+    id: 'gate.regression-proof',
+    category: 'unit',
+    title: 'Regression proof: a test fails on the code before the fix and passes after it',
+    support: 'built-in',
+    check: 'regression-proof',
+    timeoutMs: 20 * MINUTE,
+  }),
+  gate({
+    id: 'gate.coverage-no-drop',
+    category: 'unit',
+    title: 'Coverage does not drop more than 0.5 points below the base branch',
+    support: 'built-in',
+    scripts: ['test:coverage', 'coverage'],
+    defaults: COVERAGE_DEFAULTS,
+    check: 'coverage-drop',
+    threshold: 0.5,
+    timeoutMs: 20 * MINUTE,
+  }),
   gate({ id: 'gate.performance', category: 'performance', title: 'Performance budget', support: 'project-command', scripts: ['test:perf', 'perf', 'bench'] }),
   gate({ id: 'gate.accessibility', category: 'accessibility', title: 'Accessibility check', support: 'project-command', scripts: ['test:a11y', 'a11y'] }),
   gate({ id: 'gate.documentation', category: 'documentation', title: 'Documentation check', support: 'project-command', scripts: ['docs:check', 'lint:docs'] }),

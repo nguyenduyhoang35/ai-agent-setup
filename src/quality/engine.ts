@@ -1,12 +1,14 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, isAbsolute, join } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import type { GateCategory, GateStatus } from '../core/contracts';
 import { redactText } from '../shared/redact';
 import { AUDIT_TOOLS, interpretAudit } from './audits';
+import { BaseGates, type BaselineCache } from './base-gates';
 import { COVERAGE_METRICS, parseNpmAudit, scanDiff, scanFilesForSecrets } from './checks';
 import { parseCoverageReport } from './coverage';
 import { isNoOpCommand, programExists, runCommand, type CommandOutcome } from './execute';
-import { gateById, NODE_COVERAGE_ARTIFACT, type GateDefinition } from './gates';
+import { BASE_CHECKS, gateById, NODE_COVERAGE_ARTIFACT, type GateCheck, type GateDefinition } from './gates';
+import { matchFiles } from './report-files';
 import { coverageArtifact, missingCommandReason, resolveCommand, type GateConfig, type ProjectFacts, type ResolvedCommand } from './resolve';
 
 export interface GateEvidenceItem {
@@ -58,6 +60,8 @@ export interface GateRunContext {
   now?: () => Date;
   signal?: AbortSignal;
   exec?: typeof runCommand;
+  /** Keeps base-commit measurements between invocations (regression gates). */
+  cache?: BaselineCache;
 }
 
 export interface GateRunRequest {
@@ -81,7 +85,7 @@ export interface GateReport {
   summary: Record<GateStatus, number>;
 }
 
-interface Outcome {
+export interface GateOutcome {
   status: GateStatus;
   reason: string | null;
   command: string | null;
@@ -90,6 +94,7 @@ interface Outcome {
   checksum: string | null;
 }
 
+type Outcome = GateOutcome;
 type BaseOutcome = Omit<Outcome, 'status' | 'reason'>;
 
 const notVerified = (reason: string, command: string | null = null, extra: Partial<Outcome> = {}): Outcome => ({
@@ -122,10 +127,12 @@ function interruptedReason(outcome: CommandOutcome, timeoutMs: number): string {
 class GateRunner {
   private readonly now: () => Date;
   private readonly exec: typeof runCommand;
+  private readonly baseGates: BaseGates;
 
   constructor(private readonly ctx: GateRunContext) {
     this.now = ctx.now ?? (() => new Date());
     this.exec = ctx.exec ?? runCommand;
+    this.baseGates = new BaseGates({ root: ctx.root, config: ctx.config, evidence: ctx.evidence, exec: this.exec, ...(ctx.signal ? { signal: ctx.signal } : {}), ...(ctx.cache ? { cache: ctx.cache } : {}) });
   }
 
   /** Runs the command and stores its redacted log as evidence. */
@@ -161,8 +168,9 @@ class GateRunner {
 
   async run(definition: GateDefinition): Promise<Outcome> {
     const resolved = resolveCommand(definition, this.ctx.facts, this.ctx.config);
-    if (!resolved.command) return notVerified(missingCommandReason(definition));
+    if (!resolved.command) return notVerified(missingCommandReason(definition, this.ctx.facts));
     if (this.ctx.signal?.aborted) return notVerified('cancelled', resolved.command);
+    if (isBaseCheck(definition.check)) return this.baseGates.run(definition, resolved);
     const { outcome, evidence, checksum, startedMs } = await this.execute(definition, resolved.command, resolved.timeoutMs);
     const base = { command: resolved.command, exitCode: outcome.exitCode, evidence, checksum };
     if (outcome.exitCode === null) return { ...base, status: 'NOT_VERIFIED', reason: interruptedReason(outcome, resolved.timeoutMs) };
@@ -209,7 +217,7 @@ class GateRunner {
   private coverage(definition: GateDefinition, base: BaseOutcome, startedMs: number, resolved: ResolvedCommand): Outcome {
     if (base.exitCode !== 0) return { ...base, status: 'FAIL', reason: `coverage command failed with exit code ${base.exitCode}` };
     const relative = this.ctx.config.gates?.[definition.id]?.artifact ?? coverageArtifact(resolved);
-    const file = findReport(this.ctx.root, relative);
+    const file = matchFiles(this.ctx.root, relative)[0];
     if (!file) {
       const hint = relative === NODE_COVERAGE_ARTIFACT ? 'enable the json-summary coverage reporter' : `make the coverage command write it, or set gates["${definition.id}"].artifact`;
       return { ...base, status: 'NOT_VERIFIED', reason: `${relative} not found; ${hint}` };
@@ -231,33 +239,9 @@ class GateRunner {
   }
 }
 
-const COVERAGE_FORMATS = 'Istanbul json-summary, LCOV, Cobertura, JaCoCo, Go coverprofile, llvm-cov JSON, SimpleCov';
+const isBaseCheck = (check: GateCheck | undefined): boolean => (BASE_CHECKS as readonly string[]).includes(check ?? '');
 
-/** The report at `relative`; with `*` segments, the newest file that matches. Null when none exists. */
-function findReport(root: string, relative: string): string | null {
-  const absolute = isAbsolute(relative) ? relative : join(root, relative);
-  if (!relative.includes('*')) {
-    try {
-      return statSync(absolute).isFile() ? absolute : null;
-    } catch {
-      return null;
-    }
-  }
-  const segments = relative.split('/');
-  let candidates = [isAbsolute(relative) ? '/' : root];
-  for (const segment of segments.filter(Boolean)) {
-    const pattern = new RegExp(`^${segment.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}$`);
-    candidates = candidates.flatMap((dir) => {
-      try {
-        return readdirSync(dir).filter((name) => pattern.test(name)).map((name) => join(dir, name));
-      } catch {
-        return [];
-      }
-    });
-  }
-  const files = candidates.filter((path) => statSync(path).isFile()).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-  return files[0] ?? null;
-}
+const COVERAGE_FORMATS = 'Istanbul json-summary, LCOV, Cobertura, JaCoCo, Go coverprofile, llvm-cov JSON, SimpleCov';
 
 /** npm audit is read from its JSON report; the other stacks' tools fail-closed from their output. */
 function dependencyAudit(base: BaseOutcome, command: string, exitCode: number, output: string): Outcome {

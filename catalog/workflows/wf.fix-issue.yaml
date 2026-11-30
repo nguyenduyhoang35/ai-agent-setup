@@ -2,7 +2,7 @@ apiVersion: catalog.ai-agent-setup/v1
 kind: Workflow
 id: wf.fix-issue
 name: Fix issue
-description: Analyse and fix a reported bug or issue with a regression test.
+description: "Fix a bug at its root: trace, failing test first, sweep for the same defect, measure impact, prove with regression gates."
 version: 1.6.1
 category: workflow
 status: experimental

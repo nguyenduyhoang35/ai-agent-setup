@@ -37,6 +37,9 @@ reversible.
 - **Verification, not claims.** Quality gates run your project's own build, tests, linters, coverage
   and dependency audit, and record evidence. Anything they cannot check is reported as
   NOT_VERIFIED, never as a pass.
+- **Fixes that stay fixed.** Regression gates compare your work with the branch it starts from: no
+  test that passed there may fail, be skipped or disappear, a fix must come with a test that fails
+  without it, and coverage must not drop.
 
 ## Quick start
 
@@ -161,6 +164,7 @@ available as `npx create-ai-agent-setup@1` and gets security fixes until 2027-05
 - [Migrating from V1](docs/guides/migrating-from-v1.md)
 - [Runtime isolation](docs/guides/runtime-isolation.md)
 - [Language packs and gates](docs/v2/16-language-packs.md)
+- [Regression gates](docs/v2/17-regression-gates.md)
 - [Design documents](docs/v2/README.md): architecture, decisions, roadmap and status
 - [Changelog](CHANGELOG.md)
 

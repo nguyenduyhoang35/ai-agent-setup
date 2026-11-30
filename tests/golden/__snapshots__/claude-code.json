@@ -45,7 +45,7 @@
   },
   {
     "path": ".claude/CLAUDE.md",
-    "sha256": "a8f8b2b440b1ff8f6c38a5906231ebc5beb577fa99f09bdf17b2f3382ccdf3a7"
+    "sha256": "dd0650ec7cb4cd1c4bcdea83e0ea700e237031e661532706d3fb8e585aae2aa3"
   },
   {
     "path": ".claude/commands/build.md",
@@ -53,7 +53,7 @@
   },
   {
     "path": ".claude/commands/debug.md",
-    "sha256": "499055d92f1eddb2c7dc2b847f8b62c490b4e78e7f4f5ccb0217df080b21843c"
+    "sha256": "21f0255f1bc58d7e68e26ed07976d8a0141b97563315fc6908cff4028300e226"
   },
   {
     "path": ".claude/commands/deploy.md",
@@ -61,7 +61,7 @@
   },
   {
     "path": ".claude/commands/fix-issue.md",
-    "sha256": "32eed6635b41ad117acf18145f1df308d83f55b70f5a0678d29015dddb8d36b6"
+    "sha256": "cde2405454bf00bb92b3b7391b991fc66d2682f7ded26141337213021d86223b"
   },
   {
     "path": ".claude/commands/plan.md",
