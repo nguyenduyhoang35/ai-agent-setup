@@ -19,8 +19,9 @@ Three gates compare the working tree with the **base commit** the work starts fr
 | `gate.regression-proof` | at least one test fails on the base code (run with the current tests) and passes with the change | no test fails before the change, or the changed tests still fail after it | the changed tests cannot run on the base code (for example they import code that only exists after the fix) |
 | `gate.coverage-no-drop` | no coverage metric is more than 0.5 points below the base | a metric dropped more than 0.5 points | coverage could not be measured on one side |
 
-None of them is in a profile by default: each runs the test suite twice (base and working tree). Use
-them from `/fix-issue` (step 7) and `/debug`, run them by hand, or make them required for a project:
+`profile.strict` requires all three. The starter and standard profiles do not, because each gate runs
+the test suite twice (base and working tree); there, use them from `/fix-issue` (step 7) and `/debug`,
+run them by hand, or make them required for a project:
 
 ```json
 { "required": ["gate.no-regression"] }
