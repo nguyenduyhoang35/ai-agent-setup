@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cargo test` output, Dart/Flutter JSON; default report commands for every supported stack.
 
 ### Changed
+- `profile.strict` requires the three regression gates. A strict project whose tests cannot be
+  compared with the base (no base branch, no per-test report) now gets NOT_VERIFIED instead of PASS,
+  with the setting to add in the reason.
 - `/fix-issue` is rewritten: trace to the root cause, failing test first, sweep for the same defect,
   measure impact, explain blocked actions to the user, prove with the regression gates. `/debug`
   points to the same gates. Generated files change for these two workflows only.

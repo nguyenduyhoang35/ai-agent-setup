@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { requiredGates } from '../../../src/app/gates';
 import { runGates, type BaselineCache, type GateRecord, type GateRunContext } from '../../../src/quality';
 import { SchemaValidator } from '../../../src/registry';
 import { writeTree } from '../../helpers/fs-tree';
@@ -236,5 +237,17 @@ describe('gate.coverage-no-drop', () => {
     const record = await gate(root, 'gate.coverage-no-drop');
     expect(record.status).toBe('FAIL');
     expect(record.reason).toContain('lines 90% → 85% (-5)');
+  });
+});
+
+describe('profiles', () => {
+  it('should require the regression gates in the strict profile only', () => {
+    const root = writeTree({ 'README.md': 'demo' });
+    const regression = ['gate.no-regression', 'gate.regression-proof', 'gate.coverage-no-drop'];
+
+    expect(requiredGates(root, 'profile.strict', {}).gates).toEqual(expect.arrayContaining(regression));
+    for (const profile of ['profile.starter', 'profile.standard']) {
+      expect(requiredGates(root, profile, {}).gates.filter((id) => regression.includes(id)), profile).toEqual([]);
+    }
   });
 });

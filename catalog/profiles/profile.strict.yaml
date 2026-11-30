@@ -2,8 +2,8 @@ apiVersion: catalog.ai-agent-setup/v1
 kind: Profile
 id: profile.strict
 name: Strict
-description: "Regulated and enterprise: adds integration tests, documentation and 95% coverage (V1
-  tier Strict)."
+description: "Regulated and enterprise: adds integration tests, documentation, 95% coverage and the
+  regression gates (V1 tier Strict)."
 version: 1.6.1
 category: profile
 status: experimental
@@ -37,3 +37,6 @@ gates:
   - gate.integration-tests
   - gate.documentation
   - gate.coverage-95
+  - gate.no-regression
+  - gate.regression-proof
+  - gate.coverage-no-drop
