@@ -65,6 +65,9 @@ function chooseAdapters(requested: AdapterId[] | undefined, hosts: HostConfigDet
   return present.length > 0 ? present : [DEFAULT_ADAPTER];
 }
 
+/** Pre-approved by projects that 1.x created before 2026-12-03. */
+const BROAD_V1_RULES = ['Bash(rm *)', 'Bash(curl *)'];
+
 /** V1 shipped broad allow rules (TD-01); setup never deletes user config, so it says so instead. */
 function permissionWarnings(root: string, hosts: HostConfigDetection[]): Diagnostic[] {
   let settings: { permissions?: { allow?: unknown[] } };
@@ -75,12 +78,12 @@ function permissionWarnings(root: string, hosts: HostConfigDetection[]): Diagnos
   }
   const allow = settings.permissions?.allow ?? [];
   if (allow.length === 0) return [];
-  const v1 = hosts.some((host) => host.v1Fingerprint);
+  const hasBroadV1Rules = hosts.some((host) => host.v1Fingerprint) && allow.some((rule) => BROAD_V1_RULES.includes(String(rule)));
   return [
     {
       code: 'W_V1_PERMISSIONS',
       severity: 'warning',
-      message: `.claude/settings.json keeps ${allow.length} existing allow rule(s)${v1 ? ' from V1 (they include Bash(rm *), Bash(curl *) and machine-specific paths)' : ''}; review and remove the ones you do not need. The policy hook still checks every command.`,
+      message: `.claude/settings.json keeps ${allow.length} existing allow rule(s)${hasBroadV1Rules ? ' from V1 (they include Bash(rm *), Bash(curl *) and machine-specific paths)' : ''}; review and remove the ones you do not need. The policy hook still checks every command.`,
     },
   ];
 }
