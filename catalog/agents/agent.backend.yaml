@@ -34,3 +34,7 @@ tools:
 modelHint: balanced
 body: agent.backend.md
 aliasOf: agent.implementer
+neutral:
+  body: agent.backend.neutral.md
+  description: V1 compatibility alias of agent.implementer. Expert backend developer for APIs, data, background jobs and integrations in this project's stack.
+  purpose: Expert backend developer for APIs, data, background jobs and integrations in this project's stack

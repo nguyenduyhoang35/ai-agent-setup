@@ -25,3 +25,5 @@ triggers: Skill to automate the full deployment process including build, test, a
 resources:
   - skill.deploy/deploy.md
 disableImplicit: false
+neutral:
+  body: ../workflows/wf.deploy.neutral.md

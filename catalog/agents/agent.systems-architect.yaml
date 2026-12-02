@@ -29,3 +29,5 @@ tools:
 modelHint: deep
 body: agent.systems-architect.md
 aliasOf: agent.architect
+neutral:
+  body: agent.systems-architect.neutral.md

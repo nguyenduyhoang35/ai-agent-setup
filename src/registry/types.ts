@@ -34,6 +34,13 @@ export interface Deprecation {
   removalIn: string;
 }
 
+/** Text that names no stack, for projects not written only in JavaScript or TypeScript. */
+export interface NeutralText {
+  body: string;
+  description?: string;
+  purpose?: string;
+}
+
 export interface CatalogEntryBase {
   apiVersion: 'catalog.ai-agent-setup/v1';
   kind: EntityKind;
@@ -51,6 +58,7 @@ export interface CatalogEntryBase {
   inputSchema: Record<string, unknown> | null;
   outputSchema: Record<string, unknown> | null;
   validation: EntryValidation | null;
+  neutral?: NeutralText;
   owners?: string[];
   deprecation?: Deprecation | null;
 }

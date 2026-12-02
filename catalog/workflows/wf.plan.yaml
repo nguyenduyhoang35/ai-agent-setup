@@ -29,3 +29,5 @@ steps:
     gates: []
     approval: optional
 body: wf.plan.md
+neutral:
+  body: wf.plan.neutral.md

@@ -38,6 +38,11 @@ export class KnowledgeIndex {
     return reference ? this.contentFile(id, reference) : null;
   }
 
+  neutralBody(id: string): ContentFile | null {
+    const reference = this.loaded.get(id)?.entry.neutral?.body;
+    return reference ? this.contentFile(id, reference) : null;
+  }
+
   resources(id: string): ContentFile[] {
     const item = this.loaded.get(id);
     return item?.entry.kind === 'Skill' ? item.entry.resources.map((reference) => this.contentFile(id, reference)) : [];

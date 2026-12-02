@@ -28,3 +28,5 @@ steps:
     gates: []
     approval: none
 body: wf.review.md
+neutral:
+  body: wf.review.neutral.md

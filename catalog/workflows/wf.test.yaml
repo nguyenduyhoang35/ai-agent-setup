@@ -31,3 +31,5 @@ steps:
       - gate.unit-tests
     approval: none
 body: wf.test.md
+neutral:
+  body: wf.test.neutral.md
