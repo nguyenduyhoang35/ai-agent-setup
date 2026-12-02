@@ -16,23 +16,25 @@ Hooks are automated scripts that run before/after Claude Code tool operations. T
 
 | Hook | Trigger | Purpose |
 |------|---------|---------|
-| `security-scan.sh` | Write/Edit | Scan for secrets/credentials |
-| `lint-check.sh` | Bash(git commit) | Run linter before commit |
+| `security-scan.sh` | Write/Edit | Warn about secrets/credentials (does not block) |
+| `lint-check.sh` | Bash(git commit) | Lint staged files before commit (does not block) |
 
 ### PostToolUse
 
 | Hook | Trigger | Purpose |
 |------|---------|---------|
-| `auto-format.sh` | Edit | Run Prettier on edited files |
-| `typescript-check.sh` | Edit(*.ts,*.tsx) | Type-check TypeScript files |
-| `console-log-warn.sh` | Edit | Warn about console.log statements |
+| `auto-format.sh` | Write/Edit | Format the edited file (Prettier, Ruff/Black, gofmt, rustfmt) |
+| `typescript-check.sh` | Write/Edit (*.ts, *.tsx) | Type-check the project, report the edited file |
+| `console-log-warn.sh` | Write/Edit | Warn about console statements |
 
 ### Lifecycle
 
 | Hook | Event | Purpose |
 |------|-------|---------|
 | `session-summary.sh` | Stop | Log session summary |
-| `cost-tracker.sh` | Stop | Track token usage |
+| `cost-tracker.sh` | Stop | Log activity (does not measure tokens) |
+
+`Stop` fires after every response, not only when the session ends. Hooks need Node.js; without it they do nothing.
 
 ## Configuration
 
@@ -47,18 +49,18 @@ Hooks are configured in `.claude/settings.json`:
         "hooks": [
           {
             "type": "command",
-            "command": ".claude/hooks/PreToolUse/security-scan.sh $TOOL_INPUT"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/PreToolUse/security-scan.sh"
           }
         ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit",
+        "matcher": "Write|Edit",
         "hooks": [
           {
             "type": "command",
-            "command": ".claude/hooks/PostToolUse/auto-format.sh $TOOL_INPUT"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/PostToolUse/auto-format.sh"
           }
         ]
       }
@@ -68,7 +70,7 @@ Hooks are configured in `.claude/settings.json`:
         "hooks": [
           {
             "type": "command",
-            "command": ".claude/hooks/Lifecycle/session-summary.sh"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/Lifecycle/session-summary.sh"
           }
         ]
       }
@@ -77,16 +79,16 @@ Hooks are configured in `.claude/settings.json`:
 }
 ```
 
-## Environment Variables
+## Input and output
 
-Hooks receive these environment variables:
+Claude Code passes the input as JSON on **stdin** (there is no `$TOOL_INPUT` variable):
 
-| Variable | Description |
-|----------|-------------|
-| `TOOL_NAME` | Name of the tool (Edit, Write, Bash, etc.) |
-| `TOOL_INPUT` | JSON input to the tool |
-| `TOOL_OUTPUT` | Tool output (PostToolUse only) |
-| `TOOL_EXIT_CODE` | Exit code (PostToolUse only) |
+```json
+{"hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": {"file_path": "/repo/a.ts", "new_string": "..."}}
+```
+
+`lib/hook-input.cjs` reads it and wraps messages in the JSON Claude Code displays; plain text on stdout
+is not shown. `CLAUDE_PROJECT_DIR` is the project root.
 
 ## Creating Custom Hooks
 
@@ -102,17 +104,18 @@ Hooks receive these environment variables:
 # Type: PreToolUse | PostToolUse | Lifecycle
 # Purpose: Describe what this hook does
 
-set -e
+set +e
+LIB="$(dirname "$0")/../lib/hook-input.cjs"
 
-# Parse input
-INPUT="$TOOL_INPUT"
+# Parse input: `get <tool_input field>`, or `get text` for everything being written
+FILE_PATH=$(node "$LIB" get file_path)
 
-# Your logic here
-# ...
+# Your logic here, then tell the user (and, after a tool ran, Claude):
+echo "Message" | HOOK_EVENT=PostToolUse node "$LIB" say
 
 # Exit codes:
-# 0 = success (continue)
-# non-zero = failure (block action for PreToolUse, warn for PostToolUse)
+# 0 = continue
+# 2 = block the tool (PreToolUse) and show stderr to Claude; other codes do not block
 exit 0
 ```
 
@@ -144,9 +147,9 @@ To disable a specific hook, remove its entry from `settings.json`.
 - Check script path is correct
 
 **Hook blocking unexpectedly?**
-- Check exit code (0 = pass, non-zero = block)
+- Check exit code (0 = pass, 2 = block)
 - Review script logic for false positives
 
 **Debug output:**
-- Add `echo` statements to your hook
-- Check `/tmp/claude-hooks.log` for logs
+- Run it by hand: `echo '{"tool_input":{"file_path":"/repo/a.ts"}}' | .claude/hooks/PostToolUse/console-log-warn.sh`
+- Run `claude --debug` to see hook execution

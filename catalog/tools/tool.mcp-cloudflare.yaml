@@ -20,13 +20,8 @@ outputSchema: null
 validation: null
 type: mcp
 mcp:
-  command: npx
-  args:
-    - -y
-    - "@cloudflare/mcp-server@latest"
-  env:
-    CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN}
-    CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID}
+  type: http
+  url: https://mcp.cloudflare.com/mcp
 platforms:
   - darwin
   - linux

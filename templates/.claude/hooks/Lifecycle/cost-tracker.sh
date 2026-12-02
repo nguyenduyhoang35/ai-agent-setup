@@ -2,17 +2,15 @@
 # Hook: cost-tracker
 # Type: Lifecycle
 # Event: Stop
-# Purpose: Track and log session cost/token usage
+# Purpose: Log activity after each response. Does not measure tokens or cost (Claude Code does not pass them)
 
 # Don't exit on error
 set +e
 
 LOG_FILE="/tmp/claude-cost.log"
 TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
-SESSION_ID="${CLAUDE_SESSION_ID:-$(date +%s)}"
-
-# Note: Actual token counts would come from Claude Code's internal tracking
-# This hook provides a placeholder for manual tracking or future integration
+SESSION_ID=$(node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).session_id || ""' 2> /dev/null)
+SESSION_ID="${SESSION_ID:-$(date +%s)}"
 
 echo "----------------------------------------" >> "$LOG_FILE"
 echo "Session: $SESSION_ID" >> "$LOG_FILE"
@@ -37,8 +35,9 @@ FILES_CHANGED=$(git diff --name-only HEAD~5 2>/dev/null | wc -l | tr -d ' ' || e
 echo "Files changed: $FILES_CHANGED" >> "$LOG_FILE"
 
 # Count lines changed
-LINES_ADDED=$(git diff --stat HEAD~5 2>/dev/null | tail -1 | grep -oP '\d+(?= insertion)' || echo "0")
-LINES_DELETED=$(git diff --stat HEAD~5 2>/dev/null | tail -1 | grep -oP '\d+(?= deletion)' || echo "0")
+STAT=$(git diff --shortstat HEAD~5 2>/dev/null)
+LINES_ADDED=$(printf '%s' "$STAT" | sed -n 's/.* \([0-9]*\) insertion.*/\1/p')
+LINES_DELETED=$(printf '%s' "$STAT" | sed -n 's/.* \([0-9]*\) deletion.*/\1/p')
 echo "Lines: +${LINES_ADDED:-0} / -${LINES_DELETED:-0}" >> "$LOG_FILE"
 
 echo "----------------------------------------" >> "$LOG_FILE"

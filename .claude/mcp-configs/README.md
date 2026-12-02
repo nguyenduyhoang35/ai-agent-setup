@@ -16,27 +16,24 @@ MCP (Model Context Protocol) allows Claude Code to interact with external servic
 
 ## Quick Start
 
-1. **Copy the config you need:**
+1. **Copy the servers you need** into `.mcp.json` at the project root (Claude Code asks before using
+   them), leaving out the `_description`, `_priority` and `_docs` keys:
 
-```bash
-# Full collection
-cp .claude/mcp-configs/mcp-servers.json ~/.claude/mcp-servers.json
-
-# Or minimal set
-cp .claude/mcp-configs/mcp-servers.minimal.json ~/.claude/mcp-servers.json
+```json
+{
+  "mcpServers": {
+    "playwright": { "command": "npx", "args": ["-y", "@playwright/mcp@latest"] }
+  }
+}
 ```
 
-2. **Set up environment variables:**
+2. **Provide credentials** as environment variables in the shell that starts Claude Code
+   (`.env.example` lists them). Remote servers marked OAuth need none: run `/mcp` and sign in.
 
-```bash
-# Copy the example file
-cp .claude/mcp-configs/.env.example ~/.claude/.env
+3. **Restart Claude Code** and check `/mcp`.
 
-# Edit with your actual values
-nano ~/.claude/.env
-```
-
-3. **Restart Claude Code** to load the new servers.
+OAuth: Vercel, Linear, Cloudflare, Stripe, Browserbase. Railway needs the Railway CLI (`railway login`).
+`npx ... @latest` runs the newest published code; pin a version for shared projects.
 
 ## Available Servers
 
@@ -75,7 +72,6 @@ nano ~/.claude/.env
 | Server | Purpose | Priority |
 |--------|---------|----------|
 | **Resend** | Email sending | LOW |
-| **Slack** | Team notifications | LOW |
 
 ### Payments
 
@@ -102,17 +98,16 @@ Each enabled MCP consumes context window space. For optimal performance:
 
 ### Per-Project Configuration
 
-For project-specific MCPs, use `.claude/settings.json`:
+Project servers live in `.mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "supabase": {
       "command": "npx",
-      "args": ["-y", "@supabase/mcp-server"],
+      "args": ["-y", "@supabase/mcp-server-supabase@latest"],
       "env": {
-        "SUPABASE_URL": "${SUPABASE_URL}",
-        "SUPABASE_KEY": "${SUPABASE_KEY}"
+        "SUPABASE_ACCESS_TOKEN": "${SUPABASE_ACCESS_TOKEN}"
       }
     }
   }

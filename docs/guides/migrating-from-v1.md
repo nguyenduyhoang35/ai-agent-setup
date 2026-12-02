@@ -78,9 +78,10 @@ Start from a clean git working tree so every change is easy to review.
    `WebFetch(*)`, `mcp__*`, and any entry or `additionalDirectories` path that points to another
    person's machine (`/Users/...`).
 
-5. **Remove the inert V1 hooks (optional).** V1 registered `.claude/hooks/PreToolUse/*.sh`,
-   `PostToolUse/*.sh` and `Lifecycle/*.sh` in `settings.json`. They read a `$TOOL_INPUT` variable
-   that Claude Code does not provide, so they never did anything. The V2 policy hook
+5. **Remove the V1 hooks (optional).** V1 registered `.claude/hooks/PreToolUse/*.sh`,
+   `PostToolUse/*.sh` and `Lifecycle/*.sh` in `settings.json`. In projects created before
+   2026-12-03 the first two groups read a `$TOOL_INPUT` variable that Claude Code does not provide,
+   so they never did anything; newer 1.x projects download working copies. The V2 policy hook
    (`.claude/hooks/ai-agent-setup/policy-check.cjs`) replaces the secret scan. Remove the old entries
    and scripts if you do not use them for something else.
 

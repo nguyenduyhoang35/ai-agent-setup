@@ -1,50 +1,45 @@
 {
   "_comments": {
-    "note": "Full MCP server collection. Copy to ~/.claude/mcp-servers.json",
+    "note": "Full MCP server collection. Copy the servers you need into .mcp.json at the project root",
     "recommendation": "Keep under 10 MCPs enabled to preserve context window",
     "docs": "https://modelcontextprotocol.io/"
   },
-
   "mcpServers": {
     "supabase": {
       "_description": "Supabase - PostgreSQL database, auth, storage, edge functions",
       "_priority": "HIGH",
-      "_docs": "https://supabase.com/docs/guides/getting-started/mcp",
+      "_docs": "https://github.com/supabase/mcp",
       "command": "npx",
-      "args": ["-y", "@supabase/mcp-server-supabase@latest", "--supabase-url", "${SUPABASE_URL}", "--supabase-key", "${SUPABASE_SERVICE_KEY}"],
+      "args": ["-y", "@supabase/mcp-server-supabase@latest"],
       "env": {
-        "SUPABASE_URL": "${SUPABASE_URL}",
-        "SUPABASE_SERVICE_KEY": "${SUPABASE_SERVICE_KEY}"
+        "SUPABASE_ACCESS_TOKEN": "${SUPABASE_ACCESS_TOKEN}"
       }
     },
 
     "vercel": {
       "_description": "Vercel - Deploy, preview, environment management",
       "_priority": "HIGH",
-      "_docs": "https://vercel.com/docs/mcp",
-      "command": "npx",
-      "args": ["-y", "@vercel/mcp@latest"],
-      "env": {
-        "VERCEL_API_TOKEN": "${VERCEL_API_TOKEN}"
-      }
+      "_docs": "https://vercel.com/docs/mcp/vercel-mcp",
+      "type": "http",
+      "url": "https://mcp.vercel.com"
     },
 
     "playwright": {
       "_description": "Playwright - Browser automation, E2E testing, screenshots",
       "_priority": "HIGH",
-      "_docs": "https://github.com/anthropics/anthropic-quickstarts/tree/main/mcp-playwright",
+      "_docs": "https://github.com/microsoft/playwright-mcp",
       "command": "npx",
-      "args": ["-y", "@anthropic/mcp-playwright@latest"]
+      "args": ["-y", "@playwright/mcp@latest"]
     },
 
     "github": {
       "_description": "GitHub - Enhanced git operations, PRs, issues, actions",
       "_priority": "HIGH",
-      "_docs": "https://github.com/modelcontextprotocol/servers/tree/main/src/github",
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-github"],
-      "env": {
-        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
+      "_docs": "https://github.com/github/github-mcp-server",
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_TOKEN}"
       }
     },
 
@@ -71,100 +66,72 @@
     "upstash": {
       "_description": "Upstash - Serverless Redis and Kafka",
       "_priority": "MEDIUM",
-      "_docs": "https://upstash.com/docs/redis/overall/getstarted",
+      "_docs": "https://github.com/upstash/mcp-server",
       "command": "npx",
       "args": ["-y", "@upstash/mcp-server@latest"],
       "env": {
-        "UPSTASH_REDIS_REST_URL": "${UPSTASH_REDIS_REST_URL}",
-        "UPSTASH_REDIS_REST_TOKEN": "${UPSTASH_REDIS_REST_TOKEN}"
+        "UPSTASH_EMAIL": "${UPSTASH_EMAIL}",
+        "UPSTASH_API_KEY": "${UPSTASH_API_KEY}"
       }
     },
 
     "linear": {
       "_description": "Linear - Issue tracking, project management",
       "_priority": "MEDIUM",
-      "_docs": "https://linear.app/docs/api",
-      "command": "npx",
-      "args": ["-y", "@linear/mcp-server@latest"],
-      "env": {
-        "LINEAR_API_KEY": "${LINEAR_API_KEY}"
-      }
+      "_docs": "https://linear.app/docs/mcp",
+      "type": "http",
+      "url": "https://mcp.linear.app/mcp"
     },
 
     "cloudflare": {
       "_description": "Cloudflare - Workers, KV, R2 storage, DNS",
       "_priority": "MEDIUM",
-      "_docs": "https://developers.cloudflare.com/",
-      "command": "npx",
-      "args": ["-y", "@cloudflare/mcp-server@latest"],
-      "env": {
-        "CLOUDFLARE_API_TOKEN": "${CLOUDFLARE_API_TOKEN}",
-        "CLOUDFLARE_ACCOUNT_ID": "${CLOUDFLARE_ACCOUNT_ID}"
-      }
+      "_docs": "https://github.com/cloudflare/mcp",
+      "type": "http",
+      "url": "https://mcp.cloudflare.com/mcp"
     },
 
     "railway": {
       "_description": "Railway - App deployment, databases",
       "_priority": "MEDIUM",
-      "_docs": "https://docs.railway.app/",
-      "command": "npx",
-      "args": ["-y", "@railway/mcp-server@latest"],
-      "env": {
-        "RAILWAY_API_TOKEN": "${RAILWAY_API_TOKEN}"
-      }
+      "_docs": "https://docs.railway.com/cli/mcp",
+      "command": "railway",
+      "args": ["mcp"]
     },
 
     "stripe": {
       "_description": "Stripe - Payment processing, subscriptions",
       "_priority": "LOW",
-      "_docs": "https://stripe.com/docs/api",
-      "command": "npx",
-      "args": ["-y", "@stripe/mcp-server@latest"],
-      "env": {
-        "STRIPE_SECRET_KEY": "${STRIPE_SECRET_KEY}"
-      }
+      "_docs": "https://docs.stripe.com/mcp",
+      "type": "http",
+      "url": "https://mcp.stripe.com"
     },
 
     "resend": {
       "_description": "Resend - Email sending",
       "_priority": "LOW",
-      "_docs": "https://resend.com/docs/introduction",
+      "_docs": "https://github.com/resend/resend-mcp",
       "command": "npx",
-      "args": ["-y", "@resend/mcp-server@latest"],
+      "args": ["-y", "resend-mcp@latest"],
       "env": {
         "RESEND_API_KEY": "${RESEND_API_KEY}"
-      }
-    },
-
-    "slack": {
-      "_description": "Slack - Team messaging, notifications",
-      "_priority": "LOW",
-      "_docs": "https://api.slack.com/",
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-slack"],
-      "env": {
-        "SLACK_BOT_TOKEN": "${SLACK_BOT_TOKEN}"
       }
     },
 
     "browserbase": {
       "_description": "Browserbase - Cloud browser automation",
       "_priority": "LOW",
-      "_docs": "https://browserbase.com/docs",
-      "command": "npx",
-      "args": ["-y", "@browserbase/mcp-server@latest"],
-      "env": {
-        "BROWSERBASE_API_KEY": "${BROWSERBASE_API_KEY}",
-        "BROWSERBASE_PROJECT_ID": "${BROWSERBASE_PROJECT_ID}"
-      }
+      "_docs": "https://github.com/browserbase/mcp-server-browserbase",
+      "type": "http",
+      "url": "https://mcp.browserbase.com/mcp"
     },
 
     "firecrawl": {
       "_description": "Firecrawl - Web scraping, crawling",
       "_priority": "LOW",
-      "_docs": "https://firecrawl.dev/docs",
+      "_docs": "https://github.com/firecrawl/firecrawl-mcp-server",
       "command": "npx",
-      "args": ["-y", "@firecrawl/mcp-server@latest"],
+      "args": ["-y", "firecrawl-mcp@latest"],
       "env": {
         "FIRECRAWL_API_KEY": "${FIRECRAWL_API_KEY}"
       }
@@ -173,9 +140,9 @@
     "exa": {
       "_description": "Exa - AI-powered web search",
       "_priority": "LOW",
-      "_docs": "https://exa.ai/docs",
+      "_docs": "https://github.com/exa-labs/exa-mcp-server",
       "command": "npx",
-      "args": ["-y", "@exa/mcp-server@latest"],
+      "args": ["-y", "exa-mcp-server@latest"],
       "env": {
         "EXA_API_KEY": "${EXA_API_KEY}"
       }

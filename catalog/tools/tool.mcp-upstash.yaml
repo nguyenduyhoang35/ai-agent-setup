@@ -25,8 +25,8 @@ mcp:
     - -y
     - "@upstash/mcp-server@latest"
   env:
-    UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL}
-    UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN}
+    UPSTASH_EMAIL: ${UPSTASH_EMAIL}
+    UPSTASH_API_KEY: ${UPSTASH_API_KEY}
 platforms:
   - darwin
   - linux

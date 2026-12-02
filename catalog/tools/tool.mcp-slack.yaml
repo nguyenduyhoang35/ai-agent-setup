@@ -2,10 +2,15 @@ apiVersion: catalog.ai-agent-setup/v1
 kind: Tool
 id: tool.mcp-slack
 name: slack MCP server
-description: Slack - Team messaging, notifications
+description: Slack - Team messaging, notifications. The npm package is no longer supported by its
+  publisher, and the official Slack server needs an OAuth app registered by each workspace.
 version: 1.6.1
 category: integration-automation
-status: experimental
+status: deprecated
+deprecation:
+  since: 2.2.0
+  replacedBy: null
+  removalIn: 3.0.0
 dependencies: []
 requiredContext:
   projectSignals: []
