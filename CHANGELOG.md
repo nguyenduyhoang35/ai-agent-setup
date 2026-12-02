@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- V1 `settings.json` (downloaded by 1.x into every new project) no longer pre-approves every `rm`, `curl`,
+  `git`, `node`, `docker`, file change, page fetch or MCP tool, and no longer contains paths of the
+  maintainer's machine. Read-only, test and bookkeeping commands stay allowed; deleting, pushing and
+  publishing ask first. Existing projects are not changed: see step 4 of the migration guide.
+
 ### Added
 - Regression gates ([docs/v2/17](docs/v2/17-regression-gates.md)), comparing the working tree with
   the base commit it starts from, run in a temporary git worktree:
