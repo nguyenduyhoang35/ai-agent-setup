@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cargo test` output, Dart/Flutter JSON; default report commands for every supported stack.
 
 ### Changed
+- Projects without JavaScript or TypeScript no longer get the React, React Native, Prisma, Node and NestJS
+  skills, nor the JavaScript `code-style`, `project-structure` and `tech-stack` rules: framework signals
+  were ignored, so these went to every project. JavaScript and TypeScript projects and empty directories
+  get exactly what they got before. `update` does not delete files installed earlier; remove them by hand.
 - `--help` lists only the everyday commands (create, setup, diff, update, doctor, rollback, gates);
   planning, execution runs, reports, isolation and catalog are grouped under `--help --all` (also
   shown by `<command> --help`). No command or option changed.

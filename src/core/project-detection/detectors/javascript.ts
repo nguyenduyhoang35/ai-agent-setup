@@ -17,6 +17,9 @@ const FRAMEWORKS: Record<string, string> = {
   '@trpc/server': 'trpc',
 };
 
+/** Frameworks and libraries of the npm ecosystem, as reported by this detector. */
+export const JAVASCRIPT_FRAMEWORKS: ReadonlySet<string> = new Set(Object.values(FRAMEWORKS));
+
 const TEST_RUNNERS: Record<string, string> = {
   vitest: 'vitest',
   jest: 'jest',

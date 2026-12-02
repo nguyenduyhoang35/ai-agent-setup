@@ -1,6 +1,6 @@
 import { stringify } from 'yaml';
 import { selectProfileEntries } from '../../core/context';
-import { STACKS } from '../../core/project-detection';
+import { stacksOfSignal } from '../../core/project-detection';
 import type {
   AdapterId,
   CatalogEntry,
@@ -15,7 +15,7 @@ import type { GeneratedItem, GenerationInput, GenerationResult, Support } from '
 /** An entry for given stacks fits a project with one of them; with no stack detected, all fit. */
 function fitsStacks(entry: CatalogEntry, stacks: ReadonlySet<string>): boolean {
   if (stacks.size === 0) return true;
-  const wanted = entry.requiredContext.projectSignals.filter((signal) => STACKS.has(signal));
+  const wanted = entry.requiredContext.projectSignals.flatMap(stacksOfSignal);
   return wanted.length === 0 || wanted.some((stack) => stacks.has(stack));
 }
 

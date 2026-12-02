@@ -23,7 +23,9 @@ Languages: **Go, Java, Kotlin, C#, Rust, PHP, Ruby**, and the missing Python pie
 
 1. **Language-aware installation.** A catalog entry that names languages in
    `requiredContext.projectSignals` is installed only when the project uses one of them. A project
-   with no detected language (an empty directory) still gets everything, as before.
+   with no detected language (an empty directory) still gets everything, as before. A framework signal
+   (`react`, `prisma`) stands for its languages: JavaScript or TypeScript projects get those entries,
+   other projects do not.
 2. **Rules** `rule.<language>-patterns`: idiomatic code, errors, concurrency, testing and security
    for each language, scoped to its files (Claude Code path rules; Codex skills), so they never count
    toward the always-loaded context (T0).

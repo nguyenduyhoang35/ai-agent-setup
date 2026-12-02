@@ -143,6 +143,36 @@ describe.each([
     expect(engine.has('rule.c-patterns')).toBe(false);
   });
 
+  it('should keep JavaScript content out of projects in other languages (docs/v2/16)', () => {
+    const entries = (projectStacks?: string[]) => new Set(adapter.generate(input(projectStacks ? { projectStacks } : {})).items.map((item) => item.entryId));
+    const JAVASCRIPT_ONLY = [
+      'rule.code-style',
+      'rule.project-structure',
+      'rule.tech-stack',
+      'skill.build-resolve-node',
+      'skill.build-resolve-prisma',
+      'skill.build-resolve-react',
+      'skill.build-resolve-react-native',
+      'skill.nestjs-backend',
+      'skill.nodejs-backend',
+      'skill.react-frontend',
+      'skill.react-native-mobile',
+    ];
+
+    for (const language of ['java', 'kotlin', 'python', 'go', 'csharp', 'rust', 'php', 'ruby', 'swift', 'dart', 'c', 'cpp']) {
+      expect(JAVASCRIPT_ONLY.filter((id) => entries([language]).has(id)), language).toEqual([]);
+    }
+    for (const stacks of [['javascript'], ['typescript'], ['java', 'typescript'], undefined]) {
+      expect(JAVASCRIPT_ONLY.filter((id) => !entries(stacks).has(id)), String(stacks)).toEqual([]);
+    }
+  });
+
+  it('should not list a skill that is not installed in an agent', () => {
+    const files = generateTree(adapter, { projectStacks: ['java'] }).files;
+    const agents = [...files].filter(([path]) => /\/agents\//.test(path)).map(([, content]) => content).join('\n');
+    expect(agents).not.toMatch(/^ {2}- (nodejs-backend|nestjs-backend|react-frontend|react-native-mobile)$/m);
+  });
+
   it('should not install MCP servers unless they are enabled', () => {
     expect(files.has('.mcp.json')).toBe(false);
     expect(files.get('.codex/config.toml') ?? '').not.toContain('mcp_servers');
