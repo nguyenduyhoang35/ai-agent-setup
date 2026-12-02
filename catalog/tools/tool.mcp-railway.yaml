@@ -20,12 +20,9 @@ outputSchema: null
 validation: null
 type: mcp
 mcp:
-  command: npx
+  command: railway
   args:
-    - -y
-    - "@railway/mcp-server@latest"
-  env:
-    RAILWAY_API_TOKEN: ${RAILWAY_API_TOKEN}
+    - mcp
 platforms:
   - darwin
   - linux

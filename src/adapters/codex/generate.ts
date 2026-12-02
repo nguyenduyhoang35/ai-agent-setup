@@ -2,6 +2,7 @@ import { stringify as toToml } from 'smol-toml';
 import type { RuleEntry } from '../../registry';
 import type { GenerationInput, GenerationResult } from '../adapter';
 import { collectMcpServers, GenerationContext, slugOf, writeAgentSkill, writeSkills } from '../common/generation-context';
+import { toCodexServer } from './mcp-server';
 import { instructionPreamble } from '../common/instructions';
 import { writePolicyHook } from '../common/policy-hook';
 
@@ -72,7 +73,8 @@ function writeInstructions(context: GenerationContext, workflowNames: ReadonlyMa
 }
 
 function writeConfig(context: GenerationContext): void {
-  const mcpServers = collectMcpServers(context, '.codex/config.toml');
+  const collected = collectMcpServers(context, '.codex/config.toml');
+  const mcpServers = Object.fromEntries(Object.entries(collected).map(([name, server]) => [name, toCodexServer(server)]));
   const config = { ...SANDBOX_DEFAULTS, ...(Object.keys(mcpServers).length > 0 ? { mcp_servers: mcpServers } : {}) };
   context.operations.push({ kind: 'section', path: '.codex/config.toml', marker: 'config', style: 'hash', content: toToml(config).trimEnd(), source: context.input.profile.id });
 }

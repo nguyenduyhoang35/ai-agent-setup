@@ -49,7 +49,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": ".claude/hooks/PreToolUse/security-scan.sh"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/PreToolUse/security-scan.sh"
           }
         ]
       },
@@ -58,26 +58,26 @@
         "hooks": [
           {
             "type": "command",
-            "command": ".claude/hooks/PreToolUse/lint-check.sh"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/PreToolUse/lint-check.sh"
           }
         ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit",
+        "matcher": "Write|Edit",
         "hooks": [
           {
             "type": "command",
-            "command": ".claude/hooks/PostToolUse/auto-format.sh"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/PostToolUse/auto-format.sh"
           },
           {
             "type": "command",
-            "command": ".claude/hooks/PostToolUse/typescript-check.sh"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/PostToolUse/typescript-check.sh"
           },
           {
             "type": "command",
-            "command": ".claude/hooks/PostToolUse/console-log-warn.sh"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/PostToolUse/console-log-warn.sh"
           }
         ]
       }
@@ -87,11 +87,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": ".claude/hooks/Lifecycle/session-summary.sh"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/Lifecycle/session-summary.sh"
           },
           {
             "type": "command",
-            "command": ".claude/hooks/Lifecycle/cost-tracker.sh"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/Lifecycle/cost-tracker.sh"
           }
         ]
       }

@@ -23,7 +23,7 @@ mcp:
   command: npx
   args:
     - -y
-    - "@anthropic/mcp-playwright@latest"
+    - "@playwright/mcp@latest"
 platforms:
   - darwin
   - linux

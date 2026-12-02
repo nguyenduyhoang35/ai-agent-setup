@@ -23,7 +23,7 @@ mcp:
   command: npx
   args:
     - -y
-    - "@firecrawl/mcp-server@latest"
+    - firecrawl-mcp@latest
   env:
     FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY}
 platforms:

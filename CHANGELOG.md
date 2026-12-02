@@ -29,6 +29,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   measure impact, explain blocked actions to the user, prove with the regression gates. `/debug`
   points to the same gates. Generated files change for these two workflows only.
 
+### Deprecated
+- `tool.mcp-slack`: its npm package is no longer supported and the official server needs an OAuth app
+  registered by each workspace.
+
+### Fixed
+- MCP servers: nine entries named npm packages that were never published (Playwright, Vercel, Linear,
+  Cloudflare, Stripe, Resend, Browserbase, Firecrawl, Exa) and GitHub and Railway used packages their
+  publishers dropped. They now use the publisher's package, CLI or hosted server. Supabase and Upstash
+  used options those servers do not have: set `SUPABASE_ACCESS_TOKEN`, `UPSTASH_EMAIL` and
+  `UPSTASH_API_KEY` instead. Vercel, Linear, Cloudflare, Stripe and Browserbase now sign in with OAuth.
+- Codex: MCP credentials were written as a literal `${NAME}`, which Codex does not expand; they are now
+  passed with `env_vars` / `bearer_token_env_var`, and remote servers use only fields Codex accepts.
+- V1 hooks (downloaded by 1.x): they read a `$TOOL_INPUT` variable that does not exist; they now read
+  stdin, never block, never download tools and use paths that survive a directory change. The secret
+  scan now matches private keys, and the type check uses the project's tsconfig.
+
 ## [2.1.1] - 2026-11-26
 
 Re-release. 2.0.0-alpha.0, 2.0.0 and 2.1.0 were removed from npm on 2026-11-25 (21:44 UTC), and npm
