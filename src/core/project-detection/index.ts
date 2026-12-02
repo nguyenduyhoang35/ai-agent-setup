@@ -1,2 +1,2 @@
 export { detectProject } from './detect-project';
-export { LANGUAGES, PLATFORMS, projectStacks, STACKS } from './languages';
+export { LANGUAGES, PLATFORMS, projectStacks, stacksOfSignal } from './languages';
