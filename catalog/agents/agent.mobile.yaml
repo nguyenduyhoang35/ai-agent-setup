@@ -34,3 +34,7 @@ tools:
 modelHint: balanced
 body: agent.mobile.md
 aliasOf: agent.implementer
+neutral:
+  body: agent.mobile.neutral.md
+  description: V1 compatibility alias of agent.implementer. Expert mobile developer for this project's platforms and toolkit.
+  purpose: Expert mobile developer for this project's platforms and toolkit

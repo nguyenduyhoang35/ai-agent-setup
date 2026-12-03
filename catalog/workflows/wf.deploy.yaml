@@ -37,3 +37,5 @@ steps:
     gates: []
     approval: required
 body: wf.deploy.md
+neutral:
+  body: wf.deploy.neutral.md

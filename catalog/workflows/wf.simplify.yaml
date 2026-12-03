@@ -31,3 +31,5 @@ steps:
       - gate.unit-tests
     approval: none
 body: wf.simplify.md
+neutral:
+  body: wf.simplify.neutral.md

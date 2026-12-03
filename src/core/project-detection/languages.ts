@@ -4,6 +4,8 @@ import { JAVASCRIPT_FRAMEWORKS } from './detectors/javascript';
 /** Every language the detectors can report. */
 export const LANGUAGES: ReadonlySet<string> = new Set(['javascript', 'typescript', 'python', 'java', 'kotlin', 'go', 'csharp', 'fsharp', 'rust', 'ruby', 'php', 'dart', 'swift', 'c', 'cpp']);
 
+const JAVASCRIPT_LANGUAGES: ReadonlySet<string> = new Set(['javascript', 'typescript']);
+
 /** Platforms that call for their own guidance on top of the language (an Android app, not any Kotlin). */
 export const PLATFORMS: ReadonlySet<string> = new Set(['android', 'ios', 'flutter']);
 
@@ -19,7 +21,12 @@ const STACKS: ReadonlySet<string> = new Set([...LANGUAGES, ...PLATFORMS]);
  */
 export function stacksOfSignal(signal: string): string[] {
   if (STACKS.has(signal)) return [signal];
-  return JAVASCRIPT_FRAMEWORKS.has(signal) ? ['javascript', 'typescript'] : [];
+  return JAVASCRIPT_FRAMEWORKS.has(signal) ? [...JAVASCRIPT_LANGUAGES] : [];
+}
+
+/** Whether the project has a language other than JavaScript and TypeScript (platforms do not count). */
+export function hasOtherLanguage(stacks: Iterable<string>): boolean {
+  return [...stacks].some((stack) => LANGUAGES.has(stack) && !JAVASCRIPT_LANGUAGES.has(stack));
 }
 
 /** The project's languages and platforms. */

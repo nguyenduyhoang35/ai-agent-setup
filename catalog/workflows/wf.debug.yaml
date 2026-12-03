@@ -24,3 +24,5 @@ entry: debug
 domains: []
 steps: []
 body: wf.debug.md
+neutral:
+  body: wf.debug.neutral.md

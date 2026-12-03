@@ -33,3 +33,5 @@ tools:
 modelHint: balanced
 body: agent.qa.md
 aliasOf: agent.tester
+neutral:
+  body: agent.qa.neutral.md

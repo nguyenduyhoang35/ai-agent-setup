@@ -1,6 +1,6 @@
 import { stringify } from 'yaml';
 import { selectProfileEntries } from '../../core/context';
-import { stacksOfSignal } from '../../core/project-detection';
+import { hasOtherLanguage, stacksOfSignal } from '../../core/project-detection';
 import type {
   AdapterId,
   CatalogEntry,
@@ -19,12 +19,20 @@ function fitsStacks(entry: CatalogEntry, stacks: ReadonlySet<string>): boolean {
   return wanted.length === 0 || wanted.some((stack) => stacks.has(stack));
 }
 
+/** The entry with its neutral description and purpose, if it has them. */
+function neutralized(entry: CatalogEntry): CatalogEntry {
+  if (!entry.neutral) return entry;
+  const { body: _body, ...text } = entry.neutral;
+  return { ...entry, ...text };
+}
+
 /** Everything an adapter needs while generating, plus the accumulated result. */
 export class GenerationContext {
   readonly operations: FileOperation[] = [];
   readonly items: GeneratedItem[] = [];
   readonly diagnostics: Diagnostic[] = [];
   private readonly selected: CatalogEntry[];
+  private readonly neutral: boolean;
 
   constructor(
     readonly adapter: AdapterId,
@@ -32,10 +40,12 @@ export class GenerationContext {
   ) {
     const enabledTools = new Set(input.enabledTools);
     const stacks = new Set(input.projectStacks ?? []);
+    this.neutral = hasOtherLanguage(stacks);
     this.selected = selectProfileEntries(input.registry, input.profile)
       .filter((entry) => entry.kind !== 'Tool' || enabledTools.has(entry.id))
       .filter((entry) => fitsStacks(entry, stacks))
       .filter((entry) => this.isSupported(entry))
+      .map((entry) => (this.neutral ? neutralized(entry) : entry))
       .sort((a, b) => a.id.localeCompare(b.id));
   }
 
@@ -48,12 +58,16 @@ export class GenerationContext {
   }
 
   body(entry: CatalogEntry): string | null {
-    const file = this.input.knowledge.body(entry.id);
-    return file ? this.input.knowledge.read(file) : null;
+    const { knowledge } = this.input;
+    const file = (this.neutral ? knowledge.neutralBody(entry.id) : null) ?? knowledge.body(entry.id);
+    return file ? knowledge.read(file) : null;
   }
 
   resources(entry: CatalogEntry): Array<{ file: ContentFile; content: string }> {
-    return this.input.knowledge.resources(entry.id).map((file) => ({ file, content: this.input.knowledge.read(file) }));
+    const { knowledge } = this.input;
+    // Resources belong to the text a neutral body replaces.
+    const files = this.neutral && entry.neutral ? [] : knowledge.resources(entry.id);
+    return files.map((file) => ({ file, content: knowledge.read(file) }));
   }
 
   write(path: string, content: string, entry: CatalogEntry | null): void {

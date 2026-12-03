@@ -33,3 +33,7 @@ tools:
 modelHint: balanced
 body: agent.frontend.md
 aliasOf: agent.implementer
+neutral:
+  body: agent.frontend.neutral.md
+  description: V1 compatibility alias of agent.implementer. Expert frontend developer for accessible, fast user interfaces in this project's stack.
+  purpose: Expert frontend developer for accessible, fast user interfaces in this project's stack

@@ -24,3 +24,5 @@ entry: build
 domains: []
 steps: []
 body: wf.build.md
+neutral:
+  body: wf.build.neutral.md

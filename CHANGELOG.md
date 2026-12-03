@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cargo test` output, Dart/Flutter JSON; default report commands for every supported stack.
 
 ### Changed
+- Projects with a language other than JavaScript and TypeScript get neutral text for `/build`, `/test`,
+  `/debug`, `/review`, `/plan`, `/simplify`, `/deploy`, the deploy skill, and the backend, frontend, mobile,
+  QA, security-auditor and systems-architect agents: they use the project's own stack, commands and gates
+  instead of npm, Prisma or React. JavaScript-only projects keep the V1 text word for word.
 - Projects without JavaScript or TypeScript no longer get the React, React Native, Prisma, Node and NestJS
   skills, nor the JavaScript `code-style`, `project-structure` and `tech-stack` rules: framework signals
   were ignored, so these went to every project. JavaScript and TypeScript projects and empty directories

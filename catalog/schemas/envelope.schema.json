@@ -62,6 +62,17 @@
         }
       ]
     },
+    "neutral": {
+      "description": "Used instead of the entry's own text when the project has a language other than JavaScript and TypeScript (docs/v2/16).",
+      "type": "object",
+      "required": ["body"],
+      "additionalProperties": false,
+      "properties": {
+        "body": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 10 },
+        "purpose": { "type": "string", "minLength": 10 }
+      }
+    },
     "owners": { "type": "array", "items": { "type": "string", "minLength": 1 } },
     "deprecation": {
       "oneOf": [

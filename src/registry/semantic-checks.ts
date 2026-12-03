@@ -176,6 +176,7 @@ const checkContentFiles: Check = ({ loaded }) =>
     const { entry } = item;
     const paths: Array<{ field: string; path: string }> = [];
     if ('body' in entry && entry.body) paths.push({ field: 'body', path: entry.body });
+    if (entry.neutral) paths.push({ field: 'body', path: entry.neutral.body });
     if (entry.kind === 'Skill') paths.push(...entry.resources.map((path) => ({ field: 'resources', path })));
     return paths
       .filter(({ path }) => !existsSync(resolve(dirname(item.file), path)))
