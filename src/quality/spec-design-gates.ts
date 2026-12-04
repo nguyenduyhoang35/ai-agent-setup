@@ -23,6 +23,8 @@ export interface SpecDesignContext {
 }
 
 export const SPECS_DIR = 'specs';
+/** Copies of the locks `spec plan` wrote, where a sandboxed agent cannot write: they are the authority. */
+export const LOCK_COPIES_DIR = '.ai-agent-setup/spec-locks';
 export const TOKENS_FILE = 'design/tokens.json';
 export const DEFAULT_PREVIEW = 'design/preview.html';
 /** Widths the page is rendered at: 320 is the WCAG 1.4.10 reflow width. */
@@ -105,26 +107,44 @@ export class SpecDesignGates {
   }
 
   /** Every `specs/<id>/spec.lock.json` with its current spec.md; unreadable locks are named, not skipped. */
-  private locks(): { locks: Array<{ lock: SpecLock; text: string | null }>; bad: string[] } {
-    const locks: Array<{ lock: SpecLock; text: string | null }> = [];
-    const bad: string[] = [];
-    let dirs: string[] = [];
+  private listing(dir: string): string[] {
     try {
-      dirs = listProjectDirectory(this.ctx.root, SPECS_DIR).sort();
+      return listProjectDirectory(this.ctx.root, dir);
     } catch {
-      return { locks, bad };
+      return [];
     }
-    for (const dir of dirs) {
-      const raw = readProjectFile(this.ctx.root, `${SPECS_DIR}/${dir}/spec.lock.json`);
-      if (!raw) continue;
-      let lock: SpecLock | null = null;
-      try {
-        lock = asLock(JSON.parse(raw.toString('utf8')), dir);
-      } catch {
-        lock = null;
-      }
-      if (!lock) bad.push(`${SPECS_DIR}/${dir}/spec.lock.json`);
-      else locks.push({ lock, text: readProjectFile(this.ctx.root, `${SPECS_DIR}/${dir}/spec.md`)?.toString('utf8') ?? null });
+  }
+
+  private parsedLock(path: string, id: string): { raw: string | null; lock: SpecLock | null } {
+    const raw = readProjectFile(this.ctx.root, path)?.toString('utf8') ?? null;
+    if (raw === null) return { raw, lock: null };
+    try {
+      return { raw, lock: asLock(JSON.parse(raw), id) };
+    } catch {
+      return { raw, lock: null };
+    }
+  }
+
+  /**
+   * Every locked spec. The copy kept under .ai-agent-setup is the authority; a project lock that differs
+   * from it, or is gone, is reported (the spec was changed after `spec plan`, for example by an agent).
+   */
+  private locks(): { locks: Array<{ lock: SpecLock; text: string | null; mismatch: string | null }>; bad: string[] } {
+    const locks: Array<{ lock: SpecLock; text: string | null; mismatch: string | null }> = [];
+    const bad: string[] = [];
+    const copies = this.listing(LOCK_COPIES_DIR).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -'.json'.length));
+    const ids = [...new Set([...this.listing(SPECS_DIR), ...copies])].sort();
+    for (const id of ids) {
+      const projectPath = `${SPECS_DIR}/${id}/spec.lock.json`;
+      const copyPath = `${LOCK_COPIES_DIR}/${id}.json`;
+      const project = this.parsedLock(projectPath, id);
+      const copy = copies.includes(id) ? this.parsedLock(copyPath, id) : null;
+      if (copy && !copy.lock) bad.push(copyPath);
+      else if (!copy && project.raw !== null && !project.lock) bad.push(projectPath);
+      const lock = copy?.lock ?? project.lock;
+      if (!lock) continue;
+      const mismatch = copy && project.raw !== copy.raw ? `${projectPath} ${project.raw === null ? 'is missing' : 'differs from the copy kept'} in ${LOCK_COPIES_DIR} by spec plan; run spec plan again if the change is intended` : null;
+      locks.push({ lock, text: readProjectFile(this.ctx.root, `${SPECS_DIR}/${id}/spec.md`)?.toString('utf8') ?? null, mismatch });
     }
     return { locks, bad };
   }
@@ -149,7 +169,10 @@ export class SpecDesignGates {
     const tests = mergeTestResults(parts);
     const stored = this.ctx.evidence.write(definition.id, 'test-results.json', JSON.stringify(tests));
     evidence.push({ type: 'artifact', artifact: stored.path, checksum: stored.checksum, summary: { format: tests.format, tests: Object.keys(tests.tests).length } });
-    const specs: RequirementsTrace[] = locks.map(({ lock, text }) => traceRequirements(lock, text, tests.tests));
+    const specs: RequirementsTrace[] = locks.map(({ lock, text, mismatch }) => {
+      const part = traceRequirements(lock, text, tests.tests);
+      return mismatch ? { ...part, stale: true, gaps: [{ type: 'STALE_LOCK' as const, at: lock.id, detail: mismatch }, ...part.gaps] } : part;
+    });
     evidence.push({ type: 'review-note', summary: { specs } });
     const status = combine(specs.map(requirementsStatus));
     const scenarios = specs.flatMap((spec) => spec.requirements.flatMap((requirement) => requirement.scenarios));

@@ -1,9 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { checkDesign, initDesign } from '../../src/app/design';
 import { approveRun, createRun, deliverRun, loadRun, recordEvent, reportRun, verifyStep } from '../../src/app/runs';
+import { runPlan } from '../../src/app/plan';
 import { runSetup } from '../../src/app/setup';
 import { checkSpec, clarify, planSpec, specify, specTasks, verifySpec } from '../../src/app/spec';
 import type { ExecutionPlan } from '../../src/core/execution';
@@ -76,6 +78,8 @@ test('applies a percentage code once', () => assert.strictEqual(applyCode(100, {
 test('refuses an expired code', () => assert.throws(() => applyCode(100, { percent: 10, expired: true }), /expired/));
 `;
 const DISCOUNT_STUB = 'exports.applyCode = (total) => total;\n';
+/** Proves SC-001 only: expired codes are applied too. */
+const DISCOUNT_HALF = 'exports.applyCode = (total, code) => total - (total * code.percent) / 100;\n';
 const DISCOUNT_DONE = "exports.applyCode = (total, code) => {\n  if (code.expired) throw new Error('code expired');\n  return total - (total * code.percent) / 100;\n};\n";
 
 const REQUIREMENTS = `## Requirements
@@ -107,9 +111,11 @@ function installFakeHosts(): void {
   process.env.PATH = `${bin}${delimiter}${originalPath}`;
 }
 
-function deliver(root: string, plan: ExecutionPlan, host: 'codex' | 'claude-code', mode: string) {
+const RESTRICTED = { profile: 'restricted', network: { mode: 'deny-all' }, passEnv: ['FAKE_HOST_MODE', 'FAKE_HOST_WRITE_PATH', 'FAKE_HOST_WRITE_CONTENT'] } as const;
+
+function deliver(root: string, plan: ExecutionPlan, host: 'codex' | 'claude-code', mode: string, restricted = false) {
   process.env.FAKE_HOST_MODE = mode;
-  return deliverRun(root, plan.runId, host, { eventCommand: `"${process.execPath}" "${CLI}" run event ${plan.runId}` });
+  return deliverRun(root, plan.runId, host, { eventCommand: `"${process.execPath}" "${CLI}" run event ${plan.runId}`, ...(restricted ? { isolation: { ...RESTRICTED, passEnv: [...RESTRICTED.passEnv] } } : {}) });
 }
 
 /** Steps in dependency order; approvals the plan asks for are given by the user, as in the CLI. */
@@ -379,4 +385,93 @@ describe('spec and design commands', () => {
     expect(help).toMatch(/create-ai-agent-setup spec <action>/);
     expect(help).toMatch(/create-ai-agent-setup design <action>/);
   });
+});
+
+describe.runIf(process.platform === 'darwin')('restricted sandbox (macOS Seatbelt): spec and design workflows', () => {
+  beforeEach(installFakeHosts);
+  afterEach(() => {
+    process.env.PATH = originalPath;
+    for (const name of ['FAKE_HOST_MODE', 'FAKE_HOST_WRITE_PATH', 'FAKE_HOST_WRITE_CONTENT']) delete process.env[name];
+  });
+
+  it('should deliver a spec plan under restricted and SUCCEED only through the gates run outside the sandbox', async () => {
+    const { root } = specifiedShop();
+    const planned = planSpec(root, 'order-discount', { overrides: { domains: ['backend'] } });
+    write(root, 'src/discount.js', DISCOUNT_DONE);
+    write(root, 'test/discount.test.js', DISCOUNT_TEST);
+    const run = approveRun(root, createRun(root, planned.plan!.id).runId, 'user');
+
+    const delivery = await deliver(root, run, 'codex', 'success', true);
+    expect(delivery).toMatchObject({ status: 'DELIVERED', isolation: { requested: 'restricted', applied: 'restricted', provider: 'macos-seatbelt', network: 'deny-all', refused: [] } });
+    expect(reportRun(root, run.runId).result.status).toBe('NOT_VERIFIED');
+    await verifyRun(root, run);
+    expect(reportRun(root, run.runId).result).toMatchObject({ status: 'SUCCEEDED', integrity: { status: 'VERIFIED' } });
+    expect((await verifySpec(root, 'order-discount', { runId: run.runId })).trace).toMatchObject({ status: 'PASS', gaps: [] });
+  }, 180000);
+
+  it('should not PASS when the sandboxed agent weakens spec.md and re-locks it, and deny its write to the evidence', async () => {
+    const { root } = specifiedShop();
+    const planned = planSpec(root, 'order-discount', { overrides: { domains: ['backend'] } });
+    write(root, 'src/discount.js', DISCOUNT_HALF);
+    // Only SC-001 has a test; the agent drops SC-002 so the spec no longer asks for it.
+    write(root, 'test/discount.test.js', DISCOUNT_TEST.split('\n').filter((line) => !line.includes('refuses an expired code')).join('\n'));
+    const gates = readFileSync(join(root, '.ai-agent-setup', 'gates.json'), 'utf8');
+    const run = approveRun(root, createRun(root, planned.plan!.id).runId, 'user');
+
+    const delivery = await deliver(root, run, 'codex', 'spec-forge', true);
+    expect(readFileSync(join(root, delivery.transcript!), 'utf8')).toContain('evidence write: EPERM');
+    expect(readFileSync(join(root, '.ai-agent-setup', 'gates.json'), 'utf8')).toBe(gates);
+    // The agent's edit took effect in the project: spec.md and its lock agree with each other.
+    expect(readFileSync(join(root, 'specs', 'order-discount', 'spec.md'), 'utf8')).not.toContain('SC-002');
+
+    const outcome = await verifySpec(root, 'order-discount', { runId: run.runId });
+    expect(outcome.trace.status).not.toBe('PASS');
+    expect(outcome.trace.gaps.map((gap) => gap.detail).join('\n')).toMatch(/differs from the copy kept/);
+    await verifyRun(root, run);
+    expect(reportRun(root, run.runId).result.status).not.toBe('SUCCEEDED');
+  }, 180000);
+
+  it('should let the sandboxed agent edit a page, and FAIL its off-token colour in the design gate run outside', async () => {
+    const { root, git } = gitProject({ 'src/page.html': '<!doctype html><html><body><main>Tra cứu</main></body></html>\n' });
+    runSetup({ root, adapters: ['codex'], profileId: 'profile.starter', distDir: DIST });
+    initDesign(root, 'Cổng thông tin tòa án cho công dân', { locale: 'vi' });
+    gateConfig(root, { 'gate.design-render': { artifact: 'design/preview.html, src/page.html' } });
+    git('add', '.');
+    const plan = runPlan({ root, task: 'Build the portal page in the React app', overrides: { domains: ['frontend'] } });
+    const run = approveRun(root, createRun(root, plan.plan.id).runId, 'user');
+    process.env.FAKE_HOST_WRITE_PATH = 'src/page.html';
+    process.env.FAKE_HOST_WRITE_CONTENT = '<!doctype html><html><head><style>.x { color: #ff0000; }</style></head><body><main class="x">Tra cứu</main></body></html>';
+
+    expect(await deliver(root, run, 'codex', 'write-file', true)).toMatchObject({ status: 'DELIVERED', isolation: { applied: 'restricted' } });
+    expect(readFileSync(join(root, 'src', 'page.html'), 'utf8')).toContain('#ff0000');
+    const outcome = await checkDesign(root, { runId: run.runId });
+    expect(outcome.status).toBe('FAIL');
+    expect(outcome.gates.report.records.find((record) => record.gate === 'gate.design-system')!.reason).toContain('#ff0000');
+  }, 180000);
+});
+
+describe('Spec Core: the lock kept by spec plan is the authority', () => {
+  it('should not PASS a weakened spec.md re-locked in the project, nor lose the spec when its project lock is deleted', async () => {
+    const { root } = specifiedShop();
+    planSpec(root, 'order-discount', { overrides: { domains: ['backend'] } });
+    write(root, 'src/discount.js', DISCOUNT_HALF);
+    write(root, 'test/discount.test.js', DISCOUNT_TEST.split('\n').filter((line) => !line.includes('refuses an expired code')).join('\n'));
+    const specFile = join(root, 'specs', 'order-discount', 'spec.md');
+    const weakened = readFileSync(specFile, 'utf8').split('\n').filter((line) => !line.includes('SC-002')).join('\n');
+    writeFileSync(specFile, weakened);
+    const lockFile = join(root, 'specs', 'order-discount', 'spec.lock.json');
+    const forged = JSON.parse(readFileSync(lockFile, 'utf8')) as { specSha256: string; requirements: Array<{ scenarios: Array<{ id: string }> }> };
+    forged.specSha256 = createHash('sha256').update(weakened).digest('hex');
+    for (const requirement of forged.requirements) requirement.scenarios = requirement.scenarios.filter((scenario) => scenario.id !== 'SC-002');
+    writeFileSync(lockFile, JSON.stringify(forged));
+
+    const tampered = await verifySpec(root, 'order-discount');
+    expect(tampered.trace.status).toBe('NOT_VERIFIED');
+    expect(tampered.trace.gaps.map((gap) => gap.detail).join('\n')).toMatch(/differs from the copy kept/);
+
+    unlinkSync(lockFile);
+    const missing = await verifySpec(root, 'order-discount');
+    expect(missing.trace.status).not.toBe('PASS');
+    expect(missing.trace.gaps.map((gap) => gap.detail).join('\n')).toMatch(/spec\.lock\.json is missing/);
+  }, 120000);
 });

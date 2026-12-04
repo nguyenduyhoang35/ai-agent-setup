@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { GateStatus, Plan, PlanOverrides } from '../core/contracts';
 import { clarifyingQuestions, draftSpec, lockSpec, mergeTrace, parseSpec, renderTrace, SPEC_ID, specDigest, specProblems, traceRequirements, traceTasks, type LockContext, type RequirementsTrace, type SpecLock, type SpecProblem, type SpecTrace } from '../core/spec';
-import { GATES } from '../quality';
+import { GATES, LOCK_COPIES_DIR } from '../quality';
 import { Registry, validateCatalog } from '../registry';
 import { readProjectFile, writeProjectFile } from '../shared/project-fs';
 import { runQualityGates, type GateRunOutcome } from './gates';
@@ -26,8 +26,11 @@ function readSpecText(root: string, id: string): string {
   return text;
 }
 
+const lockCopyPath = (id: string) => `${LOCK_COPIES_DIR}/${assertSpecId(id)}.json`;
+
+/** The lock `spec plan` wrote: the copy under .ai-agent-setup when there is one, else the project's. */
 export function readLock(root: string, id: string): SpecLock {
-  const raw = readProjectFile(root, lockPath(id));
+  const raw = readProjectFile(root, lockCopyPath(id)) ?? readProjectFile(root, lockPath(id));
   if (!raw) throw new Error(`No ${lockPath(id)}; lock the spec with: spec plan ${id}`);
   return JSON.parse(raw.toString('utf8')) as SpecLock;
 }
@@ -133,7 +136,9 @@ export function planSpec(root: string, id: string, options: { now?: Date; overri
   const planned: Plan = { ...plan, task: objective(draft.lock), gates: [...new Set([...plan.gates, ...gates])], steps: plan.steps.map((step) => (finals.has(step.id) ? { ...step, gates: [...new Set([...step.gates, ...gates])] } : step)) };
   if (savedTo) writeJson(root, safeProjectPath(root, savedTo), planned);
   const lock: SpecLock = { ...draft.lock, planId: savedTo ? planned.id : null };
-  writeProjectFile(root, lockPath(id), `${JSON.stringify(lock, null, 2)}\n`, 'spec');
+  const content = `${JSON.stringify(lock, null, 2)}\n`;
+  writeProjectFile(root, lockPath(id), content, 'spec');
+  writeProjectFile(root, lockCopyPath(id), content, 'spec', { createParents: true });
   return { lock, problems, plan: planned, savedTo };
 }
 
