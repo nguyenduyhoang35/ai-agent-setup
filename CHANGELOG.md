@@ -24,6 +24,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   publishing ask first. Existing projects are not changed: see step 4 of the migration guide.
 
 ### Added
+- Spec intelligence (opt-in, [doc 18](docs/v2/18-spec-intelligence.md)), built on Spec Core. Specs
+  may state NFRs, scope, assumptions, decisions, risks, contracts and UI facets.
+  - `spec analyze` scores readiness and finds vague, contradictory or misclassified requirements,
+    unconfirmed assumptions, APIs without a contract and risky tasks without a rollback.
+  - It also prints waves, the critical path, work packages and nine roles mapped to catalog agents.
+  - The lock is `spec-lock/v2`; v1 locks are still read.
+- Three workflows (`spec workflow greenfield|brownfield|change`), with `spec constitution`,
+  `spec discover`, `spec baseline`, `spec impact` and `spec change propose|review|apply|verify|archive`.
+  Change deltas are bound to the base digest, and archiving requires a fresh verification.
+- Per-task context packages within a byte budget (`spec context`), task checkpoints and
+  `spec resume` with stale-context detection.
+- Four new gates:
+  - `gate.spec-quality`;
+  - `gate.spec-contracts`;
+  - `gate.spec-tasks`;
+  - `gate.spec-change`, which checks change locks against an authority copy.
+
+  None of them is in a profile.
+- `spec agents` writes one instruction body for Claude Code, Codex, Cursor and Windsurf. A digest
+  marker shows when a file is outdated or was edited by hand.
+- A deterministic before/after benchmark of 8 scenarios (`tests/benchmark/spec-intelligence`).
 - Regression gates ([docs/v2/17](docs/v2/17-regression-gates.md)), comparing the working tree with
   the base commit it starts from, run in a temporary git worktree:
   - `gate.no-regression`: FAIL when a test that passed on the base now fails, is skipped or no
