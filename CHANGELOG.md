@@ -33,6 +33,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `gate.coverage-no-drop`: FAIL when a coverage metric drops more than 0.5 points.
 - Per-test report readers: JUnit XML, TRX, Jest/Vitest JSON, RSpec JSON, `go test -json`,
   `cargo test` output, Dart/Flutter JSON; default report commands for every supported stack.
+- Design engineering (preview, [guide](docs/guides/design-engineering.md)), not part of 2.1.2:
+  - knowledge base imported from ui-ux-pro-max-skill (MIT, `b37ebc7`) with file and row for every
+    record, searchable with `design search`; domain (legal/government, dashboard, e-commerce…) and
+    platform (web, iOS, Android, desktop) guidance with sources;
+  - `gate.design-slop`: 22 rules on the source code; P0–P2 fail, P3 is advice; exceptions are marked
+    on the line and stay in the evidence;
+  - `gate.design-render` measures rendered contrast, text and target sizes, labels, alt text and
+    heading order, and compares screenshots with a baseline a person approves (`design baseline`);
+  - `design init --stack` writes Tailwind, shadcn, Ant Design or React Native themes from the tokens;
+    `design extract` and `init --from-existing` keep a project's existing colours and fonts;
+  - `design critique` scores only what the gates measured; any P0–P2 finding is FAIL;
+  - `design export` writes the same design instructions for Claude Code, Codex, Cursor and Windsurf.
+- `THIRD_PARTY_NOTICES.md` in the package.
 
 ### Changed
 - `npm run build` empties `dist/` first, `npm pack` and `npm publish` build first, and `release:check`
