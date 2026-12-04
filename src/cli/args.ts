@@ -54,6 +54,8 @@ const VALUE_FLAGS: Record<string, string> = {
   '--stack': 'stack',
   '--product': 'product',
   '--locale': 'locale',
+  '--tag': 'tag',
+  '--limit': 'limit',
 };
 
 const SWITCHES: Record<string, string> = {
@@ -74,6 +76,7 @@ const SWITCHES: Record<string, string> = {
   '--decline': 'decline',
   '--kpi': 'kpi',
   '--all': 'all',
+  '--from-existing': 'from-existing',
 };
 
 export interface ParsedArgs {

@@ -86,8 +86,9 @@ Advanced commands:
   ${BIN} catalog validate [catalog-dir]  Validate a catalog
   ${BIN} spec <action> …                 Spec Core (preview): specify "<request>" --id <id>, clarify <id>
                                          [--answer Q-1=…], check, plan, tasks, verify <id> [--run <run-id>]
-  ${BIN} design <action> …               Design Core (preview): recommend "<brief>", init "<brief>"
-                                         [--product id] [--stack s] [--locale vi], check
+  ${BIN} design <action> …               Design Core (preview): recommend "<brief>", search "<words>",
+                                         extract, init "<brief>" [--product id] [--stack s] [--locale vi]
+                                         [--from-existing], check, critique, baseline, export [--agent …]
 
 Plan options:
       --project <dir>      Project to plan for (default: current directory)

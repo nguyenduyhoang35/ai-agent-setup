@@ -1,6 +1,15 @@
+export { CATALOG, catalogKnowledge, catalogSource, DesignKnowledgeIndex, fontSubsets, PALETTE_PAIRS, paletteProblems, type Catalog, type CatalogProduct, type KnowledgeDocument, type KnowledgeDomain, type KnowledgeHit } from './catalog';
 export { contrastRatio, luminance, normalizeHex } from './color';
 export { isCheckedFile, offTokenColors, STYLED_FILE, type OffTokenColor } from './consistency';
+export { critique, CRITIQUE_AREAS, renderCritique, type AreaScore, type Critique, type CritiqueArea, type CritiqueFinding } from './critique';
+export { detectDomain, detectPlatform, DOMAINS, guidanceDocuments, PLATFORMS, type Density, type DomainProfile, type MotionLevel, type PlatformGuide } from './domains';
+export { extractSystem, readColor, renderExtracted, tokensFromExisting, type ExtractedSystem, type Role } from './extract';
+export { antdTheme, shadcnTheme, STACK_OUTPUTS, stackOutputs, tailwindTheme, themeModule, type StackOutput } from './generate';
 export { PAIRINGS, PRODUCTS, RULES, STACKS, type DesignRule, type FontPairing, type Palette, type ProductProfile, type RuleArea, type Source, type StackGuide } from './knowledge';
-export { matchProducts, recommendDesign, supportsLocale, type Confidence, type DesignRecommendation, type ProductMatch, type RecommendOptions } from './recommend';
-export { buildTokens, checkTokens, CONTRAST_PAIRS, flattenTokens, tokensToCss, type ContrastCheck, type TokenCheck, type TokenTree } from './tokens';
+export { catalogProduct, matchCatalog, matchProducts, recommendDesign, supportsLocale, type Confidence, type DesignDirection, type DesignRecommendation, type ProductMatch, type RecommendOptions } from './recommend';
+export { isBlocking, isGeneratedHue, isScannedFile, scanSlop, SLOP_RULES, type DesignFinding, type Severity, type SlopCategory, type SlopRule, type SlopScan } from './slop';
+export { buildTokens, checkTokens, CONTRAST_PAIRS, cssValue, flattenTokens, tokensToCss, type ContrastCheck, type TokenCheck, type TokenTree } from './tokens';
+export { decodePng, diffImages, type Image, type ImageDiff } from './visual';
+export { COMPONENTS, DESIGN_WORKFLOW, type ComponentSpec, type WorkflowStep } from './workflow';
 export { renderDesignSystem, renderPreview } from './render';
+export { AGENT_IDS, designInstructions, MANAGED_MARK, type AgentId as DesignAgentId } from './agents';

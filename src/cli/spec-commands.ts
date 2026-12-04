@@ -1,10 +1,10 @@
 import { resolve } from 'node:path';
 import type { GateStatus } from '../core/contracts';
-import type { DesignRecommendation, RecommendOptions } from '../core/design';
+import { AGENT_IDS, type DesignAgentId, type DesignRecommendation, type KnowledgeDomain, type RecommendOptions } from '../core/design';
 import { renderTrace, type SpecProblem } from '../core/spec';
-import { checkDesign, initDesign, recommend } from '../app/design';
+import { approveBaseline, checkDesign, critiqueDesign, exportAgentInstructions, extractDesign, initDesign, recommend, searchDesign } from '../app/design';
 import { checkSpec, clarify, planSpec, specify, specTasks, verifySpec } from '../app/spec';
-import { single, UsageError, type ParsedArgs } from './args';
+import { oneOf, single, UsageError, type ParsedArgs } from './args';
 import { planOverrides } from './plan-options';
 
 interface IO {
@@ -117,7 +117,33 @@ function renderRecommendation(recommendation: DesignRecommendation): string {
   return `${lines.join('\n')}\n`;
 }
 
-const DESIGN_USAGE = 'Usage: design recommend "<brief>" | init "<brief>" [--product id] [--stack s] [--locale vi] | check [--run <run-id>]';
+const DESIGN_USAGE = [
+  'Usage: design <action>',
+  '  recommend "<brief>" [--product id] [--stack s] [--locale vi] [--json]',
+  '  search "<words>" [--domain product|style|typography|ux|app|chart|landing|motion|stack|platform|domain|antipattern] [--tag t] [--limit n] [--json]',
+  '  extract                         read the styles the project already has into design/extracted.md',
+  '  init "<brief>" [--product id] [--stack s] [--locale vi] [--from-existing]',
+  '  check [--run <run-id>]          gate.design-system, gate.design-slop, gate.design-render',
+  '  critique [--run <run-id>]       scores from what the gates measured; any P0–P2 finding fails',
+  '  baseline                        a person approves the current screenshots as the render baseline',
+  '  export [--agent all|claude-code,codex,cursor,windsurf]',
+].join('\n');
+
+const KNOWLEDGE_DOMAINS: readonly KnowledgeDomain[] = ['product', 'style', 'typography', 'ux', 'app', 'chart', 'landing', 'motion', 'stack', 'platform', 'domain', 'antipattern'];
+
+function designAgents(args: ParsedArgs): DesignAgentId[] {
+  const raw = args.values.get('agent') ?? ['all'];
+  if (raw.includes('all')) return [...AGENT_IDS];
+  return raw.map((agent) => oneOf('agent', agent, AGENT_IDS)!);
+}
+
+function limit(args: ParsedArgs): number | undefined {
+  const raw = single(args, 'limit');
+  if (raw === undefined) return undefined;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1 || value > 100) throw new UsageError('Option --limit takes a whole number from 1 to 100');
+  return value;
+}
 
 export async function commandDesign(args: ParsedArgs, io: IO): Promise<number> {
   const [action, ...rest] = args.positionals;
@@ -129,9 +155,27 @@ export async function commandDesign(args: ParsedArgs, io: IO): Promise<number> {
       else io.write(renderRecommendation(recommendation));
       return recommendation.product ? 0 : 2;
     }
+    case 'search': {
+      const domain = oneOf('domain', single(args, 'domain'), KNOWLEDGE_DOMAINS);
+      const tag = single(args, 'tag');
+      const count = limit(args);
+      const hits = searchDesign(brief, { ...(domain ? { domain } : {}), ...(tag ? { tag } : {}), ...(count ? { limit: count } : {}) });
+      if (args.switches.has('json')) json(io, hits);
+      else if (!hits.length) io.write('No match.\n');
+      else for (const hit of hits) io.write(`${hit.score.toFixed(2)} [${hit.document.domain}] ${hit.document.title}\n    ${hit.document.text.slice(0, 200)}\n    source: ${hit.document.source.name} ${hit.document.source.ref} (${hit.document.source.license})\n`);
+      return hits.length ? 0 : 2;
+    }
+    case 'extract': {
+      const outcome = extractDesign(root(args, io));
+      const roles = Object.entries(outcome.extracted.roles);
+      io.write(`Read ${outcome.extracted.files} file(s); ${roles.length} colour role(s): ${roles.map(([role, found]) => `${role} ${found.value}`).join(', ') || 'none'}.\nWrote ${outcome.file}. Keep these values with: design init "<brief>" --from-existing\n`);
+      return 0;
+    }
     case 'init': {
-      const outcome = initDesign(root(args, io), brief, recommendOptions(args));
+      const outcome = initDesign(root(args, io), brief, { ...recommendOptions(args), fromExisting: args.switches.has('from-existing') });
       io.write(renderRecommendation(outcome.recommendation));
+      if (outcome.kept.length) io.write(`Kept from the project:\n${outcome.kept.map((item) => `  - ${item}`).join('\n')}\n`);
+      if (outcome.missing.length) io.write(`Not found and not filled: ${outcome.missing.join(', ')}\n`);
       io.write(`Wrote ${outcome.files.join(', ')}. Check with: design check\n`);
       return 0;
     }
@@ -141,6 +185,29 @@ export async function commandDesign(args: ParsedArgs, io: IO): Promise<number> {
       for (const record of outcome.gates.report.records.filter((item) => item.gate.startsWith('gate.design-'))) io.write(`${record.gate}: ${record.status}${record.reason ? ` — ${record.reason}` : ''}\n`);
       io.write(`Design: ${outcome.status}. Report: ${outcome.gates.reportPath}\n`);
       return EXIT[outcome.status];
+    }
+    case 'critique': {
+      const runId = single(args, 'run');
+      const outcome = await critiqueDesign(root(args, io), runId ? { runId } : {});
+      const { result } = outcome;
+      io.write(`Design critique: ${result.verdict} · ${result.blocking} blocking · ${result.advisories} advisory\n`);
+      for (const area of result.areas) io.write(`  ${area.area}: ${area.score ?? 'not measured'}\n`);
+      for (const finding of result.findings) io.write(`${finding.severity} ${finding.area} ${finding.where}: ${finding.detail} → ${finding.fix}\n`);
+      io.write(`Wrote ${outcome.files.join(', ')}. Gate report: ${outcome.gates.reportPath}\n`);
+      return EXIT[result.verdict];
+    }
+    case 'baseline': {
+      const copied = approveBaseline(root(args, io));
+      io.write(`Approved ${copied.length} screenshot(s) as the baseline:\n${copied.map((file) => `  ${file}`).join('\n')}\n`);
+      return 0;
+    }
+    case 'export': {
+      const outcome = exportAgentInstructions(root(args, io), designAgents(args));
+      if (outcome.written.length) io.write(`Wrote ${outcome.written.join(', ')}\n`);
+      if (outcome.unchanged.length) io.write(`Up to date: ${outcome.unchanged.join(', ')}\n`);
+      if (outcome.skipped.length) io.write(`Left alone (not written by this tool): ${outcome.skipped.join(', ')}\n`);
+      io.write(`Same instructions for every agent: body sha256 ${outcome.bodyHash}\n`);
+      return outcome.skipped.length ? 2 : 0;
     }
     default:
       throw new UsageError(DESIGN_USAGE);

@@ -106,7 +106,7 @@ export const NODE_COVERAGE_ARTIFACT = 'coverage/coverage-summary.json';
 /** Checks that compare the working tree with the base commit it starts from. */
 export const BASE_CHECKS = ['no-regression', 'regression-proof', 'coverage-drop'] as const;
 /** Checks of Spec Core and Design Core (ADR-018/019 drafts); opt-in, no profile requires them. */
-export const SPEC_DESIGN_CHECKS = ['spec-trace', 'design-system', 'design-render'] as const;
+export const SPEC_DESIGN_CHECKS = ['spec-trace', 'design-system', 'design-render', 'design-slop'] as const;
 export type GateCheck = 'secret-scan' | 'coverage' | 'dependency-audit' | (typeof BASE_CHECKS)[number] | (typeof SPEC_DESIGN_CHECKS)[number];
 
 export interface GateDefinition {
@@ -242,6 +242,14 @@ export const GATES: readonly GateDefinition[] = [
     support: 'built-in',
     check: 'design-render',
     timeoutMs: 2 * MINUTE,
+  }),
+  gate({
+    id: 'gate.design-slop',
+    category: 'accessibility',
+    title: 'Design source checks: no generic generated-UI patterns (P2) and no accessibility barriers in source (P1); P3 findings reported as advice',
+    support: 'built-in',
+    check: 'design-slop',
+    timeoutMs: MINUTE,
   }),
   gate({
     id: 'gate.deployment-readiness',
