@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { STATE_DIR } from '../installer';
+import { appendProjectFile, createProjectFile, makeProjectDirectories, writeProjectFile } from '../shared/project-fs';
 import { safeProjectPath } from '../shared/project-path';
 
 /** Local-first run artifacts (ADR-009). Each directory carries its own `.gitignore` of `*`. */
@@ -22,11 +23,14 @@ export function assertRunId(id: string): string {
 
 /** Creates a state directory that Git ignores even when the project's .gitignore does not. */
 export function ensureIgnoredDir(root: string, relative: string): string {
-  const ignore = safeProjectPath(root, `${relative}/.gitignore`);
-  const dir = join(root, relative);
-  mkdirSync(dir, { recursive: true });
-  if (!existsSync(ignore)) writeFileSync(ignore, '# Local run artifacts (ai-agent-setup): never committed by default.\n*\n');
-  return dir;
+  safeProjectPath(root, `${relative}/.gitignore`);
+  makeProjectDirectories(root, relative);
+  try {
+    createProjectFile(root, `${relative}/.gitignore`, '# Local run artifacts (ai-agent-setup): never committed by default.\n*\n');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+  return join(root, relative);
 }
 
 /** A file or directory of a run, refused when a link would take it outside the project. */
@@ -36,7 +40,7 @@ export function runFile(root: string, runId: string, path: string): string {
 
 export function runDir(root: string, runId: string): string {
   ensureIgnoredDir(root, RUNS_DIR);
-  mkdirSync(runFile(root, runId, 'evidence'), { recursive: true });
+  makeDirs(root, runFile(root, runId, 'evidence'));
   return join(root, RUNS_DIR, runId);
 }
 
@@ -88,6 +92,23 @@ export function readJsonLines<T>(file: string): { items: T[]; badLines: number[]
   return result;
 }
 
-export function writeJson(file: string, value: unknown): void {
-  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+/*
+ * Writers for files made by `runFile` or `safeProjectPath`: they act through the project directory
+ * held (see project-fs), so a directory replaced by a link in the meantime is not followed out.
+ */
+
+export function writeText(root: string, file: string, text: string): void {
+  writeProjectFile(root, projectPath(root, file), text, 'record');
+}
+
+export function writeJson(root: string, file: string, value: unknown): void {
+  writeText(root, file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+export function appendText(root: string, file: string, text: string): void {
+  appendProjectFile(root, projectPath(root, file), text);
+}
+
+export function makeDirs(root: string, dir: string): void {
+  makeProjectDirectories(root, projectPath(root, dir));
 }

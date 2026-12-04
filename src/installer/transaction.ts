@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto';
-import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { listProjectDirectory, makeProjectDirectories, readProjectEntry, readProjectFile, removeEmptyProjectDirectory, removeProjectFile, writeProjectFile } from '../shared/project-fs';
 import { safeProjectPath } from '../shared/project-path';
 import { sha256, STATE_DIR } from './manifest';
 
@@ -57,16 +57,14 @@ export function assertWritable(root: string, transactionId: string, paths: reado
 }
 
 export function saveJournal(root: string, journal: Journal): void {
-  const file = safeProjectPath(root, journalPath(journal.id));
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(journal, null, 2)}\n`);
+  const file = journalPath(journal.id);
+  safeProjectPath(root, file);
+  writeProjectFile(root, file, `${JSON.stringify(journal, null, 2)}\n`, journal.id, { createParents: true });
 }
 
 /** Journal file names, newest first. */
 export function journalNames(root: string): string[] {
-  const dir = join(root, TRANSACTIONS_DIR);
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
+  return listProjectDirectory(root, TRANSACTIONS_DIR)
     .filter((name) => name.endsWith('.json'))
     .sort()
     .reverse();
@@ -99,7 +97,7 @@ export function readJournal(root: string, name: string): Journal {
   const invalid = () => new Error(`${TRANSACTIONS_DIR}/${name} is not a valid transaction journal; nothing was changed. Review the file and delete it if you did not expect it`);
   let value: unknown;
   try {
-    value = JSON.parse(readFileSync(join(root, TRANSACTIONS_DIR, name), 'utf8'));
+    value = JSON.parse(readProjectFile(root, `${TRANSACTIONS_DIR}/${name}`)?.toString('utf8') ?? '');
   } catch {
     throw invalid();
   }
@@ -110,56 +108,41 @@ export function readJournal(root: string, name: string): Journal {
 /** Creates missing parent directories of `path`; returns the ones created, shallowest first. */
 export function ensureParentDirs(root: string, path: string): string[] {
   safeProjectPath(root, path);
-  const missing: string[] = [];
-  for (let dir = dirname(path); dir !== '.' && !existsSync(join(root, dir)); dir = dirname(dir)) missing.unshift(dir);
-  if (missing.length > 0) mkdirSync(join(root, missing.at(-1)!), { recursive: true });
-  return missing;
+  const dir = dirname(path);
+  return dir === '.' ? [] : makeProjectDirectories(root, dir);
 }
 
-/**
- * Puts a file in place through a temporary one and a rename, so it is never half-written. The
- * temporary name cannot be guessed and `fill` must create it exclusively, so nothing planted at that
- * name is ever followed or overwritten.
- */
-function replaceFile(full: string, transactionId: string, fill: (temporary: string) => void): void {
-  const temporary = `${full}.ai-agent-setup.tmp-${transactionId}-${randomBytes(8).toString('hex')}`;
-  try {
-    fill(temporary);
-    renameSync(temporary, full);
-  } finally {
-    rmSync(temporary, { force: true });
-  }
-}
-
-/** Writes through a temporary file and a rename so a file is never half-written. */
+/** Writes through a temporary file and a rename so a file is never half-written, then verifies it. */
 export function atomicWrite(root: string, path: string, content: string, transactionId: string): void {
-  const full = safeProjectPath(root, path);
-  replaceFile(full, transactionId, (temporary) => writeFileSync(temporary, content, { flag: 'wx' }));
-  if (sha256(readFileSync(full, 'utf8')) !== sha256(content)) throw new Error(`Verification failed after writing ${path}`);
+  safeProjectPath(root, path);
+  writeProjectFile(root, path, content, transactionId);
+  if (sha256(readProjectFile(root, path)?.toString('utf8') ?? '') !== sha256(content)) throw new Error(`Verification failed after writing ${path}`);
 }
 
+/** Copies a project file, permissions included, to its backup location in the state directory. */
 export function backupFile(root: string, transactionId: string, path: string): string {
   const backup = backupOf(transactionId, path);
-  const source = safeProjectPath(root, path);
-  const target = safeProjectPath(root, `${STATE_DIR}/${backup}`);
-  mkdirSync(dirname(target), { recursive: true });
-  copyFileSync(source, target);
+  safeProjectPath(root, path);
+  safeProjectPath(root, `${STATE_DIR}/${backup}`);
+  const source = readProjectEntry(root, path);
+  if (!source) throw new Error(`Cannot back up ${path}: it is not a readable file`);
+  writeProjectFile(root, `${STATE_DIR}/${backup}`, source.content, transactionId, { mode: source.mode, createParents: true });
   return backup;
 }
 
 function currentHash(root: string, path: string): string | null {
-  const full = join(root, path);
-  return existsSync(full) ? sha256(readFileSync(full, 'utf8')) : null;
+  const content = readProjectFile(root, path);
+  return content === null ? null : sha256(content.toString('utf8'));
 }
 
-/** Where a journal's entries are in the project; throws, before anything is touched, when one is not. */
-function locateEntries(root: string, journal: Journal) {
+/** Throws, before anything is touched, when an entry of a journal is not a path in the project. */
+function checkEntries(root: string, journal: Journal) {
   assertWritable(root, journal.id, []);
-  return {
-    modified: journal.modified.map(({ path, backup }) => ({ path, full: safeProjectPath(root, path), backup: safeProjectPath(root, `${STATE_DIR}/${backup!}`) })),
-    created: journal.created.map(({ path }) => ({ path, full: safeProjectPath(root, path) })),
-    createdDirs: journal.createdDirs.map((dir) => safeProjectPath(root, dir)),
-  };
+  for (const { path, backup } of journal.modified) {
+    safeProjectPath(root, path);
+    safeProjectPath(root, `${STATE_DIR}/${backup!}`);
+  }
+  for (const path of [...journal.created.map((entry) => entry.path), ...journal.createdDirs]) safeProjectPath(root, path);
 }
 
 /**
@@ -167,7 +150,7 @@ function locateEntries(root: string, journal: Journal) {
  * Without `force`, refuses when a file was changed after the transaction wrote it.
  */
 export function restoreJournal(root: string, journal: Journal, force: boolean): { restored: string[]; removed: string[] } {
-  const located = locateEntries(root, journal);
+  checkEntries(root, journal);
   if (!force) {
     const changed = [...journal.created, ...journal.modified].filter((entry) => {
       const hash = currentHash(root, entry.path);
@@ -179,16 +162,13 @@ export function restoreJournal(root: string, journal: Journal, force: boolean): 
       );
     }
   }
-  const restored = located.modified.map(({ path, full, backup }) => {
-    replaceFile(full, journal.id, (temporary) => copyFileSync(backup, temporary, constants.COPYFILE_EXCL));
+  const restored = journal.modified.map(({ path, backup }) => {
+    const saved = readProjectEntry(root, `${STATE_DIR}/${backup!}`);
+    if (!saved) throw new Error(`Cannot restore ${path}: its backup ${STATE_DIR}/${backup!} is missing`);
+    writeProjectFile(root, path, saved.content, journal.id, { mode: saved.mode });
     return path;
   });
-  const removed = located.created.filter(({ full }) => existsSync(full)).map(({ path, full }) => {
-    rmSync(full);
-    return path;
-  });
-  for (const full of located.createdDirs.reverse()) {
-    if (existsSync(full) && readdirSync(full).length === 0) rmdirSync(full);
-  }
+  const removed = journal.created.map(({ path }) => path).filter((path) => removeProjectFile(root, path));
+  for (const dir of [...journal.createdDirs].reverse()) removeEmptyProjectDirectory(root, dir);
   return { restored, removed };
 }

@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { readProjectFile } from '../shared/project-fs';
 import {
   JSON_SECTION_MARKER,
   MANIFEST_PATH,
@@ -91,7 +90,7 @@ export function applyPlan(plan: InstallPlan, { op, now = () => new Date() }: App
   try {
     for (const { path, content } of writes) {
       const entry = { path, sha256: sha256(content) };
-      if (existsSync(join(root, path))) journal.modified.push({ ...entry, backup: backupFile(root, transactionId, path) });
+      if (readProjectFile(root, path) !== null) journal.modified.push({ ...entry, backup: backupFile(root, transactionId, path) });
       else {
         journal.createdDirs.push(...ensureParentDirs(root, path));
         journal.created.push(entry);

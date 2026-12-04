@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { measureContext, selectProfileEntries } from '../core/context';
 import type { ImpactReport, Plan, PlanMode, PlanOverrides, ProjectProfile } from '../core/contracts';
 import { TaskClassifier } from '../core/planning';
 import { runImpact } from './impact';
-import { ensureIgnoredDir, RUNS_DIR } from './run-files';
+import { ensureIgnoredDir, makeDirs, RUNS_DIR, writeJson } from './run-files';
 import { detectProject } from '../core/project-detection';
 import { routeTask } from '../core/routing';
 import { MANIFEST_PATH } from '../installer';
@@ -80,8 +80,8 @@ export function runPlan(options: PlanOptions): PlanOutcome {
   const savedTo = `${RUNS_DIR}/${plan.id}/plan.json`;
   const file = safeProjectPath(options.root, savedTo);
   ensureIgnoredDir(options.root, RUNS_DIR);
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(plan, null, 2)}\n`);
+  makeDirs(options.root, dirname(file));
+  writeJson(options.root, file, plan);
   return { plan, savedTo };
 }
 

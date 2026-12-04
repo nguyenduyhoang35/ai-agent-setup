@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { appendFileSync, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, lstatSync, readdirSync, readFileSync, writeSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { claudeCodeDelivery } from '../adapters/claude-code';
@@ -26,6 +26,7 @@ import type { IsolationProfile, NetworkPolicy, PreparedLaunch } from '../core/is
 import { UsageMeter, type HostUsage } from '../core/evaluation';
 import { ProcessTree, RUN_MARK_ENV } from '../isolation';
 import { killTree } from '../quality';
+import { createProjectFile, openNewProjectFile } from '../shared/project-fs';
 import { safeProjectPath } from '../shared/project-path';
 import { redactJsonLine, redactText, redactValue } from '../shared/redact';
 import {
@@ -47,7 +48,7 @@ import {
 import { runQualityGates } from './gates';
 import { INBOX_ENV, inboxEvent, prepareIsolatedLaunch, readInbox, resolveExecutable } from './isolation';
 import { readPlan } from './plan';
-import { assertRunId, newRunId, projectIdentity, readJsonLines, RUNS_DIR, runDir, runFile, writeJson } from './run-files';
+import { appendText, assertRunId, makeDirs, newRunId, projectIdentity, readJsonLines, RUNS_DIR, runDir, runFile, writeJson, writeText } from './run-files';
 
 const PACKAGE_ROOT = join(__dirname, '..', '..');
 const DELIVERIES: Record<string, HostDelivery> = { 'claude-code': claudeCodeDelivery, codex: codexDelivery };
@@ -74,8 +75,8 @@ export function readExecutionPlan(root: string, runId: string): ExecutionPlan {
 
 function writePlan(root: string, plan: ExecutionPlan): void {
   const paths = files(root, plan.runId);
-  writeJson(paths.plan, plan);
-  writeFileSync(paths.planMd, renderExecutionPlan(plan));
+  writeJson(root, paths.plan, plan);
+  writeText(root, paths.planMd, renderExecutionPlan(plan));
 }
 
 /** Creates a run from a saved plan: revision 1, pending approval. */
@@ -97,11 +98,11 @@ export function approveRun(root: string, runId: string, by: string, now: Date = 
   const key = projectKey(root, now, approvedRunIds(root).filter((id) => id !== runId));
   const paths = files(root, runId);
   writePlan(root, plan);
-  writeJson(paths.integrity, { scheme: INTEGRITY_SCHEME, keyId: key.keyId, approval: mac(key.key, approvalPayload(signedApproval(plan))) });
-  writeFileSync(paths.events, '');
-  writeFileSync(paths.signatures, '');
+  writeJson(root, paths.integrity, { scheme: INTEGRITY_SCHEME, keyId: key.keyId, approval: mac(key.key, approvalPayload(signedApproval(plan))) });
+  writeText(root, paths.events, '');
+  writeText(root, paths.signatures, '');
   writeRunHead(key, runId, { count: 0, last: null });
-  writeJson(paths.state, createExecutionState(plan));
+  writeJson(root, paths.state, createExecutionState(plan));
   return plan;
 }
 
@@ -247,9 +248,9 @@ export function recordEvent(root: string, runId: string, input: EventInput, now:
     const line = JSON.stringify(event);
     const next = applyEvent(plan, state, event);
     const paths = files(root, runId);
-    appendFileSync(paths.events, `${line}\n`);
-    if (signing.signed) appendSignature(paths.signatures, readProjectKey(root)!, runId, event.eventId, line, evidenceFiles);
-    writeJson(paths.state, next);
+    appendText(root, paths.events, `${line}\n`);
+    if (signing.signed) appendSignature(root, paths.signatures, readProjectKey(root)!, runId, event.eventId, line, evidenceFiles);
+    writeJson(root, paths.state, next);
     return next;
   };
   const key = readProjectKey(root);
@@ -257,11 +258,11 @@ export function recordEvent(root: string, runId: string, input: EventInput, now:
 }
 
 /** Signs the line just appended: its position, its text and the evidence checksums recorded with it. */
-function appendSignature(file: string, key: ProjectKey, runId: string, eventId: string, line: string, evidenceFiles: Record<string, string>): void {
+function appendSignature(root: string, file: string, key: ProjectKey, runId: string, eventId: string, line: string, evidenceFiles: Record<string, string>): void {
   const seq = (readRunHead(key, runId)?.count ?? 0) + 1;
   const signedFiles = Object.keys(evidenceFiles).length ? { files: evidenceFiles } : {};
   const entry: SignatureEntry = { seq, eventId, mac: mac(key.key, eventPayload(runId, seq, line, evidenceFiles)), ...signedFiles };
-  appendFileSync(file, `${JSON.stringify(entry)}\n`);
+  appendText(root, file, `${JSON.stringify(entry)}\n`);
   writeRunHead(key, runId, { count: seq, last: entry.mac });
 }
 
@@ -350,7 +351,7 @@ export function reportRun(root: string, runId: string, now: Date = new Date()): 
   } catch {
     previous = null; // An unreadable previous result is replaced; the event log is the source of truth.
   }
-  writeJson(file, result);
+  writeJson(root, file, result);
   return { result, changes: resultChanges(previous, result) };
 }
 
@@ -479,9 +480,10 @@ async function runHost(
   const stamp = Date.now();
   const transcriptPath = `${RUNS_DIR}/${runId}/evidence/host-${host}-${stamp}.jsonl`;
   const usagePath = `${RUNS_DIR}/${runId}/evidence/usage-${host}-${stamp}.json`;
-  mkdirSync(runFile(root, runId, 'evidence'), { recursive: true });
+  makeDirs(root, runFile(root, runId, 'evidence'));
   // Kept open: whatever happens to the path while the agent runs, only the file made here is written.
-  const transcript = openSync(safeProjectPath(root, transcriptPath), 'ax');
+  safeProjectPath(root, transcriptPath);
+  const transcript = openNewProjectFile(root, transcriptPath);
   // The usage file is signed with the transcript: neither can be changed afterwards unnoticed.
   const deliveryEvidence = (): Record<string, string> => ({
     [transcriptPath]: sha256File(join(root, transcriptPath))!,
@@ -495,7 +497,7 @@ async function runHost(
     const { requested, applied, provider, platform, enforced, notEnforced } = launch;
     const summary = { requested, applied, provider, platform, network: options.isolation?.network?.mode ?? 'allow-all', enforced, notEnforced };
     // The report names what is enforced and what is not; environment values are never written.
-    writeJson(safeProjectPath(root, report), { ...summary, environment: Object.keys(launch.env).sort() });
+    writeJson(root, safeProjectPath(root, report), { ...summary, environment: Object.keys(launch.env).sort() });
     startEvidence[report] = sha256File(join(root, report))!;
     isolation = { ...summary, report, refused: [] };
   }
@@ -572,7 +574,8 @@ async function runHost(
   closeSync(transcript);
   if (lstatSync(safeProjectPath(root, transcriptPath), { throwIfNoEntry: false })?.ino !== written) throw new Error(`${transcriptPath} was replaced while ${host} ran; the delivery has no evidence and nothing was recorded`);
   const usage = meter.result();
-  writeFileSync(safeProjectPath(root, usagePath), `${JSON.stringify(usage, null, 2)}\n`, { flag: 'wx' });
+  safeProjectPath(root, usagePath);
+  createProjectFile(root, usagePath, `${JSON.stringify(usage, null, 2)}\n`);
   const withRunData = (result: DeliveryOutcome): DeliveryOutcome => ({ ...result, ...(isolation ? { isolation } : {}), usage: { file: usagePath, ...usage } });
 
   if (spawnError) {

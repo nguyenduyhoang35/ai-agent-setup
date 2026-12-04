@@ -1,12 +1,13 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ProjectProfile } from '../core/contracts';
 import { detectProject, NODE_LOCKFILES } from '../core/project-detection';
 import { readManifest, MANIFEST_PATH } from '../installer';
 import { type BaselineCache, GATES, gateReportErrors, resolveCommand, runGates, renderGateReport, validateGateConfig, type Ecosystem, type GateConfig, type GateReport, type ProjectFacts } from '../quality';
 import { Registry, SchemaValidator, validateCatalog } from '../registry';
+import { readProjectFile, writeProjectFile } from '../shared/project-fs';
 import { safeProjectPath } from '../shared/project-path';
-import { ensureIgnoredDir, GATES_DIR, newRunId, projectIdentity, projectPath, readJsonLines, runDir, runFile, sha256, writeJson } from './run-files';
+import { appendText, ensureIgnoredDir, GATES_DIR, makeDirs, newRunId, projectIdentity, projectPath, readJsonLines, runDir, runFile, sha256, writeJson, writeText } from './run-files';
 
 const PACKAGE_ROOT = join(__dirname, '..', '..');
 const CONFIG_PATH = '.ai-agent-setup/gates.json';
@@ -149,11 +150,10 @@ export function checkedGateReport(report: GateReport, validateSchema: (value: un
 function baselineCache(root: string): BaselineCache {
   const file = (key: string) => safeProjectPath(root, `${GATES_DIR}/baselines/${key}.json`);
   return {
-    read: (key) => (existsSync(file(key)) ? readFileSync(file(key), 'utf8') : null),
+    read: (key) => readProjectFile(root, projectPath(root, file(key)))?.toString('utf8') ?? null,
     write: (key, content) => {
       ensureIgnoredDir(root, GATES_DIR);
-      mkdirSync(dirname(file(key)), { recursive: true });
-      writeFileSync(file(key), content);
+      writeProjectFile(root, projectPath(root, file(key)), content, 'baseline', { createParents: true });
     },
   };
 }
@@ -173,8 +173,8 @@ export async function runQualityGates(options: GateRunOptions): Promise<GateRunO
   const invocation = nextInvocation(dir);
   const recordsDir = runFile(options.root, runId, `gates/${invocation}`);
   const record = (name: string) => runFile(options.root, runId, `gates/${invocation}/${name}`);
-  mkdirSync(recordsDir, { recursive: true });
-  mkdirSync(runFile(options.root, runId, `evidence/${invocation}`), { recursive: true });
+  makeDirs(options.root, recordsDir);
+  makeDirs(options.root, runFile(options.root, runId, `evidence/${invocation}`));
   const validator = new SchemaValidator(join(PACKAGE_ROOT, 'catalog', 'schemas'));
   const engineReport = await runGates(
     { gates: options.gates ?? [], required: required.gates, skip: options.skip ?? [] },
@@ -188,7 +188,7 @@ export async function runQualityGates(options: GateRunOptions): Promise<GateRunO
       evidence: {
         write: (gate, name, content) => {
           const file = runFile(options.root, runId, `evidence/${invocation}/${gate}.${name}`);
-          writeFileSync(file, content);
+          writeText(options.root, file, content);
           return { path: projectPath(options.root, file), checksum: sha256(content) };
         },
       },
@@ -199,11 +199,11 @@ export async function runQualityGates(options: GateRunOptions): Promise<GateRunO
     },
   );
   const report = checkedGateReport(engineReport, (value) => validator.validate(REPORT_SCHEMA, value));
-  for (const item of report.records) writeJson(record(`${item.gate}.json`), item);
-  writeJson(record('report.json'), report);
-  writeFileSync(record('report.md'), renderGateReport(report));
+  for (const item of report.records) writeJson(options.root, record(`${item.gate}.json`), item);
+  writeJson(options.root, record('report.json'), report);
+  writeText(options.root, record('report.md'), renderGateReport(report));
   for (const item of report.records) {
-    appendFileSync(history, `${JSON.stringify({ runId, gate: item.gate, status: item.status, at: item.endedAt, durationMs: item.durationMs, commit: item.project.commit, reason: item.reason })}\n`);
+    appendText(options.root, history, `${JSON.stringify({ runId, gate: item.gate, status: item.status, at: item.endedAt, durationMs: item.durationMs, commit: item.project.commit, reason: item.reason })}\n`);
   }
   return { report, profile: required.profile, reportPath: projectPath(options.root, record('report.md')), recordsDir: projectPath(options.root, recordsDir) };
 }

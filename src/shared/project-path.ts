@@ -10,9 +10,10 @@ const DRIVE = /^[A-Za-z]:/;
 /** `.`, `..` and the spellings of them Windows accepts (trailing dots and spaces are dropped there). */
 const DOTS = /^[. ]*$/;
 
-const isGitDir = (segment: string) => GIT_DIR.test(segment.replace(HFS_IGNORED, ''));
+export const isGitDir = (segment: string) => GIT_DIR.test(segment.replace(HFS_IGNORED, ''));
 
-function segmentsOf(path: string): string[] {
+/** Segments of a plain relative project path; throws for anything else (absolute, `..`, `.git`). */
+export function segmentsOf(path: string): string[] {
   const refuse = (why: string): never => {
     throw new Error(`Refusing ${JSON.stringify(path)}: ${why}`);
   };

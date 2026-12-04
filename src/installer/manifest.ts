@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readProjectFile } from '../shared/project-fs';
 
 /** Installer state lives in one directory per project (docs/v2/05 §11.3). */
 export const STATE_DIR = '.ai-agent-setup';
@@ -48,9 +47,10 @@ export function sha256(content: string): string {
   return createHash('sha256').update(content).digest('hex');
 }
 
+/** Content of a project file; null when it cannot be read there (missing, not a file, or refused as outside). */
 export function readText(root: string, path: string): string | null {
   try {
-    return readFileSync(join(root, path), 'utf8');
+    return readProjectFile(root, path)?.toString('utf8') ?? null;
   } catch {
     return null;
   }
