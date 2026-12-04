@@ -6,11 +6,12 @@ import { runImpact } from '../app/impact';
 import { readPlan, runPlan } from '../app/plan';
 import { runSetup, type SetupOutcome } from '../app/setup';
 import { doctor, MANIFEST_PATH, readManifest, rollback, type ConflictStrategy, type PlannedChange } from '../installer';
-import type { ApprovalPoint, PlanMode, PlanOverrides } from '../core/contracts';
 import { ADAPTER_IDS, type AdapterId } from '../registry';
 import { oneOf, parseArgs, single, UsageError, type ParsedArgs } from './args';
 import { runCatalogValidate } from './catalog-validate';
 import { commandGates, commandIsolation, commandReport, commandRun } from './run-commands';
+import { commandDesign, commandSpec } from './spec-commands';
+import { MODES, planOverrides } from './plan-options';
 import { renderImpact, renderPlan } from './plan-output';
 import { resolveCreateConfig, type Ask } from './create-config';
 
@@ -83,6 +84,10 @@ Advanced commands:
   ${BIN} report [dir] --kpi [--since d] [--json]  Every KPI, measured or NOT_VERIFIED
   ${BIN} isolation check                 What runtime isolation this platform can enforce
   ${BIN} catalog validate [catalog-dir]  Validate a catalog
+  ${BIN} spec <action> …                 Spec Core (preview): specify "<request>" --id <id>, clarify <id>
+                                         [--answer Q-1=…], check, plan, tasks, verify <id> [--run <run-id>]
+  ${BIN} design <action> …               Design Core (preview): recommend "<brief>", init "<brief>"
+                                         [--product id] [--stack s] [--locale vi], check
 
 Plan options:
       --project <dir>      Project to plan for (default: current directory)
@@ -108,7 +113,7 @@ Run options:
       --decline            approve-step: decline instead of approve
 `;
 
-const ADVANCED_COMMANDS = ['plan', 'explain', 'impact', 'run', 'report', 'isolation', 'catalog'];
+const ADVANCED_COMMANDS = ['plan', 'explain', 'impact', 'run', 'report', 'isolation', 'catalog', 'spec', 'design'];
 
 /** Everyday help, plus the advanced commands with --all or when asking about one of them. */
 function helpText(args: ParsedArgs): string {
@@ -208,25 +213,6 @@ async function commandCreate(args: ParsedArgs, io: CliIO): Promise<number> {
   return 0;
 }
 
-const MODES: readonly PlanMode[] = ['hybrid', 'automatic', 'manual'];
-const APPROVAL_POINTS: readonly ApprovalPoint[] = ['plan', 'each-step', 'gates'];
-
-function planOverrides(args: ParsedArgs): PlanOverrides {
-  const list = (name: string) => args.values.get(name);
-  const budget = single(args, 'budget');
-  if (budget !== undefined && !/^\d+$/.test(budget)) throw new UsageError('--budget must be a number of bytes');
-  return {
-    ...(list('domain') ? { domains: list('domain')! } : {}),
-    ...(list('agent') ? { agents: list('agent')! } : {}),
-    ...(list('exclude-agent') ? { excludeAgents: list('exclude-agent')! } : {}),
-    ...(list('skill') ? { skills: list('skill')! } : {}),
-    ...(single(args, 'workflow') ? { workflow: single(args, 'workflow')! } : {}),
-    ...(list('allow-tools') ? { allowTools: list('allow-tools')! } : {}),
-    ...(budget !== undefined ? { budgetBytes: Number(budget) } : {}),
-    ...(list('approve-at') ? { approveAt: list('approve-at')!.map((point) => oneOf('approve-at', point, APPROVAL_POINTS)!) } : {}),
-  };
-}
-
 function commandPlan(args: ParsedArgs, io: CliIO): number {
   const task = args.positionals.join(' ').trim();
   if (!task) throw new UsageError('Usage: plan "<task description>"');
@@ -312,6 +298,10 @@ export async function main(argv: readonly string[], io: CliIO): Promise<number> 
         return commandIsolation(args, io);
       case 'report':
         return commandReport(args, io);
+      case 'spec':
+        return await commandSpec(args, io);
+      case 'design':
+        return await commandDesign(args, io);
       case 'catalog':
         if (args.positionals[0] !== 'validate') throw new UsageError('Usage: catalog validate [catalog-dir]');
         return runCatalogValidate(resolve(io.cwd, args.positionals[1] ?? join(PACKAGE_ROOT, 'catalog')), (line) => io.write(`${line}\n`));

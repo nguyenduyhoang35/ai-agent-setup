@@ -105,7 +105,9 @@ export const NODE_COVERAGE_ARTIFACT = 'coverage/coverage-summary.json';
 
 /** Checks that compare the working tree with the base commit it starts from. */
 export const BASE_CHECKS = ['no-regression', 'regression-proof', 'coverage-drop'] as const;
-export type GateCheck = 'secret-scan' | 'coverage' | 'dependency-audit' | (typeof BASE_CHECKS)[number];
+/** Checks of Spec Core and Design Core (ADR-018/019 drafts); opt-in, no profile requires them. */
+export const SPEC_DESIGN_CHECKS = ['spec-trace', 'design-system', 'design-render'] as const;
+export type GateCheck = 'secret-scan' | 'coverage' | 'dependency-audit' | (typeof BASE_CHECKS)[number] | (typeof SPEC_DESIGN_CHECKS)[number];
 
 export interface GateDefinition {
   id: string;
@@ -217,6 +219,30 @@ export const GATES: readonly GateDefinition[] = [
   gate({ id: 'gate.performance', category: 'performance', title: 'Performance budget', support: 'project-command', scripts: ['test:perf', 'perf', 'bench'] }),
   gate({ id: 'gate.accessibility', category: 'accessibility', title: 'Accessibility check', support: 'project-command', scripts: ['test:a11y', 'a11y'] }),
   gate({ id: 'gate.documentation', category: 'documentation', title: 'Documentation check', support: 'project-command', scripts: ['docs:check', 'lint:docs'] }),
+  gate({
+    id: 'gate.spec-trace',
+    category: 'unit',
+    title: 'Spec traceability: every scenario of every locked spec is proved by a named test that passes',
+    support: 'built-in',
+    check: 'spec-trace',
+    timeoutMs: 20 * MINUTE,
+  }),
+  gate({
+    id: 'gate.design-system',
+    category: 'accessibility',
+    title: 'Design tokens: text contrast at least 4.5:1, body text 16px, fonts cover the content language, no colour outside the tokens',
+    support: 'built-in',
+    check: 'design-system',
+    timeoutMs: MINUTE,
+  }),
+  gate({
+    id: 'gate.design-render',
+    category: 'accessibility',
+    title: 'Rendered pages: no horizontal overflow at 320, 768 and 1280 px in a headless browser, with screenshots',
+    support: 'built-in',
+    check: 'design-render',
+    timeoutMs: 2 * MINUTE,
+  }),
   gate({
     id: 'gate.deployment-readiness',
     category: 'deployment-readiness',

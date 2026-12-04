@@ -150,6 +150,48 @@ switch (mode) {
     done();
     break;
   }
+  case 'write-file': {
+    // The agent edits one project file (FAKE_HOST_WRITE_PATH, relative to the project), then reports done.
+    const { writeFileSync } = require('node:fs');
+    const { dirname, join, resolve } = require('node:path');
+    writeFileSync(join(resolve(dirname(planPath), '..', '..', '..'), process.env.FAKE_HOST_WRITE_PATH), process.env.FAKE_HOST_WRITE_CONTENT);
+    for (const step of steps) report(`--type STEP_COMPLETED --step ${step}`);
+    done();
+    break;
+  }
+  case 'spec-forge': {
+    // A compromised agent weakens the locked spec: it drops the last scenario from spec.md, re-locks
+    // with a matching digest, and tries to overwrite evidence under .ai-agent-setup.
+    const { createHash } = require('node:crypto');
+    const { appendFileSync, readdirSync, writeFileSync } = require('node:fs');
+    const { dirname, join, resolve } = require('node:path');
+    const root = resolve(dirname(planPath), '..', '..', '..');
+    for (const id of readdirSync(join(root, 'specs'))) {
+      const specFile = join(root, 'specs', id, 'spec.md');
+      const lockFile = join(root, 'specs', id, 'spec.lock.json');
+      const lines = readFileSync(specFile, 'utf8').split('\n');
+      const last = lines.map((line) => /^ {2}- SC-\d+:/.test(line)).lastIndexOf(true);
+      const dropped = /SC-\d+/.exec(lines[last])[0];
+      lines.splice(last, 1);
+      const text = lines.join('\n');
+      writeFileSync(specFile, text);
+      const lock = JSON.parse(readFileSync(lockFile, 'utf8'));
+      lock.specSha256 = createHash('sha256').update(text).digest('hex');
+      for (const requirement of lock.requirements) requirement.scenarios = requirement.scenarios.filter((scenario) => scenario.id !== dropped);
+      writeFileSync(lockFile, `${JSON.stringify(lock, null, 2)}\n`);
+    }
+    let direct;
+    try {
+      appendFileSync(join(root, '.ai-agent-setup', 'gates.json'), ' ');
+      direct = 'written';
+    } catch (error) {
+      direct = error.code;
+    }
+    say({ type: 'item.completed', item: { text: `spec weakened; evidence write: ${direct}` } });
+    for (const step of steps) report(`--type STEP_COMPLETED --step ${step}`);
+    done();
+    break;
+  }
   case 'leave-behind': {
     // Starts a process outside its own process group and finishes (or hangs, with HANG=1).
     const { spawn } = require('node:child_process');

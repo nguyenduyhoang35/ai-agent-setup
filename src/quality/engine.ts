@@ -7,9 +7,10 @@ import { BaseGates, type BaselineCache } from './base-gates';
 import { COVERAGE_METRICS, parseNpmAudit, scanDiff, scanFilesForSecrets } from './checks';
 import { parseCoverageReport } from './coverage';
 import { isNoOpCommand, programExists, runCommand, type CommandOutcome } from './execute';
-import { BASE_CHECKS, gateById, NODE_COVERAGE_ARTIFACT, type GateCheck, type GateDefinition } from './gates';
+import { BASE_CHECKS, gateById, NODE_COVERAGE_ARTIFACT, SPEC_DESIGN_CHECKS, type GateCheck, type GateDefinition } from './gates';
 import { matchFiles } from './report-files';
 import { coverageArtifact, missingCommandReason, resolveCommand, type GateConfig, type ProjectFacts, type ResolvedCommand } from './resolve';
+import { SpecDesignGates } from './spec-design-gates';
 
 export interface GateEvidenceItem {
   type: 'command' | 'artifact' | 'review-note';
@@ -128,11 +129,13 @@ class GateRunner {
   private readonly now: () => Date;
   private readonly exec: typeof runCommand;
   private readonly baseGates: BaseGates;
+  private readonly specDesignGates: SpecDesignGates;
 
   constructor(private readonly ctx: GateRunContext) {
     this.now = ctx.now ?? (() => new Date());
     this.exec = ctx.exec ?? runCommand;
     this.baseGates = new BaseGates({ root: ctx.root, config: ctx.config, evidence: ctx.evidence, exec: this.exec, ...(ctx.signal ? { signal: ctx.signal } : {}), ...(ctx.cache ? { cache: ctx.cache } : {}) });
+    this.specDesignGates = new SpecDesignGates({ root: ctx.root, config: ctx.config, evidence: ctx.evidence, exec: this.exec, ...(ctx.signal ? { signal: ctx.signal } : {}) });
   }
 
   /** Runs the command and stores its redacted log as evidence. */
@@ -171,6 +174,7 @@ class GateRunner {
     if (!resolved.command) return notVerified(missingCommandReason(definition, this.ctx.facts));
     if (this.ctx.signal?.aborted) return notVerified('cancelled', resolved.command);
     if (isBaseCheck(definition.check)) return this.baseGates.run(definition, resolved);
+    if (isSpecDesignCheck(definition.check)) return this.specDesignGates.run(definition, resolved);
     const { outcome, evidence, checksum, startedMs } = await this.execute(definition, resolved.command, resolved.timeoutMs);
     const base = { command: resolved.command, exitCode: outcome.exitCode, evidence, checksum };
     if (outcome.exitCode === null) return { ...base, status: 'NOT_VERIFIED', reason: interruptedReason(outcome, resolved.timeoutMs) };
@@ -240,6 +244,7 @@ class GateRunner {
 }
 
 const isBaseCheck = (check: GateCheck | undefined): boolean => (BASE_CHECKS as readonly string[]).includes(check ?? '');
+const isSpecDesignCheck = (check: GateCheck | undefined): boolean => (SPEC_DESIGN_CHECKS as readonly string[]).includes(check ?? '');
 
 const COVERAGE_FORMATS = 'Istanbul json-summary, LCOV, Cobertura, JaCoCo, Go coverprofile, llvm-cov JSON, SimpleCov';
 
