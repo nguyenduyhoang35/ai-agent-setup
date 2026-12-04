@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import type { GateStatus } from '../core/contracts';
 import type { SpecProblem } from '../core/spec';
-import { AGENT_HOSTS, type AgentHost } from '../adapters/common/spec-agent-files';
+import { HOST_IDS, isHostId } from '../adapters/common/host-matrix';
 import { applyProjectChange, archiveChange, proposeChange, reviewProjectChange, verifyProjectChange } from '../app/spec-change';
 import { analyzeProjectSpec, baseline, buildTaskContext, checkpointTask, discover, installAgents, resume, specImpact, workflow, writeConstitution, type WorkflowMode } from '../app/spec-intel';
 import { single, UsageError, type ParsedArgs } from './args';
@@ -24,7 +24,7 @@ function printProblems(io: IO, problems: SpecProblem[]): void {
 export const SPEC_INTEL_USAGE = [
   'constitution | analyze <id> | roles <id> | discover | baseline [--gate ids] | impact [--files p] [--since ref]',
   'context <id> <task> [--budget bytes] | checkpoint <id> <task> <pending|in-progress|done|blocked|deferred> [--reason "…"] | resume <id>',
-  'workflow <greenfield|brownfield|change> [id] | agents [--host claude-code,codex,cursor,windsurf] [--force]',
+  'workflow <greenfield|brownfield|change> [id] | agents [--host <host>,...] [--force]   default claude-code,codex,cursor,windsurf; see hosts list',
   'change propose <spec> --id <change> "<why>" [--files p] [--since ref] | change review|apply|verify|archive <spec> <change>',
 ].join(' | ');
 
@@ -121,11 +121,11 @@ export async function commandSpecIntel(action: string | undefined, rest: string[
     }
     case 'agents': {
       const hosts = list(args, 'host');
-      const unknown = hosts.filter((host) => !AGENT_HOSTS.includes(host as AgentHost));
-      if (unknown.length) throw new UsageError(`Unknown host(s): ${unknown.join(', ')} (${AGENT_HOSTS.join(', ')})`);
-      const results = installAgents(project, { hosts: hosts as AgentHost[], force: args.switches.has('force') });
-      for (const item of results) io.write(`${item.action} ${item.path}${item.reason ? ` (${item.reason})` : ''}\n`);
-      return results.some((item) => item.action === 'skipped') ? 2 : 0;
+      const unknown = hosts.filter((host) => !isHostId(host));
+      if (unknown.length) throw new UsageError(`Unknown host(s): ${unknown.join(', ')} (${HOST_IDS.join(', ')})`);
+      const results = installAgents(project, { hosts: hosts.filter(isHostId), force: args.switches.has('force') });
+      for (const item of results) io.write(`${item.action === 'unsupported' ? `UNSUPPORTED ${item.host}` : `${item.action} ${item.path}`}${item.reason ? ` (${item.reason})` : ''}\n`);
+      return results.some((item) => item.action === 'skipped' || item.action === 'unsupported') ? 2 : 0;
     }
     case 'change':
       return commandChange(rest, args, io, project);

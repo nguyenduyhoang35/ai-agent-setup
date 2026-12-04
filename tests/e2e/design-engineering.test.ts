@@ -158,6 +158,6 @@ describe('instructions for coding agents', () => {
     expect(again.status).toBe(0);
     expect(again.stdout).toMatch(/Up to date: \.claude\/skills\/design-engineering\/SKILL\.md, \.agents\/skills\/design-engineering\/SKILL\.md/);
     expect(cli(root, 'design', 'export').status).toBe(2);
-    expect(cli(root, 'design', 'export', '--agent', 'copilot').status).not.toBe(0);
+    expect(cli(root, 'design', 'export', '--agent', 'emacs').status).not.toBe(0);
   });
 });

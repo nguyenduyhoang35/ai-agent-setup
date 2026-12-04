@@ -19,14 +19,15 @@ import {
   type Critique,
   type CritiqueArea,
   type CritiqueFinding,
-  type DesignAgentId,
   type DesignRecommendation,
   type KnowledgeDocument,
   type KnowledgeDomain,
   type RecommendOptions,
   type TokenTree,
 } from '../core/design';
-import { designRuleFiles, managedBody } from '../adapters/common/design-rules';
+import { designRules, managedBody } from '../adapters/common/design-rules';
+import type { HostId } from '../adapters/common/host-matrix';
+import type { UnsupportedHost } from '../adapters/common/host-rules';
 import { combine } from '../core/spec';
 import { BASELINE_DIR, renderPages, RENDER_WIDTHS, screenshotName, TOKENS_FILE } from '../quality';
 import { REPORT_DIR } from '../quality/report-files';
@@ -204,11 +205,11 @@ export function approveBaseline(root: string): string[] {
  * `design export`: the same design instructions for each coding agent, in its own rule format. A file
  * at that path that this toolkit did not write is left alone and reported.
  */
-export function exportAgentInstructions(root: string, agents: readonly DesignAgentId[]): { written: string[]; unchanged: string[]; skipped: string[]; bodyHash: string } {
+export function exportAgentInstructions(root: string, agents: readonly HostId[]): { written: string[]; unchanged: string[]; skipped: string[]; unsupported: UnsupportedHost[]; bodyHash: string } {
   const written: string[] = [];
   const unchanged: string[] = [];
   const skipped: string[] = [];
-  const files = designRuleFiles(agents);
+  const { files, unsupported, bodyHash } = designRules(agents);
   for (const file of files) {
     const existing = readProjectFile(root, file.path)?.toString('utf8');
     if (existing !== undefined && !managedBody(existing)) {
@@ -222,5 +223,5 @@ export function exportAgentInstructions(root: string, agents: readonly DesignAge
     writeProjectFile(root, file.path, file.content, 'design-export', { createParents: true });
     written.push(file.path);
   }
-  return { written, unchanged, skipped, bodyHash: files[0]?.bodyHash ?? '' };
+  return { written, unchanged, skipped, unsupported, bodyHash };
 }

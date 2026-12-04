@@ -28,7 +28,8 @@ import {
   type TaskState,
   type WorkPlan,
 } from '../core/spec';
-import { agentFiles, type AgentHost } from '../adapters/common/spec-agent-files';
+import { agentRules } from '../adapters/common/spec-agent-files';
+import type { HostId } from '../adapters/common/host-matrix';
 import { readSpecState, specStatePath } from '../quality';
 import { isRefusal, readProjectFile, writeProjectFile } from '../shared/project-fs';
 import { runQualityGates } from './gates';
@@ -291,22 +292,23 @@ export function workflow(root: string, mode: WorkflowMode, id?: string): Workflo
 }
 
 export interface AgentInstall {
-  host: AgentHost;
-  path: string;
-  before: AgentFileState;
-  action: 'written' | 'unchanged' | 'skipped';
+  host: HostId;
+  /** Null for a host with no rule format. */
+  path: string | null;
+  before: AgentFileState | null;
+  action: 'written' | 'unchanged' | 'skipped' | 'unsupported';
   reason: string | null;
 }
 
-/** `spec agents`: writes the same instruction body for Claude Code, Codex, Cursor and Windsurf. Hand-edited or foreign files are kept. */
-export function installAgents(root: string, options: { hosts?: AgentHost[]; force?: boolean } = {}): AgentInstall[] {
-  return agentFiles()
-    .filter((file) => !options.hosts?.length || options.hosts.includes(file.host))
-    .map((file) => {
-      const before = agentFileState(readProjectFile(root, file.path)?.toString('utf8') ?? null);
-      if (before === 'current') return { host: file.host, path: file.path, before, action: 'unchanged' as const, reason: null };
-      if ((before === 'unmanaged' || before === 'edited') && !options.force) return { host: file.host, path: file.path, before, action: 'skipped' as const, reason: before === 'unmanaged' ? 'a file not written by this command is there; move it or use --force' : 'edited by hand since it was written; use --force to replace it' };
-      writeProjectFile(root, file.path, file.content, 'spec', { createParents: true });
-      return { host: file.host, path: file.path, before, action: 'written' as const, reason: null };
-    });
+/** `spec agents`: writes the same instruction body for each host (by default Claude Code, Codex, Cursor and Windsurf). Hand-edited or foreign files are kept. */
+export function installAgents(root: string, options: { hosts?: HostId[]; force?: boolean } = {}): AgentInstall[] {
+  const { files, unsupported } = agentRules(undefined, options.hosts?.length ? options.hosts : undefined);
+  const installed: AgentInstall[] = files.map((file) => {
+    const before = agentFileState(readProjectFile(root, file.path)?.toString('utf8') ?? null);
+    if (before === 'current') return { host: file.host, path: file.path, before, action: 'unchanged' as const, reason: null };
+    if ((before === 'unmanaged' || before === 'edited') && !options.force) return { host: file.host, path: file.path, before, action: 'skipped' as const, reason: before === 'unmanaged' ? 'a file not written by this command is there; move it or use --force' : 'edited by hand since it was written; use --force to replace it' };
+    writeProjectFile(root, file.path, file.content, 'spec', { createParents: true });
+    return { host: file.host, path: file.path, before, action: 'written' as const, reason: null };
+  });
+  return [...installed, ...unsupported.map(({ host, fallback }) => ({ host, path: null, before: null, action: 'unsupported' as const, reason: `no rule format; instead ${fallback}` }))];
 }

@@ -10,6 +10,7 @@ import { ADAPTER_IDS, type AdapterId } from '../registry';
 import { oneOf, parseArgs, single, UsageError, type ParsedArgs } from './args';
 import { runCatalogValidate } from './catalog-validate';
 import { commandGates, commandIsolation, commandReport, commandRun } from './run-commands';
+import { commandHosts } from './hosts-commands';
 import { commandHandoff, commandMemory } from './memory-commands';
 import { commandDesign, commandSpec } from './spec-commands';
 import { MODES, planOverrides } from './plan-options';
@@ -98,6 +99,8 @@ Advanced commands:
                                          propose --kind --title --statement --scope --evidence, revise,
                                          approve|reject|retire <id> --by "<name>", rollback <id> --to <v>
   ${BIN} handoff write|show              Where work stands for the next session (--message "…")
+  ${BIN} hosts list|show <host>|check    What each coding agent host supports, how it is known, and the
+                                         fallback when it is not (read-only; --json)
 
 Plan options:
       --project <dir>      Project to plan for (default: current directory)
@@ -123,7 +126,7 @@ Run options:
       --decline            approve-step: decline instead of approve
 `;
 
-const ADVANCED_COMMANDS = ['plan', 'explain', 'impact', 'run', 'report', 'isolation', 'catalog', 'spec', 'design', 'memory', 'handoff'];
+const ADVANCED_COMMANDS = ['plan', 'explain', 'impact', 'run', 'report', 'isolation', 'catalog', 'spec', 'design', 'memory', 'handoff', 'hosts'];
 
 /** Everyday help, plus the advanced commands with --all or when asking about one of them. */
 function helpText(args: ParsedArgs): string {
@@ -316,6 +319,8 @@ export async function main(argv: readonly string[], io: CliIO): Promise<number> 
         return await commandMemory(args, io);
       case 'handoff':
         return commandHandoff(args, io);
+      case 'hosts':
+        return commandHosts(args, io);
       case 'catalog':
         if (args.positionals[0] !== 'validate') throw new UsageError('Usage: catalog validate [catalog-dir]');
         return runCatalogValidate(resolve(io.cwd, args.positionals[1] ?? join(PACKAGE_ROOT, 'catalog')), (line) => io.write(`${line}\n`));

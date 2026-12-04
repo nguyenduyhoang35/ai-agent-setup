@@ -1,16 +1,18 @@
 import { createHash } from 'node:crypto';
-import { AGENT_IDS, designInstructions, MANAGED_MARK, type DesignAgentId } from '../../core/design';
+import { designInstructions, MANAGED_MARK } from '../../core/design';
+import type { HostId } from './host-matrix';
+import { DEFAULT_RULE_HOSTS, renderRules, type UnsupportedHost } from './host-rules';
 
 /**
- * The design instructions in each coding agent's own rule format: a skill for Claude Code and Codex,
- * a rule file for Cursor and Windsurf. Every file carries the same body and its sha256.
+ * The design instructions in each coding agent's own rule format (see host-rules.ts). Every file
+ * carries the same body and its sha256.
  */
 const NAME = 'design-engineering';
 const DESCRIPTION = 'Design and build user interfaces with the project design system: tokens, components, states, accessibility and the design gates. Use for any UI, page, component, theme or styling work.';
 const GLOBS = '**/*.{css,scss,html,tsx,jsx,vue,svelte,astro}';
 
 export interface DesignRuleFile {
-  agent: DesignAgentId;
+  agent: HostId;
   path: string;
   content: string;
   /** sha256 of the shared body. */
@@ -19,18 +21,17 @@ export interface DesignRuleFile {
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 
-export function designRuleFiles(agents: readonly DesignAgentId[] = AGENT_IDS): DesignRuleFile[] {
+/** The design rule for each host that has a rule format; hosts without one are in `unsupported`. */
+export function designRules(agents: readonly HostId[] = DEFAULT_RULE_HOSTS): { files: DesignRuleFile[]; unsupported: UnsupportedHost[]; bodyHash: string } {
   const body = designInstructions();
   const bodyHash = sha(body);
-  const stamp = `<!-- ${MANAGED_MARK}; body sha256 ${bodyHash} -->`;
-  const skill = `---\nname: ${NAME}\ndescription: ${DESCRIPTION}\n---\n\n${stamp}\n\n${body}`;
-  const wrap: Record<DesignAgentId, Omit<DesignRuleFile, 'agent' | 'bodyHash'>> = {
-    'claude-code': { path: `.claude/skills/${NAME}/SKILL.md`, content: skill },
-    codex: { path: `.agents/skills/${NAME}/SKILL.md`, content: skill },
-    cursor: { path: `.cursor/rules/${NAME}.mdc`, content: `---\ndescription: ${DESCRIPTION}\nglobs: ${GLOBS}\nalwaysApply: false\n---\n\n${stamp}\n\n${body}` },
-    windsurf: { path: `.windsurf/rules/${NAME}.md`, content: `---\ntrigger: glob\nglobs: ${GLOBS}\ndescription: ${DESCRIPTION}\n---\n\n${stamp}\n\n${body}` },
-  };
-  return agents.map((agent) => ({ agent, bodyHash, ...wrap[agent] }));
+  const tail = `<!-- ${MANAGED_MARK}; body sha256 ${bodyHash} -->\n\n${body}`;
+  const { files, unsupported } = renderRules(agents, { name: NAME, description: DESCRIPTION, globs: GLOBS, tail });
+  return { files: files.map(({ host, path, content }) => ({ agent: host, path, content, bodyHash })), unsupported, bodyHash };
+}
+
+export function designRuleFiles(agents: readonly HostId[] = DEFAULT_RULE_HOSTS): DesignRuleFile[] {
+  return designRules(agents).files;
 }
 
 /** The shared body inside a written file, or null when the file is not one of ours. */

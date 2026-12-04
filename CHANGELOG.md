@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Host capability matrix (preview): `hosts list|show|check` gives, for Claude Code, Codex, Cursor,
+  Windsurf, GitHub Copilot, Gemini CLI, OpenCode and Cline, what the toolkit supports (native,
+  emulated or UNSUPPORTED with a fallback) and how each claim is known (observed on the host, generated
+  and tested, or documentation only). Only Claude Code is verified end to end. See docs/guides/hosts.md.
+- `spec agents --host` and `design export --agent` also write rules for GitHub Copilot
+  (`.github/instructions/`), OpenCode (`.opencode/skills/`) and Cline (`.clinerules/`) when named; Gemini
+  CLI is reported as UNSUPPORTED with its fallback. The default four hosts get the same bytes as before.
 - `gate.contract-compat` (preview): compares each OpenAPI, JSON Schema or GraphQL contract (named by a
   locked spec or in `gates.json`) with its version at the base commit, and fails on a change that can
   break an existing client. Intended breaking changes are accepted by a person in `gates.json`; protobuf
@@ -92,6 +99,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `THIRD_PARTY_NOTICES.md` in the package.
 
 ### Changed
+- `run deliver --host` with a known host that has no delivery adapter now says UNSUPPORTED and what to
+  do instead, rather than "Unknown host".
 - `npm run build` empties `dist/` first, `npm pack` and `npm publish` build first, and `release:check`
   fails when a published `dist/` file has no source in `src/` (or a source module is not published), so
   output of an earlier build cannot be published.

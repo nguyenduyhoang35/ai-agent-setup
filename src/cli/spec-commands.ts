@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import type { GateStatus } from '../core/contracts';
-import { AGENT_IDS, type DesignAgentId, type DesignRecommendation, type KnowledgeDomain, type RecommendOptions } from '../core/design';
+import { HOST_IDS, type HostId } from '../adapters/common/host-matrix';
+import { AGENT_IDS, type DesignRecommendation, type KnowledgeDomain, type RecommendOptions } from '../core/design';
 import { renderTrace, type SpecProblem } from '../core/spec';
 import { approveBaseline, checkDesign, critiqueDesign, exportAgentInstructions, extractDesign, initDesign, recommend, searchDesign } from '../app/design';
 import { checkSpec, clarify, planSpec, specify, specTasks, verifySpec } from '../app/spec';
@@ -130,15 +131,15 @@ const DESIGN_USAGE = [
   '  check [--run <run-id>]          gate.design-system, gate.design-slop, gate.design-render',
   '  critique [--run <run-id>]       scores from what the gates measured; any P0–P2 finding fails',
   '  baseline                        a person approves the current screenshots as the render baseline',
-  '  export [--agent all|claude-code,codex,cursor,windsurf]',
+  '  export [--agent all|<host>,...]  all = claude-code,codex,cursor,windsurf; also copilot, opencode, cline (hosts list)',
 ].join('\n');
 
 const KNOWLEDGE_DOMAINS: readonly KnowledgeDomain[] = ['product', 'style', 'typography', 'ux', 'app', 'chart', 'landing', 'motion', 'stack', 'platform', 'domain', 'antipattern'];
 
-function designAgents(args: ParsedArgs): DesignAgentId[] {
+function designAgents(args: ParsedArgs): HostId[] {
   const raw = args.values.get('agent') ?? ['all'];
   if (raw.includes('all')) return [...AGENT_IDS];
-  return raw.map((agent) => oneOf('agent', agent, AGENT_IDS)!);
+  return raw.map((agent) => oneOf('agent', agent, HOST_IDS)!);
 }
 
 function limit(args: ParsedArgs): number | undefined {
@@ -210,8 +211,9 @@ export async function commandDesign(args: ParsedArgs, io: IO): Promise<number> {
       if (outcome.written.length) io.write(`Wrote ${outcome.written.join(', ')}\n`);
       if (outcome.unchanged.length) io.write(`Up to date: ${outcome.unchanged.join(', ')}\n`);
       if (outcome.skipped.length) io.write(`Left alone (not written by this tool): ${outcome.skipped.join(', ')}\n`);
+      for (const item of outcome.unsupported) io.write(`UNSUPPORTED ${item.host}: no rule format; instead ${item.fallback}\n`);
       io.write(`Same instructions for every agent: body sha256 ${outcome.bodyHash}\n`);
-      return outcome.skipped.length ? 2 : 0;
+      return outcome.skipped.length || outcome.unsupported.length ? 2 : 0;
     }
     default:
       throw new UsageError(DESIGN_USAGE);

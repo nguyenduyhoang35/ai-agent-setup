@@ -1,26 +1,20 @@
 import { AGENT_BODY, AGENT_DESCRIPTION, AGENT_SKILL_NAME, agentMarker, bodyDigest } from '../../core/spec';
+import type { HostId } from './host-matrix';
+import { DEFAULT_RULE_HOSTS, renderRules, type RuleFile, type UnsupportedHost } from './host-rules';
 
-/** Hosts that receive the spec-driven instructions: one body, four wrappers. */
-export type AgentHost = 'claude-code' | 'codex' | 'cursor' | 'windsurf';
-export const AGENT_HOSTS: readonly AgentHost[] = ['claude-code', 'codex', 'cursor', 'windsurf'];
+/** Hosts written by `spec agents` when none are named. */
+export const AGENT_HOSTS: readonly HostId[] = DEFAULT_RULE_HOSTS;
 
-export interface AgentFile {
-  host: AgentHost;
-  path: string;
-  content: string;
-}
+export type AgentFile = RuleFile;
 
 /**
- * The same body in each host's format: Claude Code and Codex read Agent Skills (SKILL.md with name and
- * description), Cursor reads .mdc rules, Windsurf reads rules with a trigger. Only the frontmatter differs.
+ * The same body in each host's format, loaded on demand by its description (see host-rules.ts).
+ * Hosts without a rule format are in `unsupported`, with what a person can do instead.
  */
-export function agentFiles(body: string = AGENT_BODY): AgentFile[] {
-  const tail = `${agentMarker(bodyDigest(body))}\n\n${body}`;
-  const skill = `---\nname: ${AGENT_SKILL_NAME}\ndescription: ${AGENT_DESCRIPTION}\n---\n\n${tail}`;
-  return [
-    { host: 'claude-code', path: `.claude/skills/${AGENT_SKILL_NAME}/SKILL.md`, content: skill },
-    { host: 'codex', path: `.agents/skills/${AGENT_SKILL_NAME}/SKILL.md`, content: skill },
-    { host: 'cursor', path: `.cursor/rules/${AGENT_SKILL_NAME}.mdc`, content: `---\ndescription: ${AGENT_DESCRIPTION}\nglobs:\nalwaysApply: false\n---\n\n${tail}` },
-    { host: 'windsurf', path: `.windsurf/rules/${AGENT_SKILL_NAME}.md`, content: `---\ntrigger: model_decision\ndescription: ${AGENT_DESCRIPTION}\n---\n\n${tail}` },
-  ];
+export function agentRules(body: string = AGENT_BODY, hosts: readonly HostId[] = AGENT_HOSTS): { files: AgentFile[]; unsupported: UnsupportedHost[] } {
+  return renderRules(hosts, { name: AGENT_SKILL_NAME, description: AGENT_DESCRIPTION, tail: `${agentMarker(bodyDigest(body))}\n\n${body}` });
+}
+
+export function agentFiles(body: string = AGENT_BODY, hosts: readonly HostId[] = AGENT_HOSTS): AgentFile[] {
+  return agentRules(body, hosts).files;
 }

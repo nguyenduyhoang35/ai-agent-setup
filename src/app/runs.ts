@@ -24,6 +24,7 @@ import {
 import { SchemaValidator } from '../registry';
 import type { IsolationProfile, NetworkPolicy, PreparedLaunch } from '../core/isolation';
 import { UsageMeter, type HostUsage } from '../core/evaluation';
+import { isHostId } from '../adapters/common/host-matrix';
 import { ProcessTree, RUN_MARK_ENV } from '../isolation';
 import { killTree } from '../quality';
 import { createProjectFile, openNewProjectFile } from '../shared/project-fs';
@@ -46,6 +47,7 @@ import {
   type ProjectKey,
 } from './integrity';
 import { runQualityGates } from './gates';
+import { unsupportedMessage } from './hosts';
 import { INBOX_ENV, inboxEvent, prepareIsolatedLaunch, readInbox, resolveExecutable } from './isolation';
 import { readPlan } from './plan';
 import { appendText, assertRunId, makeDirs, newRunId, projectIdentity, readJsonLines, RUNS_DIR, runDir, runFile, writeJson, writeText } from './run-files';
@@ -450,7 +452,7 @@ const DEFAULT_DELIVERY_TIMEOUT_MS = 60 * 60 * 1000;
  */
 export async function deliverRun(root: string, runId: string, host: string, options: DeliveryOptions = {}): Promise<DeliveryOutcome> {
   const delivery = DELIVERIES[host];
-  if (!delivery) throw new Error(`Unknown host "${host}"; use claude-code or codex`);
+  if (!delivery) throw new Error((isHostId(host) && unsupportedMessage(host, 'headless-delivery')) || `Unknown host "${host}"; use claude-code or codex`);
   const { plan, state } = loadRun(root, runId);
   if (state.run === 'CANCELLED' || state.run === 'FAILED') throw new Error(`Run ${runId} is ${state.run}; create a new run to deliver again`);
   const invocation = delivery.invocation(plan, {

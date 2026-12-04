@@ -100,3 +100,17 @@ with a key kept in your configuration directory.
 
 Memory is advice only: approved, trusted entries go into `spec context` packages. See the
 [project memory guide](project-memory.md).
+
+## Coding agent hosts (preview)
+
+| Command | What it does |
+|---|---|
+| `hosts list [--json]` | The capability matrix: per host and capability, native / emulated / UNSUPPORTED and how it is known |
+| `hosts show <host> [--json]` | Mechanism, fallback, evidence and source of each capability |
+| `hosts check [--host h,…] [--project dir] [--json]` | Host programs on PATH and host files in the project (read-only) |
+
+`spec agents --host` and `design export --agent` take any host of the matrix (`claude-code`, `codex`,
+`cursor`, `windsurf`, `copilot`, `gemini-cli`, `opencode`, `cline`); with none named they write the
+first four. A host without a rule format is reported as UNSUPPORTED with its fallback (exit 2).
+`run deliver` refuses a host without a delivery adapter with UNSUPPORTED and its fallback. See the
+[hosts guide](hosts.md).
