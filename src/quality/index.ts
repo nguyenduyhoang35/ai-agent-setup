@@ -8,4 +8,4 @@ export { coverageArtifact, missingCommandReason, resolveCommand, validateGateCon
 export { BaseGates, type BaselineCache } from './base-gates';
 export { isTestFile, resolveBase } from './base-tree';
 export { compareTestRuns, parseTestResults, provingTests, type RegressionDiff, type TestResults } from './test-results';
-export { DEFAULT_PREVIEW, findBrowser, LOCK_COPIES_DIR, probeFrame, probePage, readProbe, RENDER_WIDTHS, SPECS_DIR, SpecDesignGates, TOKENS_FILE } from './spec-design-gates';
+export { BASELINE_DIR, DEFAULT_PREVIEW, findBrowser, LOCK_COPIES_DIR, probeFindings, probeFrame, probePage, readProbe, RENDER_WIDTHS, renderPages, screenshotName, SPECS_DIR, SpecDesignGates, TOKENS_FILE, VISUAL_CHANGE_LIMIT, type ProbeResult } from './spec-design-gates';

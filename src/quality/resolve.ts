@@ -96,7 +96,7 @@ export function resolveCommand(definition: GateDefinition, facts: ProjectFacts, 
   const script = facts.nodePackageManager ? definition.scripts.find((name) => facts.scripts[name] !== undefined) : undefined;
   if (script && facts.nodePackageManager) return { command: scriptCommand(facts.nodePackageManager, script), source: 'script', timeoutMs, scriptBody: facts.scripts[script]! };
   if (definition.check === 'secret-scan') return { command: 'git diff HEAD --no-color --unified=0', source: 'built-in', timeoutMs };
-  if (definition.check === 'design-system') return { command: 'git ls-files --cached --others --exclude-standard -z', source: 'built-in', timeoutMs };
+  if (definition.check === 'design-system' || definition.check === 'design-slop') return { command: 'git ls-files --cached --others --exclude-standard -z', source: 'built-in', timeoutMs };
   if (definition.check === 'design-render') return { command: FIND_BROWSER, source: 'built-in', timeoutMs };
   if (definition.check === 'dependency-audit') {
     if (facts.lockfiles.includes('package-lock.json')) return { command: 'npm audit --json', source: 'built-in', timeoutMs };

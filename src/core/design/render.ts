@@ -1,4 +1,6 @@
 import type { DesignRecommendation } from './recommend';
+import { SLOP_RULES } from './slop';
+import { COMPONENTS, DESIGN_WORKFLOW } from './workflow';
 
 /** design/system.md: the choices, why, the rules to follow, and where each came from. */
 export function renderDesignSystem(recommendation: DesignRecommendation): string {
@@ -14,14 +16,31 @@ export function renderDesignSystem(recommendation: DesignRecommendation): string
     ...recommendation.reasons.map((reason) => `- ${reason}`),
     '',
   ];
-  if (product && pairing) {
-    lines.push('## Tokens', '', 'Source of truth: `design/tokens.json` (DTCG). `design/tokens.css` is generated from it.', '');
-    lines.push(`- Style: ${product.style}`, `- Heading font: ${pairing.heading}; body font: ${pairing.body}`, '- Body text 16px; spacing scale 4, 8, 12, 16, 24, 32 px; radius 4 and 8 px', '');
+  const { direction, domain, platform } = recommendation;
+  if (direction) {
+    lines.push('## Direction', '', `- Style: ${direction.style}`, `- Density: ${direction.density}; motion: ${direction.motion}`, `- Platform: ${platform.name} (targets ${platform.minTarget})`, ...direction.notes.map((note) => `- ${note}`), '');
   }
-  if (stack) lines.push(`## ${stack.stack}`, '', `Tokens: ${stack.tokens}.`, '', ...stack.guidance.map((item) => `- ${item}`), '');
+  if (domain) {
+    lines.push(`## Principles (${domain.name})`, '', 'In order: the first wins a conflict.', '', ...domain.principles.map((item, index) => `${index + 1}. ${item}`), '', '### Patterns', '', ...domain.patterns.map((item) => `- ${item}`), '');
+  }
+  if (product && pairing) {
+    lines.push('## Tokens', '', 'Source of truth: `design/tokens.json` (DTCG). `design/tokens.css` and any stack theme in `design/` are generated from it.', '');
+    lines.push(`- Heading font: ${pairing.heading}; body font: ${pairing.body}`, '- Body text 16px, line height 1.5; spacing scale 4, 8, 12, 16, 24, 32, 48 px; radius 4 and 8 px', '- Control height `size.control-height`; text measure at most `size.measure-max`', '- Breakpoints 640, 768, 1024, 1280 px; motion `duration.*` and `easing.*`, off under prefers-reduced-motion', '');
+  }
+  lines.push('## Components', '', '| Component | States | Rules |', '|---|---|---|');
+  for (const component of COMPONENTS) lines.push(`| ${component.name} | ${component.states.join(', ')} | ${component.rules.join('; ')} |`);
+  lines.push('');
+  lines.push(`## Platform: ${platform.name}`, '', ...platform.rules.map((item) => `- ${item}`), `- Source: ${platform.source.name}, ${platform.source.ref}`, '');
+  if (stack) lines.push(`## ${stack.stack}`, '', `Tokens: ${stack.tokens}.`, '', ...stack.guidance.map((item) => `- ${item}`), ...recommendation.stackRules.map((rule) => `- ${rule.guideline}: ${rule.do} (${rule.source.ref})`), '');
   lines.push('## Rules', '', '| Rule | Requirement | Checked by |', '|---|---|---|');
   for (const rule of rules) lines.push(`| ${rule.id} | ${rule.require} | ${rule.check === 'machine' ? 'design gate' : 'review (not the author)'} |`);
-  lines.push('', '## Sources', '', ...recommendation.sources.map((source) => `- ${source.name}: ${source.ref} (${source.license})`), '');
+  lines.push('');
+  if (recommendation.guidelines.length) {
+    lines.push('## UX guidelines (high and critical, for this platform)', '', ...recommendation.guidelines.map((item) => `- **${item.issue}** (${item.severity}): ${item.do}. Avoid: ${item.dont}. (${item.source.ref})`), '');
+  }
+  lines.push('## Avoid', '', ...recommendation.avoid.map((item) => `- ${item}`), ...SLOP_RULES.filter((rule) => rule.category === 'slop' && rule.severity !== 'P3').map((rule) => `- ${rule.name} (gate.design-slop: ${rule.id})`), '');
+  lines.push('## Workflow', '', ...DESIGN_WORKFLOW.map((step) => `${step.n}. **${step.name}**: ${step.do}${step.evidence ? ` Evidence: \`${step.evidence}\`.` : ''}`), '');
+  lines.push('## Sources', '', ...recommendation.sources.map((source) => `- ${source.name}: ${source.ref} (${source.license})`), '');
   return `${lines.join('\n')}\n`;
 }
 
