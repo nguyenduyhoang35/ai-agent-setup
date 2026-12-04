@@ -180,6 +180,15 @@ describe('Spec intelligence: analysis', () => {
     const analysis = analyzeSpec(parseSpec(SPEC.replace('  - Confirmed: finance lead, 2026-12-01\n', '')).spec);
 
     expect(analysis.checks.find((check) => check.id === 'assumptions')).toMatchObject({ ok: false });
+    expect(analysis.findings).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'W_SPEC_ASSUMPTION_OPEN', at: 'A-001' })]));
+  });
+
+  it('should ask for a contract when an endpoint is built and no contract is named', () => {
+    const withContract = analyzeSpec(parseSpec(SPEC).spec).findings.map((finding) => finding.code);
+    const without = analyzeSpec(parseSpec(SPEC.replace('## Contracts\n\n- C-001: openapi contracts/invoices.yaml\n\n', '')).spec).findings;
+
+    expect(withContract).not.toContain('W_SPEC_NO_CONTRACT');
+    expect(without).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'W_SPEC_NO_CONTRACT', at: 'T-001' })]));
   });
 
   it('should find a negated requirement, a conflicting number and a requirement that is out of scope', () => {

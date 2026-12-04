@@ -122,6 +122,13 @@ function hasRollback(spec: Spec, task: SpecTask): boolean {
   return (task.risk ?? []).some((id) => Boolean(risks.get(id)?.rollback));
 }
 
+const API_FILE = /(^|\/)(api|routes?|controllers?|endpoints?|graphql|proto)(\/|\.)/i;
+
+/** Requirements that describe an interface, and tasks that build one (by their text or files). */
+function interfaceWork(spec: Spec): string[] {
+  return [...spec.requirements.filter((item) => API_WORDS.test(item.text)).map((item) => item.id), ...spec.tasks.filter((task) => API_WORDS.test(task.text) || task.files.some((file) => API_FILE.test(file))).map((task) => task.id)];
+}
+
 function findings(spec: Spec): SpecProblem[] {
   const found = contradictions(spec);
   for (const requirement of spec.requirements) {
@@ -141,6 +148,8 @@ function findings(spec: Spec): SpecProblem[] {
     if (ui && !task.gates.some((gate) => gate.startsWith('gate.design-'))) found.push(warning('W_SPEC_UI_NO_DESIGN_GATE', task.id, `${task.id} changes a user interface but names no design gate (gate.design-system, gate.design-render)`));
     if (isRiskyTask(task) && !hasRollback(spec, task)) found.push(warning('W_SPEC_NO_ROLLBACK', task.id, `${task.id} touches data, auth, payment or deployment but has no rollback (Rollback: … or a risk with one)`));
   }
+  for (const note of (spec.assumptions ?? []).filter((item) => !item.confirmed)) found.push(warning('W_SPEC_ASSUMPTION_OPEN', note.id, `${note.id} is not confirmed; it counts as an open question until "  - Confirmed: <who>"`));
+  if (!spec.contracts?.length) for (const item of interfaceWork(spec)) found.push(warning('W_SPEC_NO_CONTRACT', item, `${item} describes or builds an interface but the spec names no contract file (## Contracts: - C-001: openapi <path>)`));
   return found;
 }
 
@@ -165,7 +174,7 @@ export function analyzeSpec(spec: Spec, errors: SpecProblem[] = []): SpecAnalysi
   const allText = [spec.request, ...spec.requirements.map((requirement) => requirement.text)].join('\n');
   const found = findings(spec);
   const has = (code: string) => found.some((finding) => finding.code === code);
-  const apiRequirements = spec.requirements.filter((requirement) => API_WORDS.test(requirement.text));
+  const apiWork = interfaceWork(spec);
   const uiRequirements = spec.requirements.filter(isUiRequirement);
   const risky = spec.tasks.filter(isRiskyTask);
   const check = (id: string, label: string, weight: number, ok: boolean | null, detail: string): ReadinessCheck => ({ id, label, weight, ok, detail });
@@ -184,7 +193,7 @@ export function analyzeSpec(spec: Spec, errors: SpecProblem[] = []): SpecAnalysi
     check('coverage', 'Tasks cover every scenario', 6, spec.tasks.length > 0 && scenarios.every((scenario) => covered.has(scenario.id) || spec.requirements.some((requirement) => covered.has(requirement.id) && requirement.scenarios.includes(scenario))), spec.tasks.length ? 'checked' : 'no task'),
     check('files', 'Every task names the files it changes', 4, spec.tasks.length > 0 ? spec.tasks.every((task) => task.files.length > 0) : null, `${spec.tasks.filter((task) => task.files.length === 0).map((task) => task.id).join(', ') || 'all name files'}`),
     check('rollback', 'Risky tasks have a rollback', 6, risky.length ? !has('W_SPEC_NO_ROLLBACK') : null, risky.length ? `${risky.length} risky task(s)` : 'no risky task'),
-    check('contracts', 'Interfaces have a contract file', 5, apiRequirements.length ? (spec.contracts?.length ?? 0) > 0 : null, apiRequirements.length ? `${apiRequirements.map((requirement) => requirement.id).join(', ')} describe an interface` : 'no interface requirement'),
+    check('contracts', 'Interfaces have a contract file', 5, apiWork.length ? (spec.contracts?.length ?? 0) > 0 : null, apiWork.length ? `${apiWork.join(', ')} describe or build an interface` : 'no interface requirement or task'),
     check('ui', 'UI requirements list states and roles', 5, uiRequirements.length ? !has('W_SPEC_UI_STATES') && !has('W_SPEC_UI_ROLES') && !has('W_SPEC_UI_NO_DESIGN_GATE') : null, uiRequirements.length ? `${uiRequirements.length} UI requirement(s)` : 'no UI requirement'),
   ];
   const applicable = checks.filter((item) => item.ok !== null);
