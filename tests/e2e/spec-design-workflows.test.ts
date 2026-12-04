@@ -51,9 +51,9 @@ function gateConfig(root: string, extra: Record<string, unknown> = {}): void {
       gates: {
         'gate.build': ok,
         'gate.lint': ok,
-        'gate.unit-tests': { command: 'node --test test/*.test.js' },
+        'gate.unit-tests': { command: 'node scripts/run-tests.js' },
         'gate.coverage-80': { command: 'node scripts/coverage.js' },
-        'gate.no-regression': { command: `node --test --test-reporter=junit --test-reporter-destination=${REPORT} test/*.test.js`, artifact: REPORT },
+        'gate.no-regression': { command: `node scripts/run-tests.js --test-reporter=junit --test-reporter-destination=${REPORT}`, artifact: REPORT },
         ...extra,
       },
     }),
@@ -61,8 +61,14 @@ function gateConfig(root: string, extra: Record<string, unknown> = {}): void {
 }
 
 const SHOP = {
-  'package.json': JSON.stringify({ name: 'shop', private: true, scripts: { test: 'node --test test/*.test.js' } }),
+  'package.json': JSON.stringify({ name: 'shop', private: true, scripts: { test: 'node scripts/run-tests.js' } }),
   'scripts/ok.js': 'console.log("ok")\n',
+  // Lists test/*.test.js itself: Node 20 on Windows does not expand the glob in `node --test test/*.test.js`.
+  'scripts/run-tests.js': `const { readdirSync } = require('node:fs');
+const files = readdirSync('test').filter((name) => name.endsWith('.test.js')).map((name) => 'test/' + name);
+const run = require('node:child_process').spawnSync(process.execPath, ['--test', ...process.argv.slice(2), ...files], { stdio: 'inherit' });
+process.exit(run.status ?? 1);
+`,
   'scripts/coverage.js': `require('node:fs').mkdirSync('coverage', { recursive: true });
 const metric = { total: 10, covered: 9, pct: 90 };
 require('node:fs').writeFileSync('coverage/coverage-summary.json', JSON.stringify({ total: { statements: metric, branches: metric, functions: metric, lines: metric } }));
