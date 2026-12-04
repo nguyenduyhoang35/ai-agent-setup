@@ -251,6 +251,11 @@ export const GATES: readonly GateDefinition[] = [
     requires: ['gate.build', 'gate.unit-tests', 'gate.security-scan'],
     timeoutMs: 0,
   }),
+  // Spec intelligence gates (src/quality/spec-gates.ts): read files only, opt-in, routed by id.
+  gate({ id: 'gate.spec-quality', category: 'documentation', title: 'Spec quality: every locked spec scores at least 80 on the readiness checks, with no contradiction', support: 'built-in', threshold: 80, timeoutMs: MINUTE }),
+  gate({ id: 'gate.spec-contracts', category: 'documentation', title: 'Spec contracts: every contract a locked spec names exists and parses (OpenAPI, JSON Schema, GraphQL, protobuf)', support: 'built-in', timeoutMs: MINUTE }),
+  gate({ id: 'gate.spec-tasks', category: 'documentation', title: 'Spec tasks: every task is recorded done with its files present; a blocked task fails', support: 'built-in', timeoutMs: MINUTE }),
+  gate({ id: 'gate.spec-change', category: 'documentation', title: 'Spec changes: every active change proposal passes review and its lock still matches the change and the living spec', support: 'built-in', timeoutMs: MINUTE }),
 ];
 
 export function gateById(id: string): GateDefinition | undefined {

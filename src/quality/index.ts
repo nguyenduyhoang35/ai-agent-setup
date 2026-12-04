@@ -9,3 +9,4 @@ export { BaseGates, type BaselineCache } from './base-gates';
 export { isTestFile, resolveBase } from './base-tree';
 export { compareTestRuns, parseTestResults, provingTests, type RegressionDiff, type TestResults } from './test-results';
 export { DEFAULT_PREVIEW, findBrowser, LOCK_COPIES_DIR, probeFrame, probePage, readProbe, RENDER_WIDTHS, SPECS_DIR, SpecDesignGates, TOKENS_FILE } from './spec-design-gates';
+export { activeChanges, CHANGE_LOCK_COPIES_DIR, changeLockCopyPath, contractProblem, DEFAULT_SPEC_QUALITY, isSpecGate, lockedSpecs, readSpecState, SPEC_GATE_IDS, SPEC_STATE_DIR, SpecGates, specStatePath, type ActiveChange, type LockedSpec } from './spec-gates';

@@ -24,7 +24,12 @@ import {
   selectRoles,
   type LockContext,
   type SpecLock,
+  agentFileState,
+  bodyDigest,
+  bodyOf,
 } from '../../src/core/spec';
+import { agentFiles } from '../../src/adapters/common/spec-agent-files';
+import { contractProblem } from '../../src/quality';
 
 const CONTEXT: LockContext = {
   gates: new Set(['gate.unit-tests', 'gate.build', 'gate.no-regression', 'gate.design-system', 'gate.design-render']),
@@ -404,5 +409,30 @@ describe('Spec intelligence: context packages and checkpoints', () => {
     expect(Object.keys(rebased.tasks)).toEqual(['T-001', 'T-002']);
     expect(rebased.tasks['T-001']!.state).toBe('done');
     expect(rebased.log.at(-1)!.text).toMatch(/re-locked/);
+  });
+});
+
+describe('Spec intelligence: contract files', () => {
+  it('should accept an OpenAPI document and a JSON Schema, and name what is wrong otherwise', () => {
+    expect(contractProblem('openapi', 'api.yaml', 'openapi: 3.1.0\npaths: {}\n')).toBeNull();
+    expect(contractProblem('openapi', 'api.yaml', 'title: x\n')).toMatch(/no "openapi"/);
+    expect(contractProblem('json-schema', 's.json', '{"type":"object","properties":{"a":{"type":"string"}}}')).toBeNull();
+    expect(contractProblem('json-schema', 's.json', '{"type":"nope"}')).toMatch(/does not parse/);
+    expect(contractProblem('graphql', 's.graphql', 'type Query { a: String }')).toBeNull();
+    expect(contractProblem('proto', 's.proto', 'nothing here')).toMatch(/no protobuf/);
+  });
+});
+
+describe('Spec intelligence: agent instructions', () => {
+  it('should give every host the same body and tell generated, edited and foreign files apart', () => {
+    const files = agentFiles();
+    const [claude, codex, cursor, windsurf] = files.map((file) => file.content);
+
+    expect(files.map((file) => file.host)).toEqual(['claude-code', 'codex', 'cursor', 'windsurf']);
+    expect(new Set(files.map((file) => bodyDigest(bodyOf(file.content)!)))).toEqual(new Set([bodyDigest()]));
+    expect(claude).toBe(codex);
+    expect([agentFileState(cursor!), agentFileState(windsurf!), agentFileState(null), agentFileState('# mine\n')]).toEqual(['current', 'current', 'missing', 'unmanaged']);
+    expect(agentFileState(`${cursor!}\nextra\n`)).toBe('edited');
+    expect(agentFileState(agentFiles('# older body\n')[0]!.content)).toBe('outdated');
   });
 });

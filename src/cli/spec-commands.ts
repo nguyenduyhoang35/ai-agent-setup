@@ -6,6 +6,7 @@ import { checkDesign, initDesign, recommend } from '../app/design';
 import { checkSpec, clarify, planSpec, specify, specTasks, verifySpec } from '../app/spec';
 import { single, UsageError, type ParsedArgs } from './args';
 import { planOverrides } from './plan-options';
+import { commandSpecIntel, SPEC_INTEL_USAGE } from './spec-intel-commands';
 
 interface IO {
   cwd: string;
@@ -88,8 +89,11 @@ export async function commandSpec(args: ParsedArgs, io: IO): Promise<number> {
       else io.write(`${renderTrace(outcome.trace)}\nTrace: ${outcome.files.join(', ')}\nGates: ${outcome.gates.reportPath}\n`);
       return EXIT[outcome.trace.status];
     }
-    default:
-      throw new UsageError(SPEC_USAGE);
+    default: {
+      const handled = await commandSpecIntel(action, rest, args, io);
+      if (handled === null) throw new UsageError(`${SPEC_USAGE} | ${SPEC_INTEL_USAGE}`);
+      return handled;
+    }
   }
 }
 
