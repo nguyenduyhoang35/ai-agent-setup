@@ -406,7 +406,16 @@ None of these reopens an approved decision. Each one has a proposed resolution.
   6. Evidence: an isolation report (requested and applied profile, provider, platform, network,
      enforced and not enforced controls, environment variable names) is signed with `RUN_STARTED`.
   7. `isolated` (separate OS user) is designed but not implemented; every platform reports it
-     UNSUPPORTED with the reason. Linux and Windows report `restricted` UNSUPPORTED.
+     UNSUPPORTED with the reason. Linux and Windows report `restricted` UNSUPPORTED (Linux: see the
+     addendum below).
+- **Addendum 2026-12-04 (Linux provider, branch `feature/platform-p0`, not approved):**
+  `linux-bubblewrap` implements `restricted` with the same policy as Seatbelt (read-only root, emptied
+  home and temporary roots, workspace and listed paths mounted back, runtime state read-only,
+  protected paths hidden, new pid/ipc/uts/cgroup namespaces, network namespace under deny-all). A
+  live probe runs bwrap once per process; any failure makes every control UNSUPPORTED with the bwrap
+  error, so the launch is refused. Known differences, stated in the capabilities: no noexec on the
+  scratch area or workspace, no seccomp, hidden directories list as empty. Verified on one kernel only
+  ([12 §1b](12-runtime-isolation-security-report.md)). Windows stays UNSUPPORTED.
 - **Unchanged:** ADR-015 and ADR-016 semantics, event format, step states, run statuses, exit codes;
   `run deliver` without `--isolation` behaves as before.
 - **Assumptions:** the macOS kernel enforces Seatbelt profiles as tested on macOS 26.2 (25C56); Apple

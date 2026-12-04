@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Runtime isolation on Linux: profile `restricted` through bubblewrap (`linux-bubblewrap` provider),
+  with a live probe that refuses when bwrap is missing or user namespaces are blocked. Verified on one
+  kernel (6.8 aarch64); see docs/v2/12 §1b for the differences from macOS.
+
 ### Security
 - `setup`, `update` and `rollback` refuse, before any write, paths and links that lead outside the project
   or into `.git`; run, gate and report artifacts follow the same rule. A rollback journal is checked as a

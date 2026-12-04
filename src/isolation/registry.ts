@@ -1,5 +1,6 @@
-import type { IsolationCapabilities, IsolationProfile } from '../core/isolation';
+import type { Capability, IsolationCapabilities, IsolationProfile } from '../core/isolation';
 import { noneProvider, unsupportedProvider, type IsolationProvider } from './provider';
+import { bubblewrapProvider } from './bubblewrap';
 import { seatbeltProvider } from './seatbelt';
 
 /**
@@ -14,7 +15,7 @@ function restrictedProvider(platform: NodeJS.Platform): IsolationProvider {
     case 'darwin':
       return seatbeltProvider;
     case 'linux':
-      return unsupportedProvider('linux-namespaces', 'linux', 'no Linux provider is implemented yet (bubblewrap or Landlock); not verified on a Linux machine');
+      return bubblewrapProvider;
     case 'win32':
       return unsupportedProvider('windows-appcontainer', 'win32', 'no Windows provider is implemented yet (AppContainer or restricted token with a Job Object); not verified on a Windows machine');
     default:
@@ -30,17 +31,29 @@ export function providerFor(profile: IsolationProfile, platform: NodeJS.Platform
 
 export type PlatformStatus = 'SUPPORTED' | 'PARTIAL' | 'UNSUPPORTED' | 'NOT_VERIFIED';
 
+/** A sandbox that passed its live probe is still PARTIAL: same OS user, no identity separation. */
+function probedStatus(restricted: Capability | null): PlatformStatus {
+  if (restricted === null) return 'NOT_VERIFIED';
+  return restricted.status === 'SUPPORTED' ? 'PARTIAL' : 'UNSUPPORTED';
+}
+
 /** What each platform offers, from what is implemented and, for this platform, proven by a live probe. */
 export function platformMatrix(): Array<{ platform: string; status: PlatformStatus; restricted: string; isolated: string }> {
   const darwin = process.platform === 'darwin' ? seatbeltProvider.capabilities().profiles.restricted : null;
+  const linux = process.platform === 'linux' ? bubblewrapProvider.capabilities().profiles.restricted : null;
   return [
     {
       platform: 'macOS',
-      status: darwin === null ? 'NOT_VERIFIED' : darwin.status === 'SUPPORTED' ? 'PARTIAL' : 'UNSUPPORTED',
+      status: probedStatus(darwin),
       restricted: darwin === null ? 'Seatbelt provider implemented; not probed on this machine' : `${darwin.status}: ${darwin.reason}`,
       isolated: `UNSUPPORTED: ${OS_USER_REASON}`,
     },
-    { platform: 'Linux', status: 'UNSUPPORTED', restricted: 'UNSUPPORTED: no provider yet', isolated: `UNSUPPORTED: ${OS_USER_REASON}` },
+    {
+      platform: 'Linux',
+      status: probedStatus(linux),
+      restricted: linux === null ? 'bubblewrap provider implemented; not probed on this machine' : `${linux.status}: ${linux.reason}`,
+      isolated: `UNSUPPORTED: ${OS_USER_REASON}`,
+    },
     { platform: 'Windows', status: 'UNSUPPORTED', restricted: 'UNSUPPORTED: no provider yet', isolated: `UNSUPPORTED: ${OS_USER_REASON}` },
   ];
 }

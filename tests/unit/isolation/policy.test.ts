@@ -1,9 +1,13 @@
+import { realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ISOLATION_CONTROLS, policyProblems, type Capability, type IsolationCapabilities, type IsolationControl, type IsolationPolicy } from '../../../src/core/isolation';
 import { noneProvider, providerFor, unsupportedProvider } from '../../../src/isolation';
 import { allControls } from '../../../src/isolation/provider';
 import { platformMatrix } from '../../../src/isolation/registry';
+import { bwrapArguments } from '../../../src/isolation/bubblewrap';
 import { seatbeltProfile } from '../../../src/isolation/seatbelt';
+import { writeTree } from '../../helpers/fs-tree';
 
 const SUPPORTED: Capability = { status: 'SUPPORTED', reason: 'ok' };
 
@@ -61,7 +65,6 @@ describe('policyProblems (fail closed, never substitute a profile)', () => {
 
 describe('providers and platform matrix', () => {
   it.each([
-    ['linux', 'linux-namespaces'],
     ['win32', 'windows-appcontainer'],
     ['freebsd', 'unknown'],
   ] as const)('should refuse restricted on %s (no provider), never start a plain process', (platform, id) => {
@@ -95,12 +98,48 @@ describe('providers and platform matrix', () => {
     expect(caps.profiles.none.status).toBe('SUPPORTED');
   });
 
-  it('should report Linux and Windows as UNSUPPORTED and macOS from a live probe only', () => {
+  it('should use bubblewrap on Linux, and refuse it where the live probe has not run', () => {
+    const provider = providerFor('restricted', 'linux');
+    expect(provider.id).toBe('linux-bubblewrap');
+    if (process.platform !== 'linux') {
+      expect(provider.capabilities().profiles.restricted.status).toBe('UNSUPPORTED');
+      expect(() => provider.prepare(policy(), '/zz/bin/agent', [])).toThrow(/nothing was started/);
+    }
+  });
+
+  it('should report Windows as UNSUPPORTED, and macOS and Linux from a live probe on that platform only', () => {
     const matrix = platformMatrix();
     expect(matrix.map((row) => row.platform)).toEqual(['macOS', 'Linux', 'Windows']);
-    expect(matrix.slice(1).map((row) => row.status)).toEqual(['UNSUPPORTED', 'UNSUPPORTED']);
-    expect(['PARTIAL', 'UNSUPPORTED', 'NOT_VERIFIED']).toContain(matrix[0]!.status);
+    expect(matrix[2]!.status).toBe('UNSUPPORTED');
+    for (const row of matrix.slice(0, 2)) expect(['PARTIAL', 'UNSUPPORTED', 'NOT_VERIFIED']).toContain(row.status);
     if (process.platform !== 'darwin') expect(matrix[0]!.status).toBe('NOT_VERIFIED');
+    if (process.platform !== 'linux') expect(matrix[1]!.status).toBe('NOT_VERIFIED');
+  });
+});
+
+describe('bwrapArguments', () => {
+  it('should empty the confined roots before mounting the workspace back, and hide protected paths last', () => {
+    const home = writeTree({ '.ssh/id_rsa': 'FAKE', 'work/app.js': 'x', 'tmp/x': 'x' }, 'bwrap-args-');
+    const keys = writeTree({ 'key.bin': 'FAKE' }, 'bwrap-keys-');
+    const args = bwrapArguments(
+      policy({ workspace: join(home, 'work'), confinedRoots: [home, join(home, 'tmp')], protected: [join(home, '.ssh'), keys, join(home, 'missing')], readable: [], writable: [], workspaceReadOnly: [join(home, 'work', '.ai-agent-setup')], network: { mode: 'deny-all' } }),
+      join(home, 'scratch-missing'),
+    );
+    const real = (path: string) => realpathSync(path);
+    const at = (flag: string, path: string) => args.findIndex((arg, index) => arg === flag && args[index + 1] === path);
+    expect(args.slice(0, 3)).toEqual(['--ro-bind', '/', '/']);
+    expect(at('--tmpfs', real(home))).toBeGreaterThan(0);
+    expect(at('--bind', real(join(home, 'work')))).toBeGreaterThan(at('--tmpfs', real(home)));
+    expect(at('--ro-bind', join(real(join(home, 'work')), '.ai-agent-setup'))).toBeGreaterThan(at('--bind', real(join(home, 'work'))));
+    // Outside every confined root: hidden after the mounts; inside one and not re-opened: no mount point naming it.
+    expect(at('--tmpfs', real(keys))).toBeGreaterThan(at('--bind', real(join(home, 'work'))));
+    expect(args).not.toContain(real(join(home, '.ssh')));
+    // A confined root inside another is covered by the outer tmpfs; remounting it would fail.
+    expect(args).not.toContain(real(join(home, 'tmp')));
+    expect(at('--remount-ro', real(home))).toBeGreaterThan(at('--tmpfs', real(keys)));
+    expect(args.join(' ')).not.toContain('missing');
+    expect(args).toEqual(expect.arrayContaining(['--unshare-pid', '--unshare-net', '--new-session', '--die-with-parent']));
+    expect(bwrapArguments(policy({ network: { mode: 'allow-all' } }), '/zz/s')).not.toContain('--unshare-net');
   });
 });
 
