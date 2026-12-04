@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 
@@ -28,5 +28,25 @@ export function hashTree(root: string): Record<string, string> {
     }
   };
   walk(root);
+  return result;
+}
+
+/** Everything under `dir`, links not followed: kind, permissions and content (or link target) per path. */
+export function snapshotTree(dir: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  const walk = (current: string) => {
+    for (const name of readdirSync(current)) {
+      const full = join(current, name);
+      const path = relative(dir, full).split(sep).join('/');
+      const stat = lstatSync(full);
+      const mode = (stat.mode & 0o777).toString(8);
+      if (stat.isSymbolicLink()) result[path] = `link ${readlinkSync(full)}`;
+      else if (stat.isDirectory()) {
+        result[path] = `dir ${mode}`;
+        walk(full);
+      } else result[path] = `file ${mode} ${createHash('sha256').update(readFileSync(full)).digest('hex')}`;
+    }
+  };
+  walk(dir);
   return result;
 }

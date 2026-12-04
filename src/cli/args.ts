@@ -1,6 +1,8 @@
 export const COMMANDS = ['create', 'setup', 'update', 'diff', 'doctor', 'rollback', 'catalog', 'plan', 'explain', 'impact', 'gates', 'run', 'isolation', 'report'] as const;
 export type Command = (typeof COMMANDS)[number] | 'help' | 'version';
 
+const INFO_WORDS: readonly string[] = ['help', 'version'];
+
 export class UsageError extends Error {}
 
 /** Options that take a value. V1 short flags keep their meaning (docs/v2/07 §3). */
@@ -77,7 +79,8 @@ export interface ParsedArgs {
 
 /**
  * Parses argv. A first argument that is not a command keeps the V1 meaning
- * (`create-ai-agent-setup my-app -t backend` creates `my-app`).
+ * (`create-ai-agent-setup my-app -t backend` creates `my-app`), except `help` and `version`: people type
+ * them to look around, so they must not create a project (`create help` still does).
  */
 export function parseArgs(argv: readonly string[]): ParsedArgs {
   const values = new Map<string, string[]>();
@@ -102,9 +105,10 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   }
 
   const first = positionals[0];
-  const explicit = first !== undefined && (COMMANDS as readonly string[]).includes(first);
+  const explicit = first !== undefined && ((COMMANDS as readonly string[]).includes(first) || INFO_WORDS.includes(first));
+  if (first === 'help') switches.add('help');
   if (switches.has('all') && !switches.has('help')) throw new UsageError('Option --all goes with --help');
-  if (switches.has('help')) return { command: 'help', positionals, values, switches };
+  if (switches.has('help')) return { command: 'help', positionals: first === 'help' ? positionals.slice(1) : positionals, values, switches };
   const command: Command = switches.has('version') ? 'version' : explicit ? (first as Command) : 'create';
   return { command, positionals: explicit ? positionals.slice(1) : positionals, values, switches };
 }

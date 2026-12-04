@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { STATE_DIR } from '../installer';
+import { safeProjectPath } from '../shared/project-path';
 
 /** Local-first run artifacts (ADR-009). Each directory carries its own `.gitignore` of `*`. */
 export const RUNS_DIR = `${STATE_DIR}/runs`;
@@ -21,18 +22,22 @@ export function assertRunId(id: string): string {
 
 /** Creates a state directory that Git ignores even when the project's .gitignore does not. */
 export function ensureIgnoredDir(root: string, relative: string): string {
+  const ignore = safeProjectPath(root, `${relative}/.gitignore`);
   const dir = join(root, relative);
   mkdirSync(dir, { recursive: true });
-  const ignore = join(dir, '.gitignore');
   if (!existsSync(ignore)) writeFileSync(ignore, '# Local run artifacts (ai-agent-setup): never committed by default.\n*\n');
   return dir;
 }
 
+/** A file or directory of a run, refused when a link would take it outside the project. */
+export function runFile(root: string, runId: string, path: string): string {
+  return safeProjectPath(root, `${RUNS_DIR}/${assertRunId(runId)}/${path}`);
+}
+
 export function runDir(root: string, runId: string): string {
   ensureIgnoredDir(root, RUNS_DIR);
-  const dir = join(root, RUNS_DIR, assertRunId(runId));
-  mkdirSync(join(dir, 'evidence'), { recursive: true });
-  return dir;
+  mkdirSync(runFile(root, runId, 'evidence'), { recursive: true });
+  return join(root, RUNS_DIR, runId);
 }
 
 export function sha256(content: string | Buffer): string {

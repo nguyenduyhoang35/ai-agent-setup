@@ -72,7 +72,7 @@ profiles run them with `--gate`, or add them to `required` in `gates.json`. See 
 |---|---|
 | `create <plan-id>` | Create a run from a saved plan |
 | `approve <run-id>`, `approve-step <run-id> <step>` | Approve the plan or a step (interactive terminal; you type the id back) |
-| `deliver <run-id> --host claude-code\|codex` | Hand the plan to the host; `--dry-run`, `--timeout <s>`, `--event-command`, and `--isolation restricted [--network deny] [--pass-env a,b]` for the macOS sandbox ([guide](runtime-isolation.md)) |
+| `deliver <run-id> --host claude-code\|codex` | Hand the plan to the host; `--dry-run`, `--timeout <s>`, `--event-command`, and `--isolation restricted [--network deny] [--pass-env a,b]` for the macOS sandbox ([guide](runtime-isolation.md)). Exit code 0 DELIVERED, 1 FAILED (the host reported a failed turn, or stopped with an error code), 2 NOT_VERIFIED or CANCELLED |
 | `event`, `verify <run-id> <step>`, `cancel`, `status` | Step reports from the agent, gate verification, cancellation, state |
 
 A run succeeds only when every step was reported as executed and passed its gates. Runs are signed

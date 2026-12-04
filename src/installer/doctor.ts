@@ -1,6 +1,6 @@
 import { JSON_SECTION_MARKER, MANIFEST_PATH, readManifest, readText, sha256, type Manifest } from './manifest';
 import { extractSection } from './plan';
-import { listJournals } from './transaction';
+import { journalNames, readJournal } from './transaction';
 
 export type DoctorIssueCode =
   | 'NOT_INSTALLED'
@@ -9,7 +9,8 @@ export type DoctorIssueCode =
   | 'SECTION_MISSING'
   | 'SECTION_MODIFIED'
   | 'INVALID_JSON'
-  | 'PENDING_TRANSACTION';
+  | 'PENDING_TRANSACTION'
+  | 'INVALID_TRANSACTION';
 
 export interface DoctorIssue {
   code: DoctorIssueCode;
@@ -61,8 +62,13 @@ export function doctor(root: string): DoctorReport {
     }
   }
 
-  for (const journal of listJournals(root).filter((candidate) => candidate.status === 'pending')) {
-    issues.push({ code: 'PENDING_TRANSACTION', message: `transaction ${journal.id} did not finish; run rollback to recover` });
+  for (const name of journalNames(root)) {
+    try {
+      const journal = readJournal(root, name);
+      if (journal.status === 'pending') issues.push({ code: 'PENDING_TRANSACTION', message: `transaction ${journal.id} did not finish; run rollback to recover` });
+    } catch (error) {
+      issues.push({ code: 'INVALID_TRANSACTION', message: (error as Error).message });
+    }
   }
 
   return { healthy: issues.length === 0, manifest, issues };

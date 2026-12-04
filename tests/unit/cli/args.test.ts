@@ -25,6 +25,14 @@ describe('parseArgs', () => {
     expect(parseArgs(['-v']).command).toBe('version');
   });
 
+  it('should treat a bare help or version as the command, never as a project name', () => {
+    expect(parseArgs(['help'])).toMatchObject({ command: 'help', positionals: [] });
+    expect(parseArgs(['help', 'run'])).toMatchObject({ command: 'help', positionals: ['run'] });
+    expect(parseArgs(['version'])).toMatchObject({ command: 'version', positionals: [] });
+    // A project really called "help" stays possible, by saying so.
+    expect(parseArgs(['create', 'help'])).toMatchObject({ command: 'create', positionals: ['help'] });
+  });
+
   it('should reject unknown options and missing values', () => {
     expect(() => parseArgs(['--nope'])).toThrow(UsageError);
     expect(() => parseArgs(['app', '-t'])).toThrow(/needs a value/);

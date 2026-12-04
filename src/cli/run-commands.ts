@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { listGates, readGateHistory, runQualityGates } from '../app/gates';
-import { approveRun, createRun, deliverRun, loadRun, recordEvent, reportRun, verifyStep, type EventInput } from '../app/runs';
+import { approveRun, createRun, deliverRun, loadRun, recordEvent, reportRun, verifyStep, type DeliveryOutcome, type EventInput } from '../app/runs';
 import { renderGateReport } from '../quality';
 import { single, UsageError, type ParsedArgs } from './args';
 import type { Ask } from './create-config';
@@ -29,6 +29,8 @@ async function confirmByPerson(io: IO, what: string, expected: string): Promise<
 
 /** Exit codes for verification commands: 0 PASS/SUCCEEDED, 1 FAIL, 2 NOT_VERIFIED, OUTCOME_VERIFIED or CANCELLED. */
 const EXIT: Record<string, number> = { PASS: 0, SUCCEEDED: 0, FAIL: 1, FAILED: 1, NOT_VERIFIED: 2, CANCELLED: 2, OUTCOME_VERIFIED: 2 };
+/** A delivery that did not happen as asked must not look like success to a script. */
+const DELIVERY_EXIT: Record<DeliveryOutcome['status'], number> = { DELIVERED: 0, DRY_RUN: 0, FAILED: 1, NOT_VERIFIED: 2, CANCELLED: 2 };
 
 /** Free text may contain commas, which the parser splits on; join them back. */
 const text = (args: ParsedArgs, name: string) => args.values.get(name)?.join(', ');
@@ -203,7 +205,7 @@ export async function commandRun(args: ParsedArgs, io: IO): Promise<number> {
           for (const item of applied.refused) io.write(`    refused agent request: ${item.reason}\n`);
         } else io.write('  isolation: none (the agent ran as a normal process of this user)\n');
       }
-      return outcome.status === 'NOT_VERIFIED' || outcome.status === 'CANCELLED' ? 2 : 0;
+      return DELIVERY_EXIT[outcome.status];
     }
     default:
       throw new UsageError(`Unknown run action "${action}"`);

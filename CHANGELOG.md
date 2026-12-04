@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- `setup`, `update` and `rollback` refuse, before any write, paths and links that lead outside the project
+  or into `.git`; run, gate and report artifacts follow the same rule. A rollback journal is checked as a
+  whole before it is used. Links that stay inside the project keep working.
 - V1 `settings.json` (downloaded by 1.x into every new project) no longer pre-approves every `rm`, `curl`,
   `git`, `node`, `docker`, file change, page fetch or MCP tool, and no longer contains paths of the
   maintainer's machine. Read-only, test and bookkeeping commands stay allowed; deleting, pushing and
@@ -25,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cargo test` output, Dart/Flutter JSON; default report commands for every supported stack.
 
 ### Changed
+- `run deliver`: a host that reports a failed turn, or stops with an error code or a signal, is now
+  `FAILED` with exit code 1 (it was `DELIVERED` with 0, or `NOT_VERIFIED`). A run the host gave no word on
+  stays open and can be delivered again.
+- `help` and `version` without dashes print the help and the version instead of creating a project with
+  that name; `create help` still creates one.
 - Projects with a language other than JavaScript and TypeScript get neutral text for `/build`, `/test`,
   `/debug`, `/review`, `/plan`, `/simplify`, `/deploy`, the deploy skill, and the backend, frontend, mobile,
   QA, security-auditor and systems-architect agents: they use the project's own stack, commands and gates
@@ -48,6 +56,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registered by each workspace.
 
 ### Fixed
+- A fresh install no longer fails its own `gate.security-scan`: two examples in the installed content are
+  reworded, and the scan no longer takes an ordinary word after "Basic" for credentials (HTTP Basic
+  credentials, the base64 of `user:password`, are still reported).
+- Gates recognise `bun.lock` (and `npm-shrinkwrap.json`) like project detection does, so Bun projects are
+  tested with `bun run`, not `npm run`.
+- `doctor` reports a broken transaction journal (`INVALID_TRANSACTION`) instead of crashing, and
+  `rollback` restores the permissions a file had.
 - MCP servers: nine entries named npm packages that were never published (Playwright, Vercel, Linear,
   Cloudflare, Stripe, Resend, Browserbase, Firecrawl, Exa) and GitHub and Railway used packages their
   publishers dropped. They now use the publisher's package, CLI or hosted server. Supabase and Upstash

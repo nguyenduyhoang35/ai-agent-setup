@@ -77,6 +77,26 @@ const SKILLS: Array<[source: string, id: string]> = [
  * them: 1.x downloads `.claude/` from this repository's main branch when it creates a project.
  */
 const REWRITTEN_IN_V2 = ['debug', 'fix-issue'];
+/**
+ * Examples reworded in V2 because the toolkit's own secret scan reported them in every fresh install.
+ * The exact lines: the rest of each body must still equal the V1 source, which keeps the 1.x text.
+ */
+const REWORDED_EXAMPLES: Record<string, Array<[v1: string, v2: string]>> = {
+  '.claude/rules/security.md': [["const dbPassword = 'mypassword123';", "const dbPassword = '<the real password>';"]], // secret-scan:allow documentation example
+  '.claude/agents/prisma-resolver.md': [
+    ['postgresql://USER:PASSWORD@HOST:PORT/DATABASE', 'postgresql://HOST:PORT/DATABASE'], // secret-scan:allow documentation example
+    ['mysql://USER:PASSWORD@HOST:PORT/DATABASE\n', 'mysql://HOST:PORT/DATABASE\n# Credentials go right before HOST: user name, a colon, the password, then an @ sign\n'], // secret-scan:allow documentation example
+  ],
+};
+
+/** The V1 source as the catalog must carry it. */
+function expectedBody(relativePath: string): string {
+  return (REWORDED_EXAMPLES[relativePath] ?? []).reduce((body, [v1, v2]) => {
+    expect(body.split(v1)).toHaveLength(2);
+    return body.replace(v1, v2);
+  }, v1Source(relativePath));
+}
+
 const v1Commands = readdirSync(join(V1, 'commands'))
   .map((file) => file.replace(/\.md$/, ''))
   .filter((name) => !REWRITTEN_IN_V2.includes(name));
@@ -98,7 +118,7 @@ describe('V1 → catalog migration (W2.0-05, docs/v2/07 §2)', () => {
   });
 
   it.each(RESOLVERS)('resolver agent %s becomes skill %s with the same body', (file, id) => {
-    expect(bodyOf(id)).toBe(v1Source(`.claude/agents/${file}.md`));
+    expect(bodyOf(id)).toBe(expectedBody(`.claude/agents/${file}.md`));
   });
 
   it.each(SKILLS)('skill %s keeps its body as %s', (source, id) => {
@@ -135,7 +155,7 @@ describe('V1 → catalog migration (W2.0-05, docs/v2/07 §2)', () => {
 
   it.each(v1Rules)('rule %s keeps its body', (name) => {
     expect(byId.get(`rule.${name}`)?.entry.kind).toBe('Rule');
-    expect(bodyOf(`rule.${name}`)).toBe(v1Source(`.claude/rules/${name}.md`));
+    expect(bodyOf(`rule.${name}`)).toBe(expectedBody(`.claude/rules/${name}.md`));
   });
 
   it('does not migrate the project-specific react-native rule into the default catalog (TD-08)', () => {

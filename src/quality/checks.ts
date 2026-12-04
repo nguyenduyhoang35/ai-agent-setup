@@ -14,8 +14,16 @@ export interface SecretFinding {
 /** Inline marker for deliberate fake secrets in test fixtures; allowed lines are counted, not hidden. */
 export const ALLOW_MARKER = 'secret-scan:allow';
 
+/** HTTP Basic credentials are the base64 of `user:password`; any other word after "Basic" is prose. */
+const BASIC_VALUE = /\bBasic(\s+)([A-Za-z0-9._~+/=-]+)/gi;
+
+/** Drops the scheme word of "Basic <word>" where the word cannot be credentials; the word itself stays. */
+function withoutBasicProse(text: string): string {
+  return text.replace(BASIC_VALUE, (match, space: string, value: string) => (Buffer.from(value, 'base64').includes(':') ? match : space + value));
+}
+
 function lineFinding(file: string, line: number, text: string): SecretFinding | 'allowed' | null {
-  const kinds = Object.keys(redactText(text).redactions).filter((label) => SECRET_LABELS.has(label));
+  const kinds = Object.keys(redactText(withoutBasicProse(text)).redactions).filter((label) => SECRET_LABELS.has(label));
   if (LITERAL_ASSIGNMENT.test(text)) kinds.push('assignment');
   if (!kinds.length) return null;
   return text.includes(ALLOW_MARKER) ? 'allowed' : { file, line, kinds };

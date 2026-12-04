@@ -6,7 +6,7 @@ import { buildKpiReport } from '../../src/app/kpi-report';
 import { buildExecutionReport } from '../../src/app/reports';
 import { approveRun, createRun, deliverRun, loadRun, recordEvent, reportRun, signedEvidence, verifyStep } from '../../src/app/runs';
 import { renderExecutionPlan, type ExecutionPlan } from '../../src/core/execution';
-import { writeTree } from '../helpers/fs-tree';
+import { snapshotTree, writeTree } from '../helpers/fs-tree';
 import { PLAN_ID, projectWithPlan } from '../helpers/run-project';
 import { REPO_ROOT } from '../helpers/v1-cli';
 
@@ -143,13 +143,83 @@ describe.skipIf(process.platform === 'win32')('host delivery end to end (fake ho
   it('should fail the run and block the dependant when the host reports a failed step', async () => {
     const { root, plan } = approvedRun();
 
-    expect(await deliver(root, plan, 'codex', 'fail-first')).toMatchObject({ status: 'DELIVERED', reason: expect.stringContaining('reported failed') as unknown });
+    expect(await deliver(root, plan, 'codex', 'fail-first')).toMatchObject({ status: 'FAILED', reason: expect.stringContaining('reported failed') as unknown });
     const { result } = reportRun(root, plan.runId);
     expect(result).toMatchObject({ status: 'FAILED', run: 'FAILED' });
     expect(result.steps.map((step) => [step.final, step.execution.evidenced])).toEqual([
       ['FAILED', true],
       ['BLOCKED', false],
     ]);
+  }, 60000);
+
+  // [mode, what the reason names, state of the run afterwards]. A run the host did not report on stays
+  // open, so the user can fix the cause (sign in, trust the directory) and deliver again.
+  const FAILURES = [
+    ['fail-first', /reported failed/, 'FAILED'],
+    ['failed-exit-code', /reported failed.*exit code 1/, 'FAILED'],
+    ['exit-early', /exit code 7/, 'RUNNING'],
+    ['completed-exit-code', /exit code 5/, 'RUNNING'],
+    ['completed-killed', /SIGKILL/, 'RUNNING'],
+  ] as const;
+
+  it.each((['codex', 'claude-code'] as const).flatMap((host) => FAILURES.map((failure) => [host, ...failure] as const)))(
+    'should report a failed delivery as FAILED (%s, %s)',
+    async (host, mode, reason, runState) => {
+      const { root, plan } = approvedRun();
+
+      const delivery = await deliver(root, plan, host, mode);
+
+      expect(delivery.status).toBe('FAILED');
+      expect(delivery.reason).toMatch(reason);
+      expect(existsSync(join(root, delivery.transcript!))).toBe(true);
+      expect(loadRun(root, plan.runId).state.run).toBe(runState);
+      expect(['SUCCEEDED', 'OUTCOME_VERIFIED']).not.toContain(reportRun(root, plan.runId).result.status);
+    },
+    60000,
+  );
+
+  it.each([
+    ['success', 0, 'DELIVERED'],
+    ['fail-first', 1, 'FAILED'],
+    ['failed-exit-code', 1, 'FAILED'],
+    ['exit-early', 1, 'FAILED'],
+    ['completed-exit-code', 1, 'FAILED'],
+    ['silent', 2, 'NOT_VERIFIED'],
+  ])('should exit from run deliver with a code that matches the outcome (%s → %i)', (mode, code, status) => {
+    const { root, plan } = approvedRun();
+    const result = spawnSync(process.execPath, [CLI, 'run', 'deliver', plan.runId, '--host', 'codex', '--event-command', `"${process.execPath}" "${CLI}" run event ${plan.runId}`], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, FAKE_HOST_MODE: mode },
+    });
+
+    expect(result.stdout).toMatch(new RegExp(`^${status}: `));
+    expect(result.status).toBe(code);
+  }, 60000);
+
+  it('should write nothing outside, and record no evidence, when the host replaces its transcript with a link', async () => {
+    const { root, plan } = approvedRun();
+    const outside = writeTree({ 'keep.txt': 'not yours' });
+    const before = snapshotTree(outside);
+    process.env.FAKE_HOST_LINK_TARGET = join(outside, 'keep.txt');
+    try {
+      await expect(deliver(root, plan, 'codex', 'link-transcript')).rejects.toThrow(/outside the project/);
+    } finally {
+      delete process.env.FAKE_HOST_LINK_TARGET;
+    }
+
+    expect(snapshotTree(outside)).toEqual(before);
+    expect(loadRun(root, plan.runId).state.run).toBe('RUNNING');
+    expect([...signedEvidence(root, plan.runId)]).toEqual([]);
+  }, 60000);
+
+  it('should deliver again after a host that stopped with an error code', async () => {
+    const { root, plan } = approvedRun();
+    expect(await deliver(root, plan, 'codex', 'completed-exit-code')).toMatchObject({ status: 'FAILED' });
+
+    expect(await deliver(root, plan, 'codex', 'success')).toMatchObject({ status: 'DELIVERED' });
+    await verifyAll(root, plan);
+    expect(reportRun(root, plan.runId).result).toMatchObject({ status: 'SUCCEEDED' });
   }, 60000);
 
   it('should keep the approval the agent asked for, refuse gates until the user decides, then resume', async () => {

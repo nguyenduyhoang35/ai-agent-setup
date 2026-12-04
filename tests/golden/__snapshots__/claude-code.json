@@ -189,7 +189,7 @@
   },
   {
     "path": ".claude/rules/security.md",
-    "sha256": "046cb028967c107be3cb1c340e719837aebdab85d2b745bb9b63da8bdd01dea0"
+    "sha256": "fed2bd34eeb24b814936091e15255584a35846c22146ff3c54ab0c1233dbc1ab"
   },
   {
     "path": ".claude/rules/sql-patterns.md",
@@ -245,7 +245,7 @@
   },
   {
     "path": ".claude/skills/build-resolve-prisma/SKILL.md",
-    "sha256": "4c900197597505a18720c2521e1792afd0d0356b7e0eb4058535e0151c679174"
+    "sha256": "70101e17c419c3092edcac76b688b7a2b47c6e334d3218a50c8a52e1815d13bf"
   },
   {
     "path": ".claude/skills/build-resolve-python/SKILL.md",

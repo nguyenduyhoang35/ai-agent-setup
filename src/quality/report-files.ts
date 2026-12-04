@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
+import { safeProjectPath } from '../shared/project-path';
 
 /** Where default test-report commands write, inside the checkout that runs them (git-ignored). */
 export const REPORT_DIR = '.ai-agent-setup/reports';
@@ -32,8 +33,7 @@ export function matchFiles(root: string, relative: string): string[] {
 
 /** Creates the report folder with a `.gitignore`, so reports never show up as project changes. */
 export function prepareReportDir(root: string): void {
-  const dir = join(root, REPORT_DIR);
-  mkdirSync(dir, { recursive: true });
-  const ignore = join(dir, '.gitignore');
+  const ignore = safeProjectPath(root, `${REPORT_DIR}/.gitignore`);
+  mkdirSync(dirname(ignore), { recursive: true });
   if (!existsSync(ignore)) writeFileSync(ignore, '# Test reports of ai-agent-setup gates: never committed.\n*\n');
 }

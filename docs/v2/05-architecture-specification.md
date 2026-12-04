@@ -669,19 +669,24 @@ Implemented in `src/installer/` (installer core) and `src/app/setup.ts` (setup u
   these `.new` files: they are not `.md` or `SKILL.md`. The other strategies are `skip` and
   `backup-overwrite`. A plan with unresolved conflicts cannot be applied.
 - **Apply** (`applyPlan`):
+  0. Refuses, before any write, when a path it needs (targets, journal, backups, manifest) is not a plain
+     relative path, is inside `.git`, or goes through a link that leaves the project. Links that stay
+     inside the project are followed. Run and gate artifacts follow the same rule.
   1. Refuses if any target changed after planning.
   2. Writes a journal (`.ai-agent-setup/transactions/<txn>.json`) before each file.
   3. Backs up existing files to `.ai-agent-setup/backups/<txn>/`.
-  4. Writes atomically (temporary file + rename) and verifies the hash.
+  4. Writes atomically (exclusively created temporary file + rename) and verifies the hash.
   5. Writes the manifest last.
 
   Any failure restores the backups, deletes created files and directories, and marks the journal
   `rolled-back`. `.ai-agent-setup/.gitignore` excludes `backups/`, `transactions/` and `runs/`; the
   manifest is meant to be committed.
 - **Rollback** undoes the latest transaction that is not rolled back; call it again to step further
-  back. Without `force` it refuses when a file changed after the transaction wrote it.
-- **Doctor** reports `MISSING`, `MODIFIED`, `SECTION_MISSING`, `SECTION_MODIFIED`, `INVALID_JSON` and
-  `PENDING_TRANSACTION`.
+  back. Without `force` it refuses when a file changed after the transaction wrote it. With or without
+  `force`, the journal is checked as a whole before anything is touched: its id and structure must be
+  what the installer writes, and every path in it must stay inside the project.
+- **Doctor** reports `MISSING`, `MODIFIED`, `SECTION_MISSING`, `SECTION_MODIFIED`, `INVALID_JSON`,
+  `PENDING_TRANSACTION` and `INVALID_TRANSACTION`.
 - **Setup** (`runSetup`):
   - Adapter choice: the hosts already configured in the project, otherwise Claude Code. Default
     profile: `profile.standard`.
