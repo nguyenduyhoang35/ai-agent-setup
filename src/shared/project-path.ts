@@ -4,9 +4,13 @@ import { realPathLoose } from './key-location';
 
 /** `.git` in the spellings file systems accept for it: any case, NTFS short name, trailing dots or stream. */
 const GIT_DIR = /^(?:\.git|git~\d+)[. ]*(?::.*)?$/i;
+/** Characters HFS+ leaves out when it compares names (the list git uses), so `.g<U+200C>it` opens `.git` there. */
+const HFS_IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
 const DRIVE = /^[A-Za-z]:/;
 /** `.`, `..` and the spellings of them Windows accepts (trailing dots and spaces are dropped there). */
 const DOTS = /^[. ]*$/;
+
+const isGitDir = (segment: string) => GIT_DIR.test(segment.replace(HFS_IGNORED, ''));
 
 function segmentsOf(path: string): string[] {
   const refuse = (why: string): never => {
@@ -17,7 +21,7 @@ function segmentsOf(path: string): string[] {
   if (DRIVE.test(path) || segments.some((segment) => DOTS.test(segment))) {
     return refuse('it could point outside the project; expected a plain relative path');
   }
-  if (segments.some((segment) => GIT_DIR.test(segment))) return refuse('it is inside .git, which the toolkit never writes; that counts as outside the project');
+  if (segments.some(isGitDir)) return refuse('it is inside .git, which the toolkit never writes; that counts as outside the project');
   return segments;
 }
 
@@ -31,7 +35,7 @@ function followInside(realRoot: string, link: string): string | null {
   }
   const path = relative(realRoot, target);
   const segments = path.split(sep);
-  return isAbsolute(path) || segments[0] === '..' || segments.some((segment) => GIT_DIR.test(segment)) ? null : target;
+  return isAbsolute(path) || segments[0] === '..' || segments.some(isGitDir) ? null : target;
 }
 
 /**
