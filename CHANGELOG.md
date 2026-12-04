@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Catalog packs (preview): `pack add|update|remove|list|verify|search` installs agents, skills, rules,
+  workflows, capabilities and domains from a directory, a git repository (exact commit recorded) or a
+  registry index (digest checked). A person confirms each install at a terminal. Packs may not contain
+  code, tools, profiles or policies, or ask for permissions beyond the ceiling without a grant. Their
+  digest is locked in `.ai-agent-setup/packs.lock.json` and checked by every setup, and `rollback`
+  undoes pack changes. See docs/guides/packs.md.
+- `explore`: search the catalog and installed packs, preview an entry, and see what a profile installs
+  before setup.
 - Host capability matrix (preview): `hosts list|show|check` gives, for Claude Code, Codex, Cursor,
   Windsurf, GitHub Copilot, Gemini CLI, OpenCode and Cline, what the toolkit supports (native,
   emulated or UNSUPPORTED with a fallback) and how each claim is known (observed on the host, generated
@@ -99,6 +107,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `THIRD_PARTY_NOTICES.md` in the package.
 
 ### Changed
+- The install journal also records deleted files, with a backup, so `rollback` restores them.
+- Commands piped into a reader that stops early (`| head`) exit quietly instead of printing an EPIPE error.
 - `run deliver --host` with a known host that has no delivery adapter now says UNSUPPORTED and what to
   do instead, rather than "Unknown host".
 - `npm run build` empties `dist/` first, `npm pack` and `npm publish` build first, and `release:check`

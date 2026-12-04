@@ -114,3 +114,14 @@ Memory is advice only: approved, trusted entries go into `spec context` packages
 first four. A host without a rule format is reported as UNSUPPORTED with its fallback (exit 2).
 `run deliver` refuses a host without a delivery adapter with UNSUPPORTED and its fallback. See the
 [hosts guide](hosts.md).
+
+## Catalog packs and explorer (preview)
+
+| Command | What it does |
+|---|---|
+| `pack add <dir \| git+<url>[#ref] \| <registry>:<id>[@v]> --by "<name>" [--grant p] [--digest sha256:…] [--dry-run]` | Fetch, check and, after a person types the pack id, install a pack |
+| `pack update <id> --by "<name>"`, `pack remove <id>` | Update from the recorded source, or remove; both are undone by `rollback` |
+| `pack list`, `pack verify`, `pack search <registry> [words]` | Installed packs; digest check (exit 1 on mismatch); a registry's offer |
+| `explore [words] [--kind] [--domain] [--pack]`, `explore show <id>`, `explore profile <id>` | Search the catalog and installed packs; preview an entry; what a profile installs |
+
+See the [packs guide](packs.md).

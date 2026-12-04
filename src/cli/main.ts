@@ -10,7 +10,9 @@ import { ADAPTER_IDS, type AdapterId } from '../registry';
 import { oneOf, parseArgs, single, UsageError, type ParsedArgs } from './args';
 import { runCatalogValidate } from './catalog-validate';
 import { commandGates, commandIsolation, commandReport, commandRun } from './run-commands';
+import { commandExplore } from './explore-commands';
 import { commandHosts } from './hosts-commands';
+import { commandPack } from './pack-commands';
 import { commandHandoff, commandMemory } from './memory-commands';
 import { commandDesign, commandSpec } from './spec-commands';
 import { MODES, planOverrides } from './plan-options';
@@ -101,6 +103,9 @@ Advanced commands:
   ${BIN} handoff write|show              Where work stands for the next session (--message "…")
   ${BIN} hosts list|show <host>|check    What each coding agent host supports, how it is known, and the
                                          fallback when it is not (read-only; --json)
+  ${BIN} pack add|update|remove|list|verify|search   Catalog packs from a directory, git or a registry
+                                         (preview): checked, pinned by digest, installed by a person
+  ${BIN} explore [words] | show <id> | profile <id>   Search the catalog and installed packs (read-only)
 
 Plan options:
       --project <dir>      Project to plan for (default: current directory)
@@ -126,7 +131,7 @@ Run options:
       --decline            approve-step: decline instead of approve
 `;
 
-const ADVANCED_COMMANDS = ['plan', 'explain', 'impact', 'run', 'report', 'isolation', 'catalog', 'spec', 'design', 'memory', 'handoff', 'hosts'];
+const ADVANCED_COMMANDS = ['plan', 'explain', 'impact', 'run', 'report', 'isolation', 'catalog', 'spec', 'design', 'memory', 'handoff', 'hosts', 'pack', 'explore'];
 
 /** Everyday help, plus the advanced commands with --all or when asking about one of them. */
 function helpText(args: ParsedArgs): string {
@@ -321,6 +326,10 @@ export async function main(argv: readonly string[], io: CliIO): Promise<number> 
         return commandHandoff(args, io);
       case 'hosts':
         return commandHosts(args, io);
+      case 'pack':
+        return await commandPack(args, io);
+      case 'explore':
+        return commandExplore(args, io);
       case 'catalog':
         if (args.positionals[0] !== 'validate') throw new UsageError('Usage: catalog validate [catalog-dir]');
         return runCatalogValidate(resolve(io.cwd, args.positionals[1] ?? join(PACKAGE_ROOT, 'catalog')), (line) => io.write(`${line}\n`));
@@ -345,6 +354,11 @@ function terminalAsk(): Ask {
 
 /** Entry point used by bin/cli.js. */
 export function run(argv: readonly string[]): void {
+  // A reader that stops early (`| head`) closes the pipe; that is not an error of the command.
+  process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+    if (error.code === 'EPIPE') process.exit(process.exitCode ?? 0);
+    throw error;
+  });
   const io: CliIO = {
     cwd: process.cwd(),
     write: (text) => process.stdout.write(text),

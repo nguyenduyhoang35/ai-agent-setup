@@ -1,4 +1,3 @@
-import { readProjectFile } from '../shared/project-fs';
 import {
   JSON_SECTION_MARKER,
   MANIFEST_PATH,
@@ -14,7 +13,7 @@ import {
 } from './manifest';
 import { compareCodeUnits } from '../shared/compare';
 import type { InstallPlan, PlannedChange } from './plan';
-import { assertWritable, atomicWrite, backupFile, ensureParentDirs, newTransactionId, restoreJournal, saveJournal, type Journal } from './transaction';
+import { assertWritable, newTransactionId, runTransaction, type Journal } from './transaction';
 
 export interface ApplyOptions {
   op: ManifestTransaction['op'];
@@ -85,25 +84,12 @@ export function applyPlan(plan: InstallPlan, { op, now = () => new Date() }: App
   writes.push({ path: MANIFEST_PATH, content: serializeManifest(nextManifest(plan, transaction)) });
   if (readText(root, STATE_GITIGNORE_PATH) !== STATE_GITIGNORE) writes.push({ path: STATE_GITIGNORE_PATH, content: STATE_GITIGNORE });
 
-  const journal: Journal = { id: transactionId, op, status: 'pending', startedAt: now().toISOString(), created: [], modified: [], createdDirs: [] };
-  saveJournal(root, journal);
+  let journal: Journal;
   try {
-    for (const { path, content } of writes) {
-      const entry = { path, sha256: sha256(content) };
-      if (readProjectFile(root, path) !== null) journal.modified.push({ ...entry, backup: backupFile(root, transactionId, path) });
-      else {
-        journal.createdDirs.push(...ensureParentDirs(root, path));
-        journal.created.push(entry);
-      }
-      saveJournal(root, journal);
-      atomicWrite(root, path, content, transactionId);
-    }
+    journal = runTransaction(root, transactionId, op, writes, now());
   } catch (error) {
-    restoreJournal(root, journal, true);
-    saveJournal(root, { ...journal, status: 'rolled-back' });
-    throw new Error(`Install failed and was rolled back (${transactionId}): ${(error as Error).message}`);
+    throw new Error((error as Error).message.replace(/^Transaction failed/, 'Install failed'));
   }
-  saveJournal(root, { ...journal, status: 'committed' });
 
   return {
     transactionId,

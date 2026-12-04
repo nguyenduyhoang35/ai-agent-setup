@@ -9,7 +9,8 @@ import { ensureIgnoredDir, makeDirs, RUNS_DIR, writeJson } from './run-files';
 import { detectProject } from '../core/project-detection';
 import { routeTask } from '../core/routing';
 import { MANIFEST_PATH } from '../installer';
-import { KnowledgeIndex, Registry, validateCatalog } from '../registry';
+import { KnowledgeIndex, Registry } from '../registry';
+import { projectCatalog } from './packs';
 import { safeProjectPath } from '../shared/project-path';
 
 const PACKAGE_ROOT = join(__dirname, '..', '..');
@@ -53,8 +54,8 @@ function detectedProject(root: string): ProjectProfile | null {
 
 /** Plan use case (W2.1-05/07): classify, route, explain; save under .ai-agent-setup/runs when installed. */
 export function runPlan(options: PlanOptions): PlanOutcome {
-  const report = validateCatalog(options.catalogDir ?? join(PACKAGE_ROOT, 'catalog'));
-  if (!report.ok) throw new Error('Bundled catalog is invalid; run catalog validate');
+  const { report } = projectCatalog(options.root, options.catalogDir ?? join(PACKAGE_ROOT, 'catalog'));
+  if (!report.ok) throw new Error('Catalog is invalid; run catalog validate (and pack verify when packs are installed)');
   const registry = new Registry(report.entries);
   const knowledge = new KnowledgeIndex(report.loaded);
   const profileId = options.profileId ?? 'profile.standard';

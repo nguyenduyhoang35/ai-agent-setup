@@ -1,0 +1,95 @@
+import { resolve } from 'node:path';
+import { installPack, previewPack, readPacksLock, removePack, searchRegistry, updateSpec, verifyPacks, type PackPreview } from '../app/packs';
+import { single, UsageError, type ParsedArgs } from './args';
+import type { Ask } from './create-config';
+import { confirmByPerson } from './run-commands';
+
+interface IO {
+  cwd: string;
+  write: (text: string) => void;
+  ask?: Ask | null;
+}
+
+export const PACK_USAGE = [
+  'pack add <dir | git+<url>[#ref] | <registry>:<id>[@version]> --by "<your name>" [--grant p,…] [--digest sha256:…] [--dry-run]',
+  'pack update <id> --by "<your name>" [--grant p,…] [--dry-run] | pack remove <id>',
+  'pack list | verify | search <registry> [words]   (--json, --project dir)',
+].join('\n  ');
+
+const project = (args: ParsedArgs, io: IO) => resolve(io.cwd, single(args, 'project') ?? '.');
+const json = (io: IO, value: unknown) => io.write(`${JSON.stringify(value, null, 2)}\n`);
+
+function describe(io: IO, preview: PackPreview) {
+  const { manifest, source, digest, inspection, changes } = preview;
+  io.write(`${manifest ? `${manifest.id} ${manifest.version} (${manifest.license}): ${manifest.name}` : 'pack.yaml unreadable'}\n`);
+  io.write(`  source: ${JSON.stringify(source)}\n  digest: ${digest}\n`);
+  if (manifest?.provenance?.repository) io.write(`  says it comes from: ${manifest.provenance.repository} (claimed by the pack, not checked)\n`);
+  const kinds = new Map<string, number>();
+  for (const entry of inspection.entries) kinds.set(entry.kind, (kinds.get(entry.kind) ?? 0) + 1);
+  io.write(`  entries: ${[...kinds].map(([kind, count]) => `${count} ${kind}`).join(', ') || 'none'}; ${inspection.files.length} files, ${inspection.bytes} bytes\n`);
+  for (const { permission, entries } of inspection.permissions) io.write(`  needs ${permission} (beyond a pack's ceiling) for ${entries.join(', ')}${preview.grants.includes(permission) ? ': granted' : ''}\n`);
+  if (preview.replaces) io.write(`  replaces ${preview.replaces.version}: ${changes.added.length} added, ${changes.changed.length} changed, ${changes.removed.length} removed file(s)\n`);
+  for (const note of preview.notes) io.write(`  note: ${note}\n`);
+  for (const problem of preview.problems) io.write(`  REFUSED: ${problem}\n`);
+}
+
+async function install(io: IO, root: string, args: ParsedArgs, preview: PackPreview): Promise<number> {
+  describe(io, preview);
+  if (preview.problems.length) return 1;
+  if (args.switches.has('dry-run')) return 0;
+  const by = args.values.get('by')?.join(', ').trim();
+  if (!by) throw new UsageError('pack: --by "<your name>" is required: a person installs a pack');
+  await confirmByPerson(io, `Install pack ${preview.manifest!.id} ${preview.manifest!.version} from outside the toolkit`, preview.manifest!.id);
+  const { transactionId } = installPack(root, preview, by);
+  io.write(`Installed in .ai-agent-setup/packs/${preview.manifest!.id} (transaction ${transactionId}; rollback undoes it). Run update to write it into the host files.\n`);
+  return 0;
+}
+
+/** `pack`: install, update and remove catalog packs from outside the toolkit (P4 preview). */
+export async function commandPack(args: ParsedArgs, io: IO): Promise<number> {
+  const [action, target, ...rest] = args.positionals;
+  const root = project(args, io);
+  const asJson = args.switches.has('json');
+  const grants = args.values.get('grant') ?? [];
+  switch (action) {
+    case 'add': {
+      if (!target) throw new UsageError(`Usage: ${PACK_USAGE}`);
+      const digest = single(args, 'digest');
+      return install(io, root, args, await previewPack(root, target, { grants, ...(digest ? { digest } : {}) }));
+    }
+    case 'update': {
+      const locked = readPacksLock(root).packs.find((pack) => pack.id === target);
+      if (!locked) throw new UsageError(`Pack ${target ?? ''} is not installed`);
+      return install(io, root, args, await previewPack(root, updateSpec(locked), { grants, update: locked.id }));
+    }
+    case 'remove': {
+      if (!target) throw new UsageError(`Usage: ${PACK_USAGE}`);
+      const { transactionId, removed } = removePack(root, target);
+      io.write(`Removed ${target}: ${removed.length} file(s) (transaction ${transactionId}; rollback undoes it). Run update to remove it from the host files.\n`);
+      return 0;
+    }
+    case 'list': {
+      const { packs } = readPacksLock(root);
+      if (asJson) json(io, packs);
+      else if (!packs.length) io.write('No packs installed.\n');
+      else for (const pack of packs) io.write(`${pack.id} ${pack.version} (${pack.license}) from ${pack.source.type}${'commit' in pack.source ? ` ${pack.source.commit.slice(0, 12)}` : ''}, installed by ${pack.installedBy} ${pack.installedAt}${pack.grants.length ? `, grants ${pack.grants.join(', ')}` : ''}\n`);
+      return 0;
+    }
+    case 'verify': {
+      const checks = verifyPacks(root);
+      if (asJson) json(io, checks);
+      else for (const check of checks) io.write(`${check.status === 'ok' ? 'ok' : check.status.toUpperCase()} ${check.id}${check.status === 'changed' ? ` (expected ${check.expected}, found ${check.actual})` : ''}${check.problems.length ? `: ${check.problems.join('; ')}` : ''}\n`);
+      return checks.every((check) => check.status === 'ok') ? 0 : 1;
+    }
+    case 'search': {
+      if (!target) throw new UsageError(`Usage: ${PACK_USAGE}`);
+      const words = rest.join(' ').toLowerCase().split(/\s+/).filter(Boolean);
+      const found = (await searchRegistry(root, target)).filter((entry) => words.every((word) => `${entry.id} ${entry.description}`.toLowerCase().includes(word)));
+      if (asJson) json(io, found);
+      else for (const entry of found) io.write(`${target}:${entry.id}@${entry.version} (${entry.license}) ${entry.description}\n`);
+      return 0;
+    }
+    default:
+      throw new UsageError(`Usage: ${PACK_USAGE}`);
+  }
+}

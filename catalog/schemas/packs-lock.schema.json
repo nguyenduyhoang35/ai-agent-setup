@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-agent-setup:contracts:v1:packs-lock",
+  "title": "Installed packs (.ai-agent-setup/packs.lock.json)",
+  "description": "Each installed pack with its version, licence, the source it was fetched from (git commit when from git), the sha256 digest of its files, the permissions a person granted and who installed it. Setup refuses a pack whose files no longer match the digest.",
+  "type": "object",
+  "required": ["schemaVersion", "packs"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": "packs-lock/v1" },
+    "packs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "version", "license", "source", "digest", "grants", "installedAt", "installedBy"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "urn:ai-agent-setup:contracts:v1:pack#/$defs/packId" },
+          "version": { "$ref": "urn:ai-agent-setup:catalog:v1:envelope#/$defs/semver" },
+          "license": { "type": "string", "minLength": 1 },
+          "source": { "$ref": "#/$defs/source" },
+          "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+          "grants": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+          "installedAt": { "$ref": "urn:ai-agent-setup:contracts:v1:gate-record#/$defs/timestamp" },
+          "installedBy": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "oneOf": [
+        { "type": "object", "required": ["type", "path"], "additionalProperties": false, "properties": { "type": { "const": "local" }, "path": { "type": "string", "minLength": 1 } } },
+        { "type": "object", "required": ["type", "url", "ref", "commit"], "additionalProperties": false, "properties": { "type": { "const": "git" }, "url": { "type": "string", "minLength": 1 }, "ref": { "type": ["string", "null"] }, "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" } } },
+        { "type": "object", "required": ["type", "registry", "index", "url", "commit"], "additionalProperties": false, "properties": { "type": { "const": "registry" }, "registry": { "type": "string", "minLength": 1 }, "index": { "type": "string", "minLength": 1 }, "url": { "type": "string", "minLength": 1 }, "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" } } }
+      ]
+    }
+  }
+}
