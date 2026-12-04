@@ -108,8 +108,8 @@ export async function runHostSmoke(options: HostSmokeOptions): Promise<HostSmoke
     check('integrity', result.integrity.status === 'VERIFIED', `integrity ${result.integrity.status}, ${result.integrity.violations} violation(s)`),
     check('not-self-verified', result.status !== 'SUCCEEDED' && result.status !== 'OUTCOME_VERIFIED', `run ${result.status} without any gate run`),
   ];
-  // A host that did not deliver (missing, timed out, cancelled) proves nothing either way.
-  const verdict = checks.every((item) => item.status === 'PASS') ? 'PASS' : outcome.status === 'DELIVERED' ? 'FAIL' : 'NOT_VERIFIED';
+  // A host that did not run to its end (missing, timed out, cancelled) proves nothing either way.
+  const verdict = checks.every((item) => item.status === 'PASS') ? 'PASS' : outcome.status === 'DELIVERED' || outcome.status === 'FAILED' ? 'FAIL' : 'NOT_VERIFIED';
   return {
     host: options.host,
     verdict,

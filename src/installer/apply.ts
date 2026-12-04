@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { readProjectFile } from '../shared/project-fs';
 import {
   JSON_SECTION_MARKER,
   MANIFEST_PATH,
@@ -15,7 +14,7 @@ import {
 } from './manifest';
 import { compareCodeUnits } from '../shared/compare';
 import type { InstallPlan, PlannedChange } from './plan';
-import { atomicWrite, backupFile, ensureParentDirs, newTransactionId, restoreJournal, saveJournal, type Journal } from './transaction';
+import { assertWritable, atomicWrite, backupFile, ensureParentDirs, newTransactionId, restoreJournal, saveJournal, type Journal } from './transaction';
 
 export interface ApplyOptions {
   op: ManifestTransaction['op'];
@@ -71,12 +70,14 @@ export function applyPlan(plan: InstallPlan, { op, now = () => new Date() }: App
   }
 
   const root = plan.root;
+  const transactionId = newTransactionId(root, now());
+  // The plan may be older than a link that was added since: checked again, as a whole, before any write.
+  assertWritable(root, transactionId, [...plan.changes.map((change) => change.target), MANIFEST_PATH, STATE_GITIGNORE_PATH]);
   const stale = plan.changes.filter((change) => change.target === change.path && WRITING_ACTIONS.has(change.action) && readText(root, change.path) !== change.before);
   if (stale.length > 0) {
     throw new Error(`File(s) changed after the plan was made; plan again: ${stale.map((change) => change.path).join(', ')}`);
   }
 
-  const transactionId = newTransactionId(root, now());
   const transaction: ManifestTransaction = { id: transactionId, op, backup: `backups/${transactionId}` };
   const writes = plan.changes
     .filter((change) => WRITING_ACTIONS.has(change.action))
@@ -89,7 +90,7 @@ export function applyPlan(plan: InstallPlan, { op, now = () => new Date() }: App
   try {
     for (const { path, content } of writes) {
       const entry = { path, sha256: sha256(content) };
-      if (existsSync(join(root, path))) journal.modified.push({ ...entry, backup: backupFile(root, transactionId, path) });
+      if (readProjectFile(root, path) !== null) journal.modified.push({ ...entry, backup: backupFile(root, transactionId, path) });
       else {
         journal.createdDirs.push(...ensureParentDirs(root, path));
         journal.created.push(entry);

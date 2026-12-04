@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, lstatSync, readdirSync, readFileSync, writeSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { claudeCodeDelivery } from '../adapters/claude-code';
@@ -26,6 +26,8 @@ import type { IsolationProfile, NetworkPolicy, PreparedLaunch } from '../core/is
 import { UsageMeter, type HostUsage } from '../core/evaluation';
 import { ProcessTree, RUN_MARK_ENV } from '../isolation';
 import { killTree } from '../quality';
+import { createProjectFile, openNewProjectFile } from '../shared/project-fs';
+import { safeProjectPath } from '../shared/project-path';
 import { redactJsonLine, redactText, redactValue } from '../shared/redact';
 import {
   approvalPayload,
@@ -46,22 +48,22 @@ import {
 import { runQualityGates } from './gates';
 import { INBOX_ENV, inboxEvent, prepareIsolatedLaunch, readInbox, resolveExecutable } from './isolation';
 import { readPlan } from './plan';
-import { assertRunId, newRunId, projectIdentity, readJsonLines, RUNS_DIR, runDir, writeJson } from './run-files';
+import { appendText, assertRunId, makeDirs, newRunId, projectIdentity, readJsonLines, RUNS_DIR, runDir, runFile, writeJson, writeText } from './run-files';
 
 const PACKAGE_ROOT = join(__dirname, '..', '..');
 const DELIVERIES: Record<string, HostDelivery> = { 'claude-code': claudeCodeDelivery, codex: codexDelivery };
 
 function files(root: string, runId: string) {
-  const dir = join(root, RUNS_DIR, assertRunId(runId));
+  const at = (name: string) => runFile(root, runId, name);
   return {
-    dir,
-    plan: join(dir, 'execution-plan.json'),
-    planMd: join(dir, 'execution-plan.md'),
-    state: join(dir, 'execution-state.json'),
-    events: join(dir, 'events.jsonl'),
-    result: join(dir, 'result.json'),
-    integrity: join(dir, 'integrity.json'),
-    signatures: join(dir, 'integrity.jsonl'),
+    dir: join(root, RUNS_DIR, assertRunId(runId)),
+    plan: at('execution-plan.json'),
+    planMd: at('execution-plan.md'),
+    state: at('execution-state.json'),
+    events: at('events.jsonl'),
+    result: at('result.json'),
+    integrity: at('integrity.json'),
+    signatures: at('integrity.jsonl'),
   };
 }
 
@@ -73,8 +75,8 @@ export function readExecutionPlan(root: string, runId: string): ExecutionPlan {
 
 function writePlan(root: string, plan: ExecutionPlan): void {
   const paths = files(root, plan.runId);
-  writeJson(paths.plan, plan);
-  writeFileSync(paths.planMd, renderExecutionPlan(plan));
+  writeJson(root, paths.plan, plan);
+  writeText(root, paths.planMd, renderExecutionPlan(plan));
 }
 
 /** Creates a run from a saved plan: revision 1, pending approval. */
@@ -96,11 +98,11 @@ export function approveRun(root: string, runId: string, by: string, now: Date = 
   const key = projectKey(root, now, approvedRunIds(root).filter((id) => id !== runId));
   const paths = files(root, runId);
   writePlan(root, plan);
-  writeJson(paths.integrity, { scheme: INTEGRITY_SCHEME, keyId: key.keyId, approval: mac(key.key, approvalPayload(signedApproval(plan))) });
-  writeFileSync(paths.events, '');
-  writeFileSync(paths.signatures, '');
+  writeJson(root, paths.integrity, { scheme: INTEGRITY_SCHEME, keyId: key.keyId, approval: mac(key.key, approvalPayload(signedApproval(plan))) });
+  writeText(root, paths.events, '');
+  writeText(root, paths.signatures, '');
   writeRunHead(key, runId, { count: 0, last: null });
-  writeJson(paths.state, createExecutionState(plan));
+  writeJson(root, paths.state, createExecutionState(plan));
   return plan;
 }
 
@@ -246,9 +248,9 @@ export function recordEvent(root: string, runId: string, input: EventInput, now:
     const line = JSON.stringify(event);
     const next = applyEvent(plan, state, event);
     const paths = files(root, runId);
-    appendFileSync(paths.events, `${line}\n`);
-    if (signing.signed) appendSignature(paths.signatures, readProjectKey(root)!, runId, event.eventId, line, evidenceFiles);
-    writeJson(paths.state, next);
+    appendText(root, paths.events, `${line}\n`);
+    if (signing.signed) appendSignature(root, paths.signatures, readProjectKey(root)!, runId, event.eventId, line, evidenceFiles);
+    writeJson(root, paths.state, next);
     return next;
   };
   const key = readProjectKey(root);
@@ -256,11 +258,11 @@ export function recordEvent(root: string, runId: string, input: EventInput, now:
 }
 
 /** Signs the line just appended: its position, its text and the evidence checksums recorded with it. */
-function appendSignature(file: string, key: ProjectKey, runId: string, eventId: string, line: string, evidenceFiles: Record<string, string>): void {
+function appendSignature(root: string, file: string, key: ProjectKey, runId: string, eventId: string, line: string, evidenceFiles: Record<string, string>): void {
   const seq = (readRunHead(key, runId)?.count ?? 0) + 1;
   const signedFiles = Object.keys(evidenceFiles).length ? { files: evidenceFiles } : {};
   const entry: SignatureEntry = { seq, eventId, mac: mac(key.key, eventPayload(runId, seq, line, evidenceFiles)), ...signedFiles };
-  appendFileSync(file, `${JSON.stringify(entry)}\n`);
+  appendText(root, file, `${JSON.stringify(entry)}\n`);
   writeRunHead(key, runId, { count: seq, last: entry.mac });
 }
 
@@ -349,7 +351,7 @@ export function reportRun(root: string, runId: string, now: Date = new Date()): 
   } catch {
     previous = null; // An unreadable previous result is replaced; the event log is the source of truth.
   }
-  writeJson(file, result);
+  writeJson(root, file, result);
   return { result, changes: resultChanges(previous, result) };
 }
 
@@ -390,11 +392,12 @@ export interface DeliveryOutcome {
   host: string;
   invocation: Invocation;
   /**
-   * DELIVERED: the host ran and reported an end of turn (the steps are verified separately).
+   * DELIVERED: the host ran, reported a completed turn and exited with 0 (the steps are verified separately).
+   * FAILED: the host reported a failed turn, or stopped with an error code or a signal.
    * NOT_VERIFIED: missing CLI, failed start, timeout, or a stream without run-level signals.
    * CANCELLED: stopped by the user.
    */
-  status: 'DELIVERED' | 'DRY_RUN' | 'NOT_VERIFIED' | 'CANCELLED';
+  status: 'DELIVERED' | 'FAILED' | 'DRY_RUN' | 'NOT_VERIFIED' | 'CANCELLED';
   reason: string;
   signals: number;
   /** Project-relative path of the redacted host transcript kept as evidence, if the host ran. */
@@ -477,8 +480,10 @@ async function runHost(
   const stamp = Date.now();
   const transcriptPath = `${RUNS_DIR}/${runId}/evidence/host-${host}-${stamp}.jsonl`;
   const usagePath = `${RUNS_DIR}/${runId}/evidence/usage-${host}-${stamp}.json`;
-  mkdirSync(join(root, RUNS_DIR, runId, 'evidence'), { recursive: true });
-  writeFileSync(join(root, transcriptPath), '');
+  makeDirs(root, runFile(root, runId, 'evidence'));
+  // Kept open: whatever happens to the path while the agent runs, only the file made here is written.
+  safeProjectPath(root, transcriptPath);
+  const transcript = openNewProjectFile(root, transcriptPath);
   // The usage file is signed with the transcript: neither can be changed afterwards unnoticed.
   const deliveryEvidence = (): Record<string, string> => ({
     [transcriptPath]: sha256File(join(root, transcriptPath))!,
@@ -492,7 +497,7 @@ async function runHost(
     const { requested, applied, provider, platform, enforced, notEnforced } = launch;
     const summary = { requested, applied, provider, platform, network: options.isolation?.network?.mode ?? 'allow-all', enforced, notEnforced };
     // The report names what is enforced and what is not; environment values are never written.
-    writeJson(join(root, report), { ...summary, environment: Object.keys(launch.env).sort() });
+    writeJson(root, safeProjectPath(root, report), { ...summary, environment: Object.keys(launch.env).sort() });
     startEvidence[report] = sha256File(join(root, report))!;
     isolation = { ...summary, report, refused: [] };
   }
@@ -537,7 +542,7 @@ async function runHost(
   createInterface({ input: child.stdout }).on('line', (line) => {
     const usage = delivery.parseUsage(line);
     if (usage) meter.add(usage);
-    appendFileSync(join(root, transcriptPath), `${redactJsonLine(line)}\n`);
+    writeSync(transcript, `${redactJsonLine(line)}\n`);
     const signal = delivery.parseLine(line);
     if (!signal) return;
     signals += 1;
@@ -565,8 +570,12 @@ async function runHost(
   // The host is gone; whatever it left running in the sandbox is stopped too.
   tree?.stop();
   drainInbox();
+  const written = fstatSync(transcript).ino;
+  closeSync(transcript);
+  if (lstatSync(safeProjectPath(root, transcriptPath), { throwIfNoEntry: false })?.ino !== written) throw new Error(`${transcriptPath} was replaced while ${host} ran; the delivery has no evidence and nothing was recorded`);
   const usage = meter.result();
-  writeJson(join(root, usagePath), usage);
+  safeProjectPath(root, usagePath);
+  createProjectFile(root, usagePath, `${JSON.stringify(usage, null, 2)}\n`);
   const withRunData = (result: DeliveryOutcome): DeliveryOutcome => ({ ...result, ...(isolation ? { isolation } : {}), usage: { file: usagePath, ...usage } });
 
   if (spawnError) {
@@ -582,8 +591,16 @@ async function runHost(
     return withRunData(outcome('NOT_VERIFIED', `${host} timed out after ${timeoutMs} ms; the host process was stopped`, signals, transcriptPath));
   }
   const end = terminal as HostSignal | null;
-  if (end?.kind === 'completed') recordEvent(root, runId, { type: 'RUN_COMPLETED', source: 'host' }, new Date(), deliveryEvidence());
-  if (end?.kind === 'failed') recordEvent(root, runId, { type: 'RUN_FAILED', source: 'host', reason: end.reason }, new Date(), deliveryEvidence());
-  if (!end) return withRunData(outcome('NOT_VERIFIED', `no end-of-run event in the ${host} stream (exit code ${child.exitCode}); progress unknown`, signals, transcriptPath));
-  return withRunData(outcome('DELIVERED', `${host} reported ${end.kind} (exit code ${child.exitCode}); steps are verified separately`, signals, transcriptPath));
+  const exit = child.signalCode ? `stopped by ${child.signalCode}` : `exit code ${child.exitCode}`;
+  const delivered = (status: DeliveryOutcome['status'], reason: string) => withRunData(outcome(status, reason, signals, transcriptPath));
+  if (end?.kind === 'failed') {
+    recordEvent(root, runId, { type: 'RUN_FAILED', source: 'host', reason: end.reason }, new Date(), deliveryEvidence());
+    return delivered('FAILED', `${host} reported failed (${exit}): ${redactText(end.reason).text}`);
+  }
+  // Without the host's own word on the run, its exit code says the delivery failed but not how far it
+  // got: nothing is recorded as completed or failed, so the run can be delivered again.
+  if (child.exitCode !== 0) return delivered('FAILED', `${host} ${end ? 'reported completed but ended with an error' : 'ended with no end-of-run event'} (${exit}); see the transcript, fix the cause and deliver again`);
+  if (!end) return delivered('NOT_VERIFIED', `no end-of-run event in the ${host} stream (${exit}); progress unknown`);
+  recordEvent(root, runId, { type: 'RUN_COMPLETED', source: 'host' }, new Date(), deliveryEvidence());
+  return delivered('DELIVERED', `${host} reported completed (${exit}); steps are verified separately`);
 }

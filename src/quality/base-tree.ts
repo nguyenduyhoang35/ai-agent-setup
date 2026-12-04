@@ -1,6 +1,8 @@
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
+import { readProjectEntry, removeProjectFile, writeProjectFile } from '../shared/project-fs';
+import { safeProjectPath } from '../shared/project-path';
 import type { runCommand } from './execute';
 
 type Exec = typeof runCommand;
@@ -94,18 +96,19 @@ export async function inBaseCheckout<T>(exec: Exec, root: string, sha: string, w
   }
 }
 
-/** Puts the project's current version of the given test files into the base checkout. */
+/**
+ * Puts the project's current version of the given test files into the base checkout. A base commit may
+ * contain links: every path is checked first, and one that would leave the checkout refuses them all.
+ */
 export function applyTestFiles(root: string, dir: string, changes: WorkingChanges): string[] {
-  const applied: string[] = [];
-  for (const path of changes.changed.filter(isTestFile)) {
-    const target = join(dir, path);
-    mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(join(root, path), target);
-    applied.push(path);
+  const checked = (path: string) => (safeProjectPath(dir, path), path);
+  const changed = changes.changed.filter(isTestFile).map(checked);
+  const deleted = changes.deleted.filter(isTestFile).map(checked);
+  for (const path of changed) {
+    const file = readProjectEntry(root, path);
+    if (file === null) throw new Error(`Cannot copy ${JSON.stringify(path)} into the base checkout: it is not a readable file`);
+    writeProjectFile(dir, path, file.content, 'base', { mode: file.mode, createParents: true });
   }
-  for (const path of changes.deleted.filter(isTestFile)) {
-    rmSync(join(dir, path), { force: true });
-    applied.push(path);
-  }
-  return applied;
+  for (const path of deleted) removeProjectFile(dir, path);
+  return [...changed, ...deleted];
 }

@@ -108,6 +108,35 @@ export function packageProblems(files: string[]): string[] {
   return [...missing, ...forbidden];
 }
 
+const BUILD_OUTPUT = /^dist\/(.+?)(\.d\.ts\.map|\.js\.map|\.d\.ts|\.js)$/;
+
+/**
+ * Published build files that no source file produces (left over from an earlier build), and source
+ * files whose compiled module is not published. Either means `dist/` was not built from this tree.
+ */
+export function buildOutputProblems(root: string, files: string[]): string[] {
+  const outputs = files.filter((file) => file.startsWith('dist/'));
+  const orphans = outputs.filter((file) => {
+    const match = BUILD_OUTPUT.exec(file);
+    return !match || !existsSync(join(root, 'src', `${match[1]}.ts`));
+  });
+  const published = new Set(outputs);
+  const missing = sourceModules(join(root, 'src'))
+    .map((module) => `dist/${module}.js`)
+    .filter((file) => !published.has(file));
+  return [...orphans.map((file) => `${file}: no source file in src/ produces it`), ...missing.map((file) => `${file}: not published, but src/ has its source`)];
+}
+
+/** Paths (without `.ts`) of the modules under `dir` that the build compiles. */
+function sourceModules(dir: string, prefix = ''): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = `${prefix}${entry.name}`;
+    if (entry.isDirectory()) return sourceModules(join(dir, entry.name), `${path}/`);
+    return entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts') && !entry.name.endsWith('.test.ts') ? [path.slice(0, -3)] : [];
+  });
+}
+
 export function packedFiles(run: Runner): { files: string[] } | { error: string } {
   const result = run('npm', ['pack', '--dry-run', '--json']);
   try {
@@ -224,10 +253,17 @@ function packageGates(root: string, run: Runner): ReleaseGate[] {
   const contents = 'Published files: required present, nothing private';
   const secrets = 'No secret in published files';
   const packed = packedFiles(run);
-  if ('error' in packed) return [gate('package-contents', contents, 'NOT_VERIFIED', packed.error), gate('package-secrets', secrets, 'NOT_VERIFIED', packed.error)];
+  if ('error' in packed) {
+    return [
+      gate('package-contents', contents, 'NOT_VERIFIED', packed.error),
+      gate('package-secrets', secrets, 'NOT_VERIFIED', packed.error),
+      gate('package-build', 'Published build comes from this source tree', 'NOT_VERIFIED', packed.error),
+    ];
+  }
   return [
     fileGate('package-contents', contents, packageProblems(packed.files), `${packed.files.length} files`),
     fileGate('package-secrets', secrets, secretFindings(root, packed.files), `${packed.files.length} files scanned`),
+    fileGate('package-build', 'Published build comes from this source tree', buildOutputProblems(root, packed.files), 'every published dist file has its source, every source module is published'),
   ];
 }
 

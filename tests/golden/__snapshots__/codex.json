@@ -41,7 +41,7 @@
   },
   {
     "path": ".agents/skills/build-resolve-prisma/SKILL.md",
-    "sha256": "4c900197597505a18720c2521e1792afd0d0356b7e0eb4058535e0151c679174"
+    "sha256": "70101e17c419c3092edcac76b688b7a2b47c6e334d3218a50c8a52e1815d13bf"
   },
   {
     "path": ".agents/skills/build-resolve-python/SKILL.md",
@@ -345,6 +345,6 @@
   },
   {
     "path": "AGENTS.md",
-    "sha256": "10094aa52823a7aea8ccce81d796f03833242a06dabd01739d2988b7b4d7a5b6"
+    "sha256": "54fad155956722557b9f579c24a32e29c35dc9cb62e268f339dcca28b76d324b"
   }
 ]

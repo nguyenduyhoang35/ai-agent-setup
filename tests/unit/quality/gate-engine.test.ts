@@ -349,6 +349,20 @@ describe('built-in checks', () => {
     expect(parseCoverageSummary('{"lines":88}')).toBeNull();
   });
 
+  it('should tell Basic credentials from ordinary words after "Basic"', () => {
+    const scan = (content: string) => scanFilesForSecrets([{ path: 'a.md', content }]).findings.map((finding) => finding.kinds);
+    for (const text of ['### Basic Dataclass', '### Basic Transaction', 'GET /health → Basic liveness', '## Basic Components', 'basic-components: Basic TypeScript usage']) expect(scan(text), text).toEqual([]);
+
+    const credentials = Buffer.from('user:pass-word').toString('base64');
+    expect(scan(`Authorization: Basic ${credentials}`)).toEqual([['bearer']]);
+    expect(scan(`authorization: basic ${credentials.replace(/=+$/, '')}`)).toEqual([['bearer']]);
+    expect(scan(`Basic ${Buffer.from('user:mật khẩu').toString('base64url')}`)).toEqual([['bearer']]);
+    // The scheme word never hides another kind of credential, and Bearer tokens have no fixed shape.
+    expect(scan(`Basic ghp_${'Zq7'.repeat(12)}`)).toEqual([['github-token']]); // secret-scan:allow synthetic fixture
+    expect(scan('Authorization: Bearer opaquetokenvalue')).toEqual([['bearer']]); // secret-scan:allow synthetic fixture
+    expect(scan(`Basic Components then Basic ${credentials}`)).toEqual([['bearer']]);
+  });
+
   it('should FAIL the secret scan on an uncommitted secret and PASS a clean tree', async () => {
     const root = writeTree({ 'a.txt': 'hello\n' });
     const git = (...args: string[]) => spawnSync('git', ['-C', root, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], { encoding: 'utf8' });

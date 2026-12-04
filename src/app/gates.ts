@@ -1,23 +1,21 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectProfile } from '../core/contracts';
-import { detectProject } from '../core/project-detection';
+import { detectProject, NODE_LOCKFILES } from '../core/project-detection';
 import { readManifest, MANIFEST_PATH } from '../installer';
 import { type BaselineCache, GATES, gateReportErrors, resolveCommand, runGates, renderGateReport, validateGateConfig, type Ecosystem, type GateConfig, type GateReport, type ProjectFacts } from '../quality';
 import { Registry, SchemaValidator, validateCatalog } from '../registry';
-import { ensureIgnoredDir, GATES_DIR, newRunId, projectIdentity, projectPath, readJsonLines, runDir, sha256, writeJson } from './run-files';
+import { readProjectFile, writeProjectFile } from '../shared/project-fs';
+import { safeProjectPath } from '../shared/project-path';
+import { appendText, ensureIgnoredDir, GATES_DIR, makeDirs, newRunId, projectIdentity, projectPath, readJsonLines, runDir, runFile, sha256, writeJson, writeText } from './run-files';
 
 const PACKAGE_ROOT = join(__dirname, '..', '..');
 const CONFIG_PATH = '.ai-agent-setup/gates.json';
 const RECORD_SCHEMA = 'urn:ai-agent-setup:contracts:v1:gate-record';
 const REPORT_SCHEMA = 'urn:ai-agent-setup:contracts:v1:gate-report';
 
-const LOCKFILES: Array<[file: string, manager: string]> = [
-  ['pnpm-lock.yaml', 'pnpm'],
-  ['yarn.lock', 'yarn'],
-  ['bun.lockb', 'bun'],
-  ['package-lock.json', 'npm'],
-];
+/** When lockfiles of several managers are present, the first of these wins. */
+const MANAGER_PRIORITY = ['pnpm', 'yarn', 'bun', 'npm'];
 
 /** Test runners and linters with default commands: used only when the project declares them. */
 const DECLARED_TOOLS: Ecosystem[] = ['rspec', 'minitest', 'rubocop', 'phpunit', 'pest', 'phpstan', 'ruff', 'mypy', 'swiftlint', 'ktlint', 'detekt', 'ctest'];
@@ -71,8 +69,9 @@ export function projectFacts(root: string): ProjectFacts {
       scripts = {};
     }
   }
-  const lockfiles = LOCKFILES.map(([file]) => file).filter((file) => existsSync(join(root, file)));
-  const manager = LOCKFILES.find(([file]) => lockfiles.includes(file))?.[1] ?? (hasPackageJson ? 'npm' : null);
+  const lockfiles = Object.keys(NODE_LOCKFILES).filter((file) => existsSync(join(root, file)));
+  const managers = new Set(lockfiles.map((file) => NODE_LOCKFILES[file]));
+  const manager = MANAGER_PRIORITY.find((name) => managers.has(name)) ?? (hasPackageJson ? 'npm' : null);
   return { ecosystems: [...ecosystems], nodePackageManager: manager, scripts, lockfiles };
 }
 
@@ -149,12 +148,12 @@ export function checkedGateReport(report: GateReport, validateSchema: (value: un
 
 /** Base-commit measurements of the regression gates, one file per key (git-ignored). */
 function baselineCache(root: string): BaselineCache {
-  const file = (key: string) => join(root, GATES_DIR, 'baselines', `${key}.json`);
+  const file = (key: string) => safeProjectPath(root, `${GATES_DIR}/baselines/${key}.json`);
   return {
-    read: (key) => (existsSync(file(key)) ? readFileSync(file(key), 'utf8') : null),
+    read: (key) => readProjectFile(root, projectPath(root, file(key)))?.toString('utf8') ?? null,
     write: (key, content) => {
-      mkdirSync(join(ensureIgnoredDir(root, GATES_DIR), 'baselines'), { recursive: true });
-      writeFileSync(file(key), content);
+      ensureIgnoredDir(root, GATES_DIR);
+      writeProjectFile(root, projectPath(root, file(key)), content, 'baseline', { createParents: true });
     },
   };
 }
@@ -168,10 +167,14 @@ export async function runQualityGates(options: GateRunOptions): Promise<GateRunO
   if (invalid.length) throw new Error(`Invalid gate id(s): ${invalid.join(', ')} (expected gate.<name>)`);
   const runId = options.runId ?? newRunId(now());
   const dir = runDir(options.root, runId);
+  // First: a gate run must not do its work and then be unable to record it.
+  ensureIgnoredDir(options.root, GATES_DIR);
+  const history = safeProjectPath(options.root, `${GATES_DIR}/history.jsonl`);
   const invocation = nextInvocation(dir);
-  const recordsDir = join(dir, 'gates', invocation);
-  mkdirSync(recordsDir, { recursive: true });
-  mkdirSync(join(dir, 'evidence', invocation), { recursive: true });
+  const recordsDir = runFile(options.root, runId, `gates/${invocation}`);
+  const record = (name: string) => runFile(options.root, runId, `gates/${invocation}/${name}`);
+  makeDirs(options.root, recordsDir);
+  makeDirs(options.root, runFile(options.root, runId, `evidence/${invocation}`));
   const validator = new SchemaValidator(join(PACKAGE_ROOT, 'catalog', 'schemas'));
   const engineReport = await runGates(
     { gates: options.gates ?? [], required: required.gates, skip: options.skip ?? [] },
@@ -184,8 +187,8 @@ export async function runQualityGates(options: GateRunOptions): Promise<GateRunO
       config,
       evidence: {
         write: (gate, name, content) => {
-          const file = join(dir, 'evidence', invocation, `${gate}.${name}`);
-          writeFileSync(file, content);
+          const file = runFile(options.root, runId, `evidence/${invocation}/${gate}.${name}`);
+          writeText(options.root, file, content);
           return { path: projectPath(options.root, file), checksum: sha256(content) };
         },
       },
@@ -196,14 +199,13 @@ export async function runQualityGates(options: GateRunOptions): Promise<GateRunO
     },
   );
   const report = checkedGateReport(engineReport, (value) => validator.validate(REPORT_SCHEMA, value));
-  for (const record of report.records) writeJson(join(recordsDir, `${record.gate}.json`), record);
-  writeJson(join(recordsDir, 'report.json'), report);
-  writeFileSync(join(recordsDir, 'report.md'), renderGateReport(report));
-  const history = join(ensureIgnoredDir(options.root, GATES_DIR), 'history.jsonl');
-  for (const record of report.records) {
-    appendFileSync(history, `${JSON.stringify({ runId, gate: record.gate, status: record.status, at: record.endedAt, durationMs: record.durationMs, commit: record.project.commit, reason: record.reason })}\n`);
+  for (const item of report.records) writeJson(options.root, record(`${item.gate}.json`), item);
+  writeJson(options.root, record('report.json'), report);
+  writeText(options.root, record('report.md'), renderGateReport(report));
+  for (const item of report.records) {
+    appendText(options.root, history, `${JSON.stringify({ runId, gate: item.gate, status: item.status, at: item.endedAt, durationMs: item.durationMs, commit: item.project.commit, reason: item.reason })}\n`);
   }
-  return { report, profile: required.profile, reportPath: projectPath(options.root, join(recordsDir, 'report.md')), recordsDir: projectPath(options.root, recordsDir) };
+  return { report, profile: required.profile, reportPath: projectPath(options.root, record('report.md')), recordsDir: projectPath(options.root, recordsDir) };
 }
 
 export interface GateListing {

@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applyPlan, doctor, mergeJson, planInstall, readManifest, resolveConflicts, rollback, unifiedDiff, type ManifestMeta } from '../../src/installer';
-import { listJournals } from '../../src/installer/transaction';
+import { journalNames } from '../../src/installer/transaction';
 import type { FileOperation } from '../../src/shared/file-operations';
 import { writeTree } from '../helpers/fs-tree';
 
@@ -81,9 +81,44 @@ describe('backup-overwrite on a shared file', () => {
   });
 });
 
+describe('doctor — transactions', () => {
+  it('should report a journal it cannot trust instead of crashing, and a pending one', () => {
+    const root = writeTree({});
+    const { result } = install(root, [write('docs/a.md', 'A')]);
+    const dir = join(root, '.ai-agent-setup', 'transactions');
+    writeFileSync(join(dir, 'txn-20200101T000000Z.json'), '{ broken');
+    const pending = { ...(JSON.parse(readFileSync(join(dir, `${result.transactionId}.json`), 'utf8')) as object), status: 'pending' };
+    writeFileSync(join(dir, `${result.transactionId}.json`), JSON.stringify(pending));
+
+    expect(doctor(root).issues).toEqual([
+      expect.objectContaining({ code: 'PENDING_TRANSACTION' }),
+      expect.objectContaining({ code: 'INVALID_TRANSACTION', message: expect.stringContaining('txn-20200101T000000Z.json') as unknown }),
+    ]);
+  });
+
+  it('should not let an unreadable older journal block the rollback of the latest one', () => {
+    const root = writeTree({});
+    install(root, [write('docs/a.md', 'A')]);
+    writeFileSync(join(root, '.ai-agent-setup', 'transactions', 'txn-20200101T000000Z.json'), '{ broken');
+
+    expect(rollback(root).removed).toContain('docs/a.md');
+    expect(() => rollback(root)).toThrow(/txn-20200101T000000Z\.json is not a valid transaction/);
+  });
+
+  it('should restore a file with the permissions it had', () => {
+    const root = writeTree({ 'AGENTS.md': '# Mine' });
+    chmodSync(join(root, 'AGENTS.md'), 0o755);
+    install(root, [section('AGENTS.md', 'managed')]);
+
+    rollback(root);
+    if (process.platform !== 'win32') expect(statSync(join(root, 'AGENTS.md')).mode & 0o777).toBe(0o755);
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toBe('# Mine');
+  });
+});
+
 describe('rollback boundaries', () => {
   it('should have no journals before the first install', () => {
-    expect(listJournals(writeTree({}))).toEqual([]);
+    expect(journalNames(writeTree({}))).toEqual([]);
   });
 
   it('should roll back without force when a created file was already deleted by the user', () => {

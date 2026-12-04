@@ -56,8 +56,9 @@ P1001: Can't reach database server at `localhost:5432`
 docker ps | grep postgres
 
 # Check connection string format
-# PostgreSQL: postgresql://USER:PASSWORD@HOST:PORT/DATABASE
-# MySQL: mysql://USER:PASSWORD@HOST:PORT/DATABASE
+# PostgreSQL: postgresql://HOST:PORT/DATABASE
+# MySQL: mysql://HOST:PORT/DATABASE
+# Credentials go right before HOST: user name, a colon, the password, then an @ sign
 
 # Test connection manually
 psql $DATABASE_URL -c "SELECT 1"

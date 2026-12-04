@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -41,6 +41,23 @@ describe('V2 CLI — basics', () => {
     const { version } = JSON.parse(read(join(REPO_ROOT, 'package.json'))) as { version: string };
 
     expect(cli(workdir(), ['--version']).stdout.trim()).toBe(`create-ai-agent-setup ${version}`);
+  });
+
+  it.each([
+    [['help'], /Usage:/],
+    [['help', '-y'], /Usage:/],
+    [['help', 'run'], /Advanced commands:\n/],
+    [['version'], /^create-ai-agent-setup \d/],
+  ])('should answer %j without creating anything', (args, output) => {
+    const cwd = workdir();
+    const before = hashTree(cwd);
+
+    const result = cli(cwd, args);
+
+    expect(result.stdout).toMatch(output);
+    expect(result.status).toBe(0);
+    expect(readdirSync(cwd)).toEqual(['.gitconfig']);
+    expect(hashTree(cwd)).toEqual(before);
   });
 
   it('should reject invalid option values with a clear message', () => {

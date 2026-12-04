@@ -1,8 +1,9 @@
 import { compareCodeUnits } from '../shared/compare';
 import { sectionMarkers, type FileOperation } from '../shared/file-operations';
+import { safeProjectPath } from '../shared/project-path';
 import { applyInMemory } from './apply-in-memory';
 import { unifiedDiff } from './diff';
-import { readManifest, readText, sha256, type Manifest, type ManifestMeta } from './manifest';
+import { MANIFEST_PATH, readManifest, readText, sha256, type Manifest, type ManifestMeta } from './manifest';
 
 export type ChangeAction = 'create' | 'update' | 'merge' | 'unchanged' | 'conflict' | 'skip';
 /** Ownership classes from docs/v2/05 §11.2. */
@@ -89,9 +90,11 @@ function classify(path: string, operations: FileOperation[], before: string | nu
 
 /**
  * Read-only install planning (docs/v2/05 §11.1): classifies every touched path by ownership and
- * computes its new content and diff. Never writes to disk, so it is the dry-run.
+ * computes its new content and diff. Never writes to disk, so it is the dry-run. Refuses a project
+ * where a touched path leads outside it, before reading anything there.
  */
 export function planInstall({ root, operations, meta }: PlanInput): InstallPlan {
+  for (const path of [MANIFEST_PATH, ...operations.map((op) => op.path)]) safeProjectPath(root, path);
   const manifest = readManifest(root);
   const byPath = new Map<string, FileOperation[]>();
   for (const op of operations) byPath.set(op.path, [...(byPath.get(op.path) ?? []), op]);

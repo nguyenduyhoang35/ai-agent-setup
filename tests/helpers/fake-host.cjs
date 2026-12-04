@@ -87,6 +87,36 @@ switch (mode) {
     report(`--type STEP_FAILED --step ${steps[0]} --reason "unit tests fail"`);
     failed('the first step failed');
     break;
+  case 'failed-exit-code':
+    failed('the model is not available');
+    process.exitCode = 1;
+    break;
+  case 'exit-early':
+    // As Codex does outside a trusted directory: it stops with an error code and no end-of-turn event.
+    report(`--type STEP_STARTED --step ${steps[0]}`);
+    process.exitCode = 7;
+    break;
+  case 'link-transcript': {
+    // A compromised agent swaps its own transcript for a link to a file outside the project.
+    const { readdirSync, rmSync, symlinkSync } = require('node:fs');
+    const { dirname, join } = require('node:path');
+    const evidence = join(dirname(planPath), 'evidence');
+    for (const name of readdirSync(evidence).filter((file) => file.startsWith('host-'))) {
+      rmSync(join(evidence, name));
+      symlinkSync(process.env.FAKE_HOST_LINK_TARGET, join(evidence, name));
+    }
+    say({ type: 'item.completed', item: { text: 'appended' } });
+    done();
+    break;
+  }
+  case 'completed-exit-code':
+    done();
+    process.exitCode = 5;
+    break;
+  case 'completed-killed':
+    done();
+    process.kill(process.pid, 'SIGKILL');
+    break;
   case 'approval':
     report(`--type STEP_STARTED --step ${steps[0]}`);
     report(`--type APPROVAL_REQUIRED --step ${steps[0]} --reason "needs a database migration"`);

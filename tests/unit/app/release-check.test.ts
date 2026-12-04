@@ -5,6 +5,7 @@ import {
   checkRelease,
   CHECKLIST_FILE,
   enginesGate,
+  buildOutputProblems,
   packageProblems,
   readSignOff,
   renderReleaseReport,
@@ -86,6 +87,7 @@ function releaseTree(signOff: string): string {
     'package.json': JSON.stringify({ name: 'pkg', version: '2.0.0', engines: { node: '>=20' } }),
     'CHANGELOG.md': '## [2.0.0]\n',
     'README.md': '# pkg\n',
+    'src/cli/main.ts': 'export {};\n',
     '.github/workflows/ci.yml': '      matrix:\n        node: [20, 22]\n',
     [CHECKLIST_FILE]: signOff,
   });
@@ -132,6 +134,7 @@ describe('release check (W2.2-08)', () => {
     expect(byId.lint).toMatchObject({ status: 'NOT_VERIFIED', evidence: 'npm run lint did not run: spawn npm ENOENT' });
     expect(byId['package-contents']).toMatchObject({ status: 'NOT_VERIFIED', evidence: expect.stringContaining('pack failed') as unknown });
     expect(byId['package-secrets']!.status).toBe('NOT_VERIFIED');
+    expect(byId['package-build']!.status).toBe('NOT_VERIFIED');
   });
 
   it('should fail a wrong CLI version or a missing CHANGELOG entry, and not guess without a CI workflow', () => {
@@ -148,5 +151,24 @@ describe('release check (W2.2-08)', () => {
   it('should keep the sign-off list of the repository readable', () => {
     const report = checkRelease({ root: REPO_ROOT, run: runner() });
     expect(report.signOff.map((item) => item.id)).toEqual(['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11']);
+  });
+});
+
+describe('published build comes from the source tree', () => {
+  const tree = () => writeTree({ 'src/cli/main.ts': 'export {};\n', 'src/shared/a.ts': 'export {};\n', 'src/shared/a.test.ts': '', 'src/types.d.ts': '' });
+
+  it('should accept every output of every source module', () => {
+    const files = ['dist/cli/main.js', 'dist/cli/main.d.ts', 'dist/cli/main.js.map', 'dist/cli/main.d.ts.map', 'dist/shared/a.js', 'bin/cli.js'];
+    expect(buildOutputProblems(tree(), files)).toEqual([]);
+  });
+
+  it('should name a file left over from an earlier build and a module that was not built', () => {
+    const files = ['dist/cli/main.js', 'dist/quality/base-tree.js', 'dist/quality/base-tree.d.ts', 'dist/notes.txt'];
+    expect(buildOutputProblems(tree(), files)).toEqual([
+      'dist/quality/base-tree.js: no source file in src/ produces it',
+      'dist/quality/base-tree.d.ts: no source file in src/ produces it',
+      'dist/notes.txt: no source file in src/ produces it',
+      'dist/shared/a.js: not published, but src/ has its source',
+    ]);
   });
 });

@@ -31,7 +31,8 @@ const TEST_RUNNERS: Record<string, string> = {
 
 const BUILD_TOOLS: Record<string, string> = { vite: 'vite', webpack: 'webpack', turbo: 'turborepo', nx: 'nx' };
 
-const LOCKFILES: Record<string, string> = {
+/** Lockfile → package manager. The gates read the same table, so both always agree. */
+export const NODE_LOCKFILES: Readonly<Record<string, string>> = {
   'package-lock.json': 'npm',
   'npm-shrinkwrap.json': 'npm',
   'yarn.lock': 'yarn',
@@ -58,6 +59,6 @@ export const detectJavaScript: Detector = (dir) => {
     frameworks: pick(dependencyNames, FRAMEWORKS),
     testRunners: pick(dependencyNames, TEST_RUNNERS),
     buildTools: pick(dependencyNames, BUILD_TOOLS),
-    packageManagers: [...Object.keys(LOCKFILES).filter((file) => dir.has(file)).map((file) => LOCKFILES[file]!), ...declaredManager],
+    packageManagers: [...Object.keys(NODE_LOCKFILES).filter((file) => dir.has(file)).map((file) => NODE_LOCKFILES[file]!), ...declaredManager],
   };
 };

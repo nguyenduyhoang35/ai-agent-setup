@@ -15,7 +15,7 @@ const dbPassword = process.env.DB_PASSWORD;
 const jwtSecret = process.env.JWT_SECRET;
 
 // ❌ Never hardcode secrets
-const dbPassword = 'mypassword123';
+const dbPassword = '<the real password>';
 ```
 
 ## Input Validation

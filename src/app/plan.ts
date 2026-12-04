@@ -1,15 +1,16 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { measureContext, selectProfileEntries } from '../core/context';
 import type { ImpactReport, Plan, PlanMode, PlanOverrides, ProjectProfile } from '../core/contracts';
 import { TaskClassifier } from '../core/planning';
 import { runImpact } from './impact';
-import { ensureIgnoredDir, RUNS_DIR } from './run-files';
+import { ensureIgnoredDir, makeDirs, RUNS_DIR, writeJson } from './run-files';
 import { detectProject } from '../core/project-detection';
 import { routeTask } from '../core/routing';
 import { MANIFEST_PATH } from '../installer';
 import { KnowledgeIndex, Registry, validateCatalog } from '../registry';
+import { safeProjectPath } from '../shared/project-path';
 
 const PACKAGE_ROOT = join(__dirname, '..', '..');
 
@@ -77,8 +78,10 @@ export function runPlan(options: PlanOptions): PlanOutcome {
 
   if (!existsSync(join(options.root, MANIFEST_PATH))) return { plan, savedTo: null };
   const savedTo = `${RUNS_DIR}/${plan.id}/plan.json`;
-  mkdirSync(join(ensureIgnoredDir(options.root, RUNS_DIR), plan.id), { recursive: true });
-  writeFileSync(join(options.root, savedTo), `${JSON.stringify(plan, null, 2)}\n`);
+  const file = safeProjectPath(options.root, savedTo);
+  ensureIgnoredDir(options.root, RUNS_DIR);
+  makeDirs(options.root, dirname(file));
+  writeJson(options.root, file, plan);
   return { plan, savedTo };
 }
 
