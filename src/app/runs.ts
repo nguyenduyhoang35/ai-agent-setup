@@ -90,6 +90,14 @@ export function createRun(root: string, planId: string, now: Date = new Date()):
 }
 
 /**
+ * The project key, created on first use the same way a run approval creates it: runs approved before
+ * it existed are recorded as legacy, so they stay readable unsigned.
+ */
+export function ensureProjectKey(root: string, now: Date = new Date()): ProjectKey {
+  return projectKey(root, now, approvedRunIds(root));
+}
+
+/**
  * Approves the current revision (immutable from now on), signs the approval with the project key
  * (ADR-016) and starts an empty event log.
  */

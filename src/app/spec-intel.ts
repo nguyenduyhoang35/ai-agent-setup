@@ -35,6 +35,7 @@ import { runQualityGates } from './gates';
 import { runImpact } from './impact';
 import { ensureIgnoredDir, projectIdentity } from './run-files';
 import { assertSpecId, lockContext, readLock } from './spec';
+import { memoryForFiles } from './memory';
 
 /** Local state of the spec workflow; git-ignored like every other run artifact. */
 export const SPEC_WORK_DIR = '.ai-agent-setup/spec';
@@ -201,12 +202,16 @@ function taskFiles(root: string, files: string[]): ContextFile[] {
   });
 }
 
+/** Approved, trusted project memory whose scope matches the task's files. */
+const taskMemory = (root: string, files: readonly string[]) => memoryForFiles(root, files).advice;
+
 /** `spec context`: the minimal package for one task, stored with the digest of what it was built from. */
 export function buildTaskContext(root: string, id: string, task: string, options: { budgetBytes?: number } = {}): { context: ContextPackage; path: string } {
   const lock = readLock(root, id);
   const spec = lock.tasks.find((item) => item.id === task);
   const constitution = readConstitution(root);
-  const context = buildContextPackage(lock, task, { constitution: constitution?.constitution ?? null, constitutionSha256: constitution?.sha256 ?? null, files: taskFiles(root, spec?.files ?? []), ...(options.budgetBytes ? { budgetBytes: options.budgetBytes } : {}) });
+  const files = spec?.files ?? [];
+  const context = buildContextPackage(lock, task, { constitution: constitution?.constitution ?? null, constitutionSha256: constitution?.sha256 ?? null, files: taskFiles(root, files), memory: taskMemory(root, files), ...(options.budgetBytes ? { budgetBytes: options.budgetBytes } : {}) });
   ensureIgnoredDir(root, SPEC_WORK_DIR);
   const path = contextPath(id, task);
   write(root, path, context);
@@ -220,7 +225,7 @@ export function staleContexts(root: string, id: string): string[] {
   return lock.tasks.flatMap((task) => {
     const stored = readJson<ContextPackage>(root, contextPath(id, task.id));
     if (!stored) return [];
-    return stored.inputsSha256 === contextDigest(lock, constitution?.sha256 ?? null, taskFiles(root, task.files)) ? [] : [task.id];
+    return stored.inputsSha256 === contextDigest(lock, constitution?.sha256 ?? null, taskFiles(root, task.files), taskMemory(root, task.files)) ? [] : [task.id];
   });
 }
 

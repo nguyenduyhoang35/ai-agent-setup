@@ -7,5 +7,5 @@ export { analyzeSpec, classifyRequirement, contradictions, planWork, requirement
 export { ROLES, roleOfTask, selectRoles, specComplexity, isUiRequirement, isUiTask, type Role, type RoleSelection, type Complexity } from './roles';
 export { CONSTITUTION_PATH, draftConstitution, parseConstitution, type Constitution, type Principle, type PrincipleLevel } from './constitution';
 export { applyChange, changeAsSpec, draftChange, isBehaviorPreserving, parseChange, reviewChange, type ChangeDoc, type Removal } from './change';
-export { buildContextPackage, checkpoint, contextDigest, emptyState, rebaseState, resumePoint, DEFAULT_CONTEXT_BUDGET, ROLE_IDS, type ContextFile, type ContextItem, type ContextPackage, type ResumePoint, type SpecState, type TaskProgress, type TaskState } from './context';
+export { buildContextPackage, checkpoint, contextDigest, emptyState, rebaseState, resumePoint, DEFAULT_CONTEXT_BUDGET, ROLE_IDS, type ContextFile, type ContextItem, type ContextMemory, type ContextPackage, type ResumePoint, type SpecState, type TaskProgress, type TaskState } from './context';
 export { AGENT_BODY, AGENT_DESCRIPTION, AGENT_SKILL_NAME, agentFileState, agentMarker, bodyDigest, bodyOf, type AgentFileState } from './agents';

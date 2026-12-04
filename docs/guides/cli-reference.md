@@ -84,3 +84,15 @@ with a key kept in your configuration directory.
 |---|---|
 | `report [dir]` | Runs by status and integrity, gate pass rate (verified runs only), durations, tokens per host and per accepted outcome; `--since <date>`, `--json`, `--kpi` for every KPI of [docs/v2/09 §6](../v2/09-testing-and-benchmark-strategy.md), measured or NOT_VERIFIED with the reason |
 | `isolation check` | What each isolation profile (`none`, `restricted`, `isolated`) enforces on this machine; exit code 2 when a profile cannot be enforced |
+
+## Project memory and handoff (preview)
+
+| Command | What it does |
+|---|---|
+| `memory propose --kind anti-pattern\|decision\|convention --title … --statement … --scope globs --evidence …` | Propose an entry with evidence (`run:`, `commit:`, `file:`, `url:`, `note:`) |
+| `memory approve\|reject\|retire <id> --by "<name>"`, `memory rollback <id> --to <v> --by "<name>"` | A person's decision (interactive terminal; you type the id back) |
+| `memory revise`, `list`, `show`, `relevant --files`, `check` | New version, listing, history, what an agent receives, evidence check (exit 1 when broken) |
+| `handoff write [--message …]`, `handoff show` | Where work stands for the next session |
+
+Memory is advice only: approved, trusted entries go into `spec context` packages. See the
+[project memory guide](project-memory.md).

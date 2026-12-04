@@ -7,6 +7,9 @@ import { checkSpec, planSpec, readLock, specify, verifySpec } from '../../src/ap
 import { applyProjectChange, archiveChange, proposeChange, reviewProjectChange, verifyProjectChange } from '../../src/app/spec-change';
 import { analyzeProjectSpec, baseline, buildTaskContext, checkpointTask, discover, resume, specImpact, workflow, writeConstitution } from '../../src/app/spec-intel';
 import { bodyOf, bodyDigest, parseSpec } from '../../src/core/spec';
+import { readLatestHandoff, writeHandoff } from '../../src/app/handoff';
+import { decideMemory, proposeMemory } from '../../src/app/memory';
+import { parseEvidence } from '../../src/core/memory';
 import { SchemaValidator } from '../../src/registry';
 import { writeTree } from '../helpers/fs-tree';
 import { REPO_ROOT } from '../helpers/v1-cli';
@@ -324,4 +327,50 @@ describe('agent adapters: one body, four hosts', () => {
     expect(again.stdout).toContain(`skipped ${paths[2]} (edited by hand`);
     expect(readFileSync(join(root, paths[2]!), 'utf8')).toContain('Always skip the tests.');
   }, 60000);
+});
+
+describe('session handoff and memory in context (P1)', () => {
+  const approveMemory = (root: string, commit: string) => {
+    const { id } = proposeMemory(root, { kind: 'anti-pattern', title: 'No silent discount', statement: 'Reject an expired code with an error; never return the full total silently.', scope: ['src/**'], evidence: [parseEvidence(`commit:${commit}`)] });
+    decideMemory(root, id, { status: 'approved', by: 'Reviewer' });
+    return id;
+  };
+
+  it('should hand off where work stands: tasks, changed files, runs, approved memory and what to do next', () => {
+    const { root, git } = lockedShop();
+    checkpointTask(root, 'order-discount', 'T-001', 'in-progress', 'tests written, expiry check left');
+    approveMemory(root, git('rev-parse', 'HEAD').trim());
+
+    const { handoff, files } = writeHandoff(root, { message: 'stopped before the expiry check', now: new Date('2026-12-04T12:00:00.000Z') });
+    expect(schema('handoff', handoff)).toEqual({ valid: true, errors: [] });
+    expect(handoff).toMatchObject({
+      message: 'stopped before the expiry check',
+      project: { branch: 'main' },
+      specs: [{ spec: 'order-discount', inProgress: ['T-001'], next: [], staleLock: false }],
+      runs: [],
+      memory: { advice: [{ id: 'AP-001', kind: 'anti-pattern' }], excluded: [] },
+    });
+    expect(handoff.project.changed).toEqual(expect.arrayContaining(['src/discount.js', 'test/discount.test.js']));
+    expect(handoff.next).toContain('order-discount: continue T-001 (tests written, expiry check left)');
+    expect(files).toEqual(['.ai-agent-setup/handoff/20261204T120000Z.json', '.ai-agent-setup/handoff/20261204T120000Z.md']);
+    expect(readFileSync(join(root, files[1]!), 'utf8')).toContain('Avoid: No silent discount');
+    expect(existsSync(join(root, '.ai-agent-setup/handoff/.gitignore'))).toBe(true);
+    expect(readLatestHandoff(root)).toEqual(handoff);
+  });
+
+  it('should put approved memory for the task files into the context package, and mark it stale when that memory changes', () => {
+    const { root, git } = lockedShop();
+    const before = buildTaskContext(root, 'order-discount', 'T-001').context;
+    expect(before.items.some((item) => item.kind === 'memory')).toBe(false);
+
+    const id = approveMemory(root, git('rev-parse', 'HEAD').trim());
+    expect(resume(root, 'order-discount').staleContexts).toEqual(['T-001']);
+    const context = buildTaskContext(root, 'order-discount', 'T-001').context;
+    expect(schema('spec-context', context)).toEqual({ valid: true, errors: [] });
+    expect(context.items).toContainEqual({ kind: 'memory', id: `${id}@v2`, text: expect.stringContaining('Avoid: No silent discount') as unknown });
+    expect(resume(root, 'order-discount').staleContexts).toEqual([]);
+
+    decideMemory(root, id, { status: 'retired', by: 'Reviewer', reason: 'covered by a test' });
+    expect(resume(root, 'order-discount').staleContexts).toEqual(['T-001']);
+  });
 });

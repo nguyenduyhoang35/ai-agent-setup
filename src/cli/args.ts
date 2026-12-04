@@ -1,4 +1,4 @@
-export const COMMANDS = ['create', 'setup', 'update', 'diff', 'doctor', 'rollback', 'catalog', 'plan', 'explain', 'impact', 'gates', 'run', 'isolation', 'report', 'spec', 'design'] as const;
+export const COMMANDS = ['create', 'setup', 'update', 'diff', 'doctor', 'rollback', 'catalog', 'plan', 'explain', 'impact', 'gates', 'run', 'isolation', 'report', 'spec', 'design', 'memory', 'handoff'] as const;
 export type Command = (typeof COMMANDS)[number] | 'help' | 'version';
 
 const INFO_WORDS: readonly string[] = ['help', 'version'];
@@ -56,6 +56,11 @@ const VALUE_FLAGS: Record<string, string> = {
   '--locale': 'locale',
   '--tag': 'tag',
   '--limit': 'limit',
+  '--kind': 'kind',
+  '--statement': 'statement',
+  '--scope': 'scope',
+  '--to': 'to',
+  '--status': 'status',
 };
 
 const SWITCHES: Record<string, string> = {

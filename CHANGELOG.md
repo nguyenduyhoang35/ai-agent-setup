@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Project memory (preview): `memory propose|approve|reject|retire|revise|rollback|list|show|relevant|check`.
+  Anti-patterns, decisions and conventions with evidence. Confidence is derived from verified evidence
+  (signed runs, existing commits). Approval needs a person at a terminal who gives their name. History
+  is append-only, decisions are signed, and only approved, trusted entries reach an agent, as advice
+  in the spec context package. See docs/guides/project-memory.md.
+- `handoff write|show`: where work stands (spec tasks and notes, recent runs, changed files, memory,
+  next steps), written to `.ai-agent-setup/handoff/`.
 - Runtime isolation on Linux: profile `restricted` through bubblewrap (`linux-bubblewrap` provider),
   with a live probe that refuses when bwrap is missing or user namespaces are blocked. Verified on one
   kernel (6.8 aarch64); see docs/v2/12 §1b for the differences from macOS.

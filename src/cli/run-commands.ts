@@ -21,7 +21,7 @@ interface IO {
  * Approvals are a person's decision (ADR-016, T11): they need an interactive terminal and the id
  * typed back. An agent's shell has no terminal, so it cannot approve, however the command is spelled.
  */
-async function confirmByPerson(io: IO, what: string, expected: string): Promise<void> {
+export async function confirmByPerson(io: IO, what: string, expected: string): Promise<void> {
   if (!io.ask) throw new UsageError(`${what} needs an interactive terminal: approvals are made by a person, not by an agent or a script`);
   const answer = (await io.ask(`${what}: type ${expected} to confirm\n→ `)).trim();
   if (answer !== expected) throw new UsageError(`${what} not confirmed (expected ${expected})`);

@@ -20,7 +20,7 @@ export interface ContextFile {
 }
 
 export interface ContextItem {
-  kind: 'task' | 'requirement' | 'scenario' | 'nfr' | 'principle' | 'decision' | 'assumption' | 'risk' | 'contract' | 'role' | 'file' | 'out-of-scope';
+  kind: 'task' | 'requirement' | 'scenario' | 'nfr' | 'principle' | 'decision' | 'memory' | 'assumption' | 'risk' | 'contract' | 'role' | 'file' | 'out-of-scope';
   id: string;
   text: string;
 }
@@ -41,18 +41,27 @@ export interface ContextPackage {
 }
 
 /** Priority when the budget is tight: the task, its acceptance and the MUST principles are never dropped. */
-const DROP_ORDER: Array<ContextItem['kind']> = ['out-of-scope', 'assumption', 'file', 'contract', 'risk', 'decision', 'nfr', 'role'];
+const DROP_ORDER: Array<ContextItem['kind']> = ['out-of-scope', 'assumption', 'file', 'contract', 'risk', 'decision', 'memory', 'nfr', 'role'];
 
-export function contextDigest(lock: SpecLock, constitutionSha256: string | null, files: ContextFile[]): string {
+/** Approved project memory for the task's files (advice only; see core/memory). */
+export interface ContextMemory {
+  id: string;
+  version: number;
+  text: string;
+}
+
+export function contextDigest(lock: SpecLock, constitutionSha256: string | null, files: ContextFile[], memory: readonly ContextMemory[] = []): string {
   const hash = createHash('sha256').update(`${lock.specSha256}\n${constitutionSha256 ?? '-'}\n`);
   for (const file of [...files].sort((a, b) => a.path.localeCompare(b.path))) hash.update(`${file.path}\0${file.sha256 ?? '-'}\n`);
+  // Only when there is memory, so packages built without any keep their digest.
+  for (const entry of [...memory].sort((a, b) => a.id.localeCompare(b.id))) hash.update(`memory\0${entry.id}@v${entry.version}\0${entry.text}\n`);
   return hash.digest('hex');
 }
 
 const size = (items: ContextItem[]) => Buffer.byteLength(JSON.stringify(items));
 
 /** The minimal package for one task of a locked spec, trimmed to the budget. */
-export function buildContextPackage(lock: SpecLock, taskId: string, inputs: { constitution: Constitution | null; constitutionSha256: string | null; files: ContextFile[]; budgetBytes?: number }): ContextPackage {
+export function buildContextPackage(lock: SpecLock, taskId: string, inputs: { constitution: Constitution | null; constitutionSha256: string | null; files: ContextFile[]; memory?: readonly ContextMemory[]; budgetBytes?: number }): ContextPackage {
   const task = lock.tasks.find((item) => item.id === taskId);
   if (!task) throw new Error(`${lock.id} has no task ${taskId} (tasks: ${lock.tasks.map((item) => item.id).join(', ')})`);
   const budgetBytes = inputs.budgetBytes ?? DEFAULT_CONTEXT_BUDGET;
@@ -65,6 +74,7 @@ export function buildContextPackage(lock: SpecLock, taskId: string, inputs: { co
     for (const scenario of requirement.scenarios.filter((item) => acceptance.has(item.id))) items.push({ kind: 'scenario', id: scenario.id, text: `${scenario.text}${scenario.test ? ` Test: ${scenario.test}` : ''}` });
   }
   for (const principle of inputs.constitution?.principles.filter((item) => item.level === 'MUST') ?? []) items.push({ kind: 'principle', id: principle.id, text: principle.text });
+  for (const entry of inputs.memory ?? []) items.push({ kind: 'memory', id: `${entry.id}@v${entry.version}`, text: entry.text });
   for (const requirement of lock.requirements.filter((item) => item.kind === 'non-functional' && !requirementIds.has(item.id))) items.push({ kind: 'nfr', id: requirement.id, text: requirement.text });
   for (const decision of lock.decisions ?? []) items.push({ kind: 'decision', id: decision.id, text: decision.text + (decision.adr ? ` (ADR ${decision.adr})` : '') });
   const risks = new Set(task.risk ?? []);
@@ -84,7 +94,7 @@ export function buildContextPackage(lock: SpecLock, taskId: string, inputs: { co
       dropped.push({ kind: removed!.kind, id: removed!.id });
     }
   }
-  return { schemaVersion: 'spec-context/v1', spec: lock.id, task: task.id, inputsSha256: contextDigest(lock, inputs.constitutionSha256, inputs.files), budgetBytes, bytes: size(items), items, dropped, gates: task.gates, agent: task.agent ?? role?.agent ?? null };
+  return { schemaVersion: 'spec-context/v1', spec: lock.id, task: task.id, inputsSha256: contextDigest(lock, inputs.constitutionSha256, inputs.files, inputs.memory), budgetBytes, bytes: size(items), items, dropped, gates: task.gates, agent: task.agent ?? role?.agent ?? null };
 }
 
 /** Task states a person or the runtime records. They never make a gate PASS; verify decides that. */

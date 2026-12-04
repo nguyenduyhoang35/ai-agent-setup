@@ -10,6 +10,7 @@ import { ADAPTER_IDS, type AdapterId } from '../registry';
 import { oneOf, parseArgs, single, UsageError, type ParsedArgs } from './args';
 import { runCatalogValidate } from './catalog-validate';
 import { commandGates, commandIsolation, commandReport, commandRun } from './run-commands';
+import { commandHandoff, commandMemory } from './memory-commands';
 import { commandDesign, commandSpec } from './spec-commands';
 import { MODES, planOverrides } from './plan-options';
 import { renderImpact, renderPlan } from './plan-output';
@@ -93,6 +94,10 @@ Advanced commands:
   ${BIN} design <action> …               Design Core (preview): recommend "<brief>", search "<words>",
                                          extract, init "<brief>" [--product id] [--stack s] [--locale vi]
                                          [--from-existing], check, critique, baseline, export [--agent …]
+  ${BIN} memory <action> …               Project memory (preview): list, show, relevant --files, check,
+                                         propose --kind --title --statement --scope --evidence, revise,
+                                         approve|reject|retire <id> --by "<name>", rollback <id> --to <v>
+  ${BIN} handoff write|show              Where work stands for the next session (--message "…")
 
 Plan options:
       --project <dir>      Project to plan for (default: current directory)
@@ -118,7 +123,7 @@ Run options:
       --decline            approve-step: decline instead of approve
 `;
 
-const ADVANCED_COMMANDS = ['plan', 'explain', 'impact', 'run', 'report', 'isolation', 'catalog', 'spec', 'design'];
+const ADVANCED_COMMANDS = ['plan', 'explain', 'impact', 'run', 'report', 'isolation', 'catalog', 'spec', 'design', 'memory', 'handoff'];
 
 /** Everyday help, plus the advanced commands with --all or when asking about one of them. */
 function helpText(args: ParsedArgs): string {
@@ -307,6 +312,10 @@ export async function main(argv: readonly string[], io: CliIO): Promise<number> 
         return await commandSpec(args, io);
       case 'design':
         return await commandDesign(args, io);
+      case 'memory':
+        return await commandMemory(args, io);
+      case 'handoff':
+        return commandHandoff(args, io);
       case 'catalog':
         if (args.positionals[0] !== 'validate') throw new UsageError('Usage: catalog validate [catalog-dir]');
         return runCatalogValidate(resolve(io.cwd, args.positionals[1] ?? join(PACKAGE_ROOT, 'catalog')), (line) => io.write(`${line}\n`));
