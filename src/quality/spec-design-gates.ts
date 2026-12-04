@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkTokens, isCheckedFile, offTokenColors } from '../core/design';
-import { combine, requirementsStatus, traceRequirements, type RequirementsTrace, type SpecLock } from '../core/spec';
+import { combine, readLockJson, requirementsStatus, traceRequirements, type RequirementsTrace, type SpecLock } from '../core/spec';
 import { isRefusal, listProjectDirectory, makeProjectDirectories, readProjectFile, writeProjectFile } from '../shared/project-fs';
 import { redactText } from '../shared/redact';
 import type { EvidenceSink, GateEvidenceItem, GateOutcome } from './engine';
@@ -37,12 +37,8 @@ const quote = (value: string) => JSON.stringify(value);
 
 const result = (status: GateOutcome['status'], reason: string | null, command: string | null, evidence: GateEvidenceItem[], exitCode: number | null = null, checksum: string | null = null): GateOutcome => ({ status, reason, command, exitCode, evidence, checksum });
 
-/** A lock as the gate reads it: shape checked, never trusted further than that. */
-function asLock(value: unknown, dir: string): SpecLock | null {
-  const lock = value as Partial<SpecLock> | null;
-  const valid = lock?.schemaVersion === 'spec-lock/v1' && lock.id === dir && typeof lock.specSha256 === 'string' && Array.isArray(lock.requirements) && Array.isArray(lock.tasks);
-  return valid ? (lock as SpecLock) : null;
-}
+/** A lock as the gate reads it (spec-lock/v1 or v2): shape checked, never trusted further than that. */
+const asLock = (value: unknown, dir: string): SpecLock | null => readLockJson(value, dir);
 
 /** Chrome or Chromium: CHROME_PATH, then the usual install places and names. */
 export function findBrowser(cwd: string): string | null {

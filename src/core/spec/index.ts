@@ -1,5 +1,10 @@
 export { clarifyingQuestions, draftSpec } from './clarify';
-export { lockSpec, orderTasks, specDigest, specProblems, type LockContext } from './lock';
-export { MAX_QUESTIONS, SPEC_ID, type Question, type Requirement, type Scenario, type Spec, type SpecLock, type SpecProblem, type SpecTask } from './model';
-export { parseSpec } from './parse';
+export { lockSpec, orderTasks, readLockJson, specDigest, specProblems, type LockContext, type LockExtras } from './lock';
+export { MAX_QUESTIONS, SPEC_ID, type Contract, type ContractKind, type Effort, type Note, type Question, type Readiness, type Requirement, type RequirementKind, type Risk, type Scenario, type Spec, type SpecLock, type SpecProblem, type SpecTask, type UiFacet } from './model';
+export { parseSpec, renderSpec } from './parse';
 export { combine, mergeTrace, renderTrace, requirementsStatus, testMatcher, traceRequirements, traceSpec, traceTasks, type GapType, type RequirementsTrace, type ScenarioTrace, type SpecTrace, type TestCounts, type TraceGap } from './trace';
+export { analyzeSpec, classifyRequirement, contradictions, planWork, requirementsOfTask, acceptanceOfTask, isRiskyTask, type SpecAnalysis, type KindSuggestion, type ReadinessCheck, type WorkPlan, type PlannedTask, type WorkPackage } from './analyze';
+export { ROLES, roleOfTask, selectRoles, specComplexity, isUiRequirement, isUiTask, type Role, type RoleSelection, type Complexity } from './roles';
+export { CONSTITUTION_PATH, draftConstitution, parseConstitution, type Constitution, type Principle, type PrincipleLevel } from './constitution';
+export { applyChange, changeAsSpec, draftChange, isBehaviorPreserving, parseChange, reviewChange, type ChangeDoc, type Removal } from './change';
+export { buildContextPackage, checkpoint, contextDigest, emptyState, rebaseState, resumePoint, DEFAULT_CONTEXT_BUDGET, ROLE_IDS, type ContextFile, type ContextItem, type ContextPackage, type ResumePoint, type SpecState, type TaskProgress, type TaskState } from './context';
