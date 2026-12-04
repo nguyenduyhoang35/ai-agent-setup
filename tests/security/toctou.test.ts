@@ -1,8 +1,10 @@
-import { mkdirSync, readFileSync, renameSync, symlinkSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runQualityGates } from '../../src/app/gates';
 import { approveRun, createRun } from '../../src/app/runs';
+import { applyTestFiles } from '../../src/quality/base-tree';
+import { prepareReportDir } from '../../src/quality/report-files';
 import { applyPlan, planInstall, resolveConflicts, rollback, type ManifestMeta } from '../../src/installer';
 import { backupFile, readJournal, restoreJournal, saveJournal, type Journal } from '../../src/installer/transaction';
 import { readProjectFile } from '../../src/shared/project-fs';
@@ -284,5 +286,45 @@ posixOnly('run and gate records written while a directory is swapped for a link 
 
     expect(hook.armed).toBeNull();
     expect(snapshotTree(outside)).toEqual(before);
+  });
+});
+
+posixOnly('gate files swapped for a link out of the project after the check', () => {
+  it('should not create the report .gitignore outside', () => {
+    const { root, outside } = sandbox({ '.ai-agent-setup/reports/old.xml': '<x/>\n' });
+    const reports = join(root, '.ai-agent-setup', 'reports');
+    const before = snapshotTree(outside);
+
+    hook.armed = {
+      names: '.gitignore',
+      run: () => {
+        renameSync(reports, `${reports}.parked`);
+        symlinkSync(outside, reports);
+      },
+    };
+    attempt(() => prepareReportDir(root));
+
+    expect(hook.armed).toBeNull();
+    expect(snapshotTree(outside)).toEqual(before);
+  });
+
+  it('should not copy a file from outside into the base checkout', () => {
+    const { base, root, outside } = sandbox({ 'tests/a.test.js': 'test\n' });
+    const checkout = join(base, 'checkout');
+    mkdirSync(checkout);
+    const source = join(root, 'tests', 'a.test.js');
+
+    hook.armed = {
+      names: 'a.test.js',
+      run: () => {
+        renameSync(source, `${source}.parked`);
+        symlinkSync(join(outside, 'keep.txt'), source);
+      },
+    };
+    attempt(() => applyTestFiles(root, checkout, { changed: ['tests/a.test.js'], deleted: [] }));
+
+    expect(hook.armed).toBeNull();
+    const copied = join(checkout, 'tests', 'a.test.js');
+    expect(existsSync(copied) ? readFileSync(copied, 'utf8') : null).not.toBe('not yours\n');
   });
 });
