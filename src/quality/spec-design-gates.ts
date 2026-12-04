@@ -4,13 +4,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkTokens, decodePng, diffImages, flattenTokens, isBlocking, isCheckedFile, isScannedFile, offTokenColors, scanSlop, type CritiqueArea, type CritiqueFinding, type Severity } from '../core/design';
-import { combine, requirementsStatus, traceRequirements, type RequirementsTrace, type SpecLock } from '../core/spec';
-import { isRefusal, listProjectDirectory, makeProjectDirectories, readProjectFile, writeProjectFile } from '../shared/project-fs';
+import { combine, requirementsStatus, traceRequirements, type RequirementsTrace } from '../core/spec';
+import { isRefusal, makeProjectDirectories, readProjectFile, writeProjectFile } from '../shared/project-fs';
 import { redactText } from '../shared/redact';
 import type { EvidenceSink, GateEvidenceItem, GateOutcome } from './engine';
 import { programExists, type runCommand } from './execute';
 import type { GateDefinition } from './gates';
 import { matchFiles, prepareReportDir, REPORT_DIR } from './report-files';
+import { LOCK_COPIES_DIR, lockedSpecs, SPECS_DIR } from './spec-locks';
 import { FIND_BROWSER, gateEntry, type GateConfig, type ResolvedCommand } from './resolve';
 import { mergeTestResults, parseTestResults, TEST_REPORT_FORMATS, type TestResults } from './test-results';
 
@@ -22,9 +23,7 @@ export interface SpecDesignContext {
   signal?: AbortSignal;
 }
 
-export const SPECS_DIR = 'specs';
-/** Copies of the locks `spec plan` wrote, where a sandboxed agent cannot write: they are the authority. */
-export const LOCK_COPIES_DIR = '.ai-agent-setup/spec-locks';
+export { LOCK_COPIES_DIR, SPECS_DIR };
 export const TOKENS_FILE = 'design/tokens.json';
 export const DEFAULT_PREVIEW = 'design/preview.html';
 /** Widths the page is rendered at: 320 is the WCAG 1.4.10 reflow width. */
@@ -40,13 +39,6 @@ const list = (items: string[]) => `${items.slice(0, LISTED).join('; ')}${items.l
 const quote = (value: string) => JSON.stringify(value);
 
 const result = (status: GateOutcome['status'], reason: string | null, command: string | null, evidence: GateEvidenceItem[], exitCode: number | null = null, checksum: string | null = null): GateOutcome => ({ status, reason, command, exitCode, evidence, checksum });
-
-/** A lock as the gate reads it: shape checked, never trusted further than that. */
-function asLock(value: unknown, dir: string): SpecLock | null {
-  const lock = value as Partial<SpecLock> | null;
-  const valid = lock?.schemaVersion === 'spec-lock/v1' && lock.id === dir && typeof lock.specSha256 === 'string' && Array.isArray(lock.requirements) && Array.isArray(lock.tasks);
-  return valid ? (lock as SpecLock) : null;
-}
 
 /** Chrome or Chromium: CHROME_PATH, then the usual install places and names. */
 export function findBrowser(cwd: string): string | null {
@@ -144,53 +136,10 @@ export class SpecDesignGates {
     return { run, item };
   }
 
-  /** Every `specs/<id>/spec.lock.json` with its current spec.md; unreadable locks are named, not skipped. */
-  private listing(dir: string): string[] {
-    try {
-      return listProjectDirectory(this.ctx.root, dir);
-    } catch {
-      return [];
-    }
-  }
-
-  private parsedLock(path: string, id: string): { raw: string | null; lock: SpecLock | null } {
-    const raw = readProjectFile(this.ctx.root, path)?.toString('utf8') ?? null;
-    if (raw === null) return { raw, lock: null };
-    try {
-      return { raw, lock: asLock(JSON.parse(raw), id) };
-    } catch {
-      return { raw, lock: null };
-    }
-  }
-
-  /**
-   * Every locked spec. The copy kept under .ai-agent-setup is the authority; a project lock that differs
-   * from it, or is gone, is reported (the spec was changed after `spec plan`, for example by an agent).
-   */
-  private locks(): { locks: Array<{ lock: SpecLock; text: string | null; mismatch: string | null }>; bad: string[] } {
-    const locks: Array<{ lock: SpecLock; text: string | null; mismatch: string | null }> = [];
-    const bad: string[] = [];
-    const copies = this.listing(LOCK_COPIES_DIR).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -'.json'.length));
-    const ids = [...new Set([...this.listing(SPECS_DIR), ...copies])].sort();
-    for (const id of ids) {
-      const projectPath = `${SPECS_DIR}/${id}/spec.lock.json`;
-      const copyPath = `${LOCK_COPIES_DIR}/${id}.json`;
-      const project = this.parsedLock(projectPath, id);
-      const copy = copies.includes(id) ? this.parsedLock(copyPath, id) : null;
-      if (copy && !copy.lock) bad.push(copyPath);
-      else if (!copy && project.raw !== null && !project.lock) bad.push(projectPath);
-      const lock = copy?.lock ?? project.lock;
-      if (!lock) continue;
-      const mismatch = copy && project.raw !== copy.raw ? `${projectPath} ${project.raw === null ? 'is missing' : 'differs from the copy kept'} in ${LOCK_COPIES_DIR} by spec plan; run spec plan again if the change is intended` : null;
-      locks.push({ lock, text: readProjectFile(this.ctx.root, `${SPECS_DIR}/${id}/spec.md`)?.toString('utf8') ?? null, mismatch });
-    }
-    return { locks, bad };
-  }
-
   /** Requirements of every locked spec, each scenario against the named test in this run's report. */
   private async specTrace(definition: GateDefinition, resolved: ResolvedCommand): Promise<GateOutcome> {
     const command = resolved.command!;
-    const { locks, bad } = this.locks();
+    const { specs: locks, bad } = lockedSpecs(this.ctx.root);
     if (bad.length) return result('NOT_VERIFIED', `unreadable spec lock(s): ${bad.join(', ')}; run spec plan again`, command, []);
     if (!locks.length) return result('NOT_VERIFIED', `no locked spec (${SPECS_DIR}/<id>/spec.lock.json); write one with spec specify and lock it with spec plan`, command, []);
     if (!resolved.artifact) return result('NOT_VERIFIED', `set gates["${definition.id}"].artifact: the per-test report the command writes (${TEST_REPORT_FORMATS})`, command, []);

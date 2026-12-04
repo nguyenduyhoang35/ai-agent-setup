@@ -14,9 +14,9 @@ const has = (pattern: RegExp) => (text: string) => pattern.test(text);
 /** A defect being reported ("is wrong", "bị sai"), not error handling being asked for ("show an error", "báo lỗi"). */
 const BUG = /\b(bugs?|crash(es|ed)?|broken|regression|(is|are) wrong|(does not|doesn't|do not|don't) work|fails? to)\b|bị lỗi|bị sai|bị hỏng|không chạy|không hoạt động|tính sai|hiển thị sai/i;
 const REPRODUCTION = /\b(steps?|reproduce|repro|expected|actual)\b|tái hiện|các bước|mong đợi|kết quả đúng/i;
-const ACTOR = /\b(users?|customers?|admins?|administrators?|operators?|visitors?|clients?|members?|staff|roles?|guests?|owners?|managers?|developers?)\b|người dùng|khách|cán bộ|quản trị|vai trò|người/i;
-const VAGUE = /\b(fast|faster|quick(ly)?|nice|beautiful|easy|simple|better|intuitive|modern|clean|scalable|secure|user-friendly|responsive)\b|nhanh|đẹp|dễ|thân thiện|hiện đại|tốt hơn/i;
-const FAILURE = /\b(errors?|fail(s|ure|ed)?|invalid|empty|missing|timeout|denied|retry|edge)\b|lỗi|không hợp lệ|trống|thất bại|từ chối/i;
+export const ACTOR = /\b(users?|customers?|admins?|administrators?|operators?|visitors?|clients?|members?|staff|roles?|guests?|owners?|managers?|developers?)\b|người dùng|khách|cán bộ|quản trị|vai trò|người/i;
+export const VAGUE = /\b(fast|faster|quick(ly)?|nice|beautiful|easy|simple|better|intuitive|modern|clean|scalable|secure|user-friendly|responsive)\b|nhanh|đẹp|dễ|thân thiện|hiện đại|tốt hơn/i;
+export const FAILURE = /\b(errors?|fail(s|ure|ed)?|invalid|empty|missing|timeout|denied|retry|edge)\b|lỗi|không hợp lệ|trống|thất bại|từ chối/i;
 const BOUNDARY = /\b(only|not|except|exclude[sd]?|out of scope|without|limit(ed)?)\b|chỉ|không|ngoại trừ|ngoài phạm vi|giới hạn/i;
 const DATA = /\b(list|table|report|export|import|search|dashboard|history)\b|danh sách|bảng|báo cáo|xuất|tìm kiếm|thống kê/i;
 const VOLUME = /\b\d[\d.,]*\s*(rows?|records?|items?|users?|days?|months?|years?|ms|s|seconds?|mb|kb|%)|\b(page|paginat|per page|date range|period)\b|dòng|bản ghi|ngày|tháng|năm|phân trang|khoảng/i;
@@ -53,6 +53,11 @@ const GAPS: Gap[] = [
     question: () => 'What is explicitly out of scope for this change?',
   },
 ];
+
+/** Gap ids the request leaves open (reproduction, actor, measurable, failure, volume, boundary), most important first. */
+export function clarifyingGaps(request: string): Array<{ id: string; question: string }> {
+  return GAPS.filter((gap) => gap.applies(request)).map((gap) => ({ id: gap.id, question: gap.question(request) }));
+}
 
 /** At most MAX_QUESTIONS questions about information the request does not give, most important first. */
 export function clarifyingQuestions(request: string): Question[] {

@@ -11,6 +11,7 @@ import { BASE_CHECKS, gateById, NODE_COVERAGE_ARTIFACT, SPEC_DESIGN_CHECKS, type
 import { matchFiles } from './report-files';
 import { coverageArtifact, missingCommandReason, resolveCommand, type GateConfig, type ProjectFacts, type ResolvedCommand } from './resolve';
 import { SpecDesignGates } from './spec-design-gates';
+import { isSpecGate, SpecGates } from './spec-gates';
 
 export interface GateEvidenceItem {
   type: 'command' | 'artifact' | 'review-note';
@@ -170,6 +171,7 @@ class GateRunner {
   }
 
   async run(definition: GateDefinition): Promise<Outcome> {
+    if (isSpecGate(definition.id)) return new SpecGates({ root: this.ctx.root, evidence: this.ctx.evidence }).run(definition);
     const resolved = resolveCommand(definition, this.ctx.facts, this.ctx.config);
     if (!resolved.command) return notVerified(missingCommandReason(definition, this.ctx.facts));
     if (this.ctx.signal?.aborted) return notVerified('cancelled', resolved.command);

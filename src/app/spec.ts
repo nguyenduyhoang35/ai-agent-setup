@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { GateStatus, Plan, PlanOverrides } from '../core/contracts';
-import { clarifyingQuestions, draftSpec, lockSpec, mergeTrace, parseSpec, renderTrace, SPEC_ID, specDigest, specProblems, traceRequirements, traceTasks, type LockContext, type RequirementsTrace, type SpecLock, type SpecProblem, type SpecTrace } from '../core/spec';
+import { createHash } from 'node:crypto';
+import { analyzeSpec, clarifyingQuestions, CONSTITUTION_PATH, draftSpec, lockSpec, mergeTrace, parseSpec, renderTrace, SPEC_ID, specDigest, specProblems, traceRequirements, traceTasks, type LockContext, type RequirementsTrace, type SpecLock, type SpecProblem, type SpecTrace } from '../core/spec';
 import { GATES, LOCK_COPIES_DIR } from '../quality';
 import { Registry, validateCatalog } from '../registry';
 import { readProjectFile, writeProjectFile } from '../shared/project-fs';
@@ -91,6 +92,7 @@ export function checkSpec(root: string, id: string): SpecCheck {
   const lock = readProjectFile(root, lockPath(id));
   const stale = lock !== null && (JSON.parse(lock.toString('utf8')) as SpecLock).specSha256 !== specDigest(text);
   if (stale) problems.push({ severity: 'warning', code: 'W_SPEC_STALE_LOCK', at: lockPath(id), message: 'spec.md changed after it was locked; run spec plan again' });
+  problems.push(...analyzeSpec(parsed.spec).findings.filter((finding) => finding.severity === 'warning'));
   return { problems, locked: lock !== null && !stale, stale };
 }
 
@@ -127,7 +129,10 @@ export function planSpec(root: string, id: string, options: { now?: Date; overri
   const text = readSpecText(root, id);
   const parsed = parseSpec(text);
   const context = lockContext();
-  const draft = lockSpec(parsed.spec, text, context, now);
+  const constitution = readProjectFile(root, CONSTITUTION_PATH);
+  const analysis = analyzeSpec(parsed.spec);
+  const extras = { constitutionSha256: constitution ? createHash('sha256').update(constitution).digest('hex') : null, analysis: { score: analysis.score, readiness: analysis.readiness, missing: analysis.missing }, roles: analysis.roles.map((role) => role.id) };
+  const draft = lockSpec(parsed.spec, text, context, now, null, extras);
   const problems = [...parsed.problems, ...idMismatch(parsed.spec.id, id), ...draft.problems];
   if (!draft.lock || problems.some((problem) => problem.severity === 'error')) return { lock: null, problems, plan: null, savedTo: null };
   const { plan, savedTo } = runPlan({ root, task: planText(draft.lock), now: () => now, ...(options.overrides ? { overrides: options.overrides } : {}) });

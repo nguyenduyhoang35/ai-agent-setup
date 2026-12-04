@@ -103,7 +103,7 @@ describe('Spec Core: clarify', () => {
 describe('Spec Core: lock', () => {
   it('should lock a consistent spec with tasks in dependency order and the digest of its text', () => {
     const lock = locked();
-    expect(lock).toMatchObject({ schemaVersion: 'spec-lock/v1', id: 'order-total', specSha256: specDigest(SPEC), lockedAt: NOW.toISOString(), planId: null });
+    expect(lock).toMatchObject({ schemaVersion: 'spec-lock/v2', id: 'order-total', specSha256: specDigest(SPEC), lockedAt: NOW.toISOString(), planId: null });
     expect(lock.tasks.map((task) => task.id)).toEqual(['T-001', 'T-002']);
   });
 

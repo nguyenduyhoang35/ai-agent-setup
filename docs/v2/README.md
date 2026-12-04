@@ -28,6 +28,7 @@
 | 15 | [Review of the evaluation set and the benchmark](15-eval-benchmark-review.md) | Independent first review, what was fixed, and the checklist for the human second reviewer (S8) |
 | 16 | [Language packs and polyglot gates](16-language-packs.md) | Rules, build skills and gate commands for every common stack |
 | 17 | [Regression gates](17-regression-gates.md) | No test that passed may break, a fix needs a test that fails without it, coverage must not drop |
+| 18 | [Spec intelligence](18-spec-intelligence.md) | Requirement analysis, plan waves and roles, greenfield/brownfield/change workflows, per-task context, spec gates, agent adapters, benchmark |
 
 User-facing upgrade steps: [Migrating from V1](../guides/migrating-from-v1.md).
 

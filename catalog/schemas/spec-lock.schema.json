@@ -1,0 +1,431 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-agent-setup:contracts:v1:spec-lock",
+  "title": "Spec lock",
+  "description": "What `spec plan` (or `spec change apply`) locked: requirements, scenarios, tasks and the digest of the spec text. spec-lock/v1 is still read; v2 adds scope, assumptions, decisions, risks, contracts, the constitution digest, the readiness measured, roles and, for a change, its base. See docs/v2/18-spec-intelligence.md.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "id",
+    "title",
+    "specSha256",
+    "lockedAt",
+    "requirements",
+    "questions",
+    "tasks",
+    "outOfScope",
+    "planId"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "enum": [
+        "spec-lock/v1",
+        "spec-lock/v2"
+      ]
+    },
+    "id": {
+      "$ref": "urn:ai-agent-setup:catalog:v1:envelope#/$defs/slug"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "specSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "lockedAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/requirement"
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "answer"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^Q-\\d+$"
+          },
+          "text": {
+            "type": "string"
+          },
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/task"
+      }
+    },
+    "outOfScope": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "planId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "scope": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/note"
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/note"
+      }
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "mitigation",
+          "rollback"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^R-\\d{3}$"
+          },
+          "text": {
+            "type": "string"
+          },
+          "mitigation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rollback": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "path"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^C-\\d{3}$"
+          },
+          "kind": {
+            "enum": [
+              "openapi",
+              "json-schema",
+              "graphql",
+              "proto",
+              "other"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "constitutionSha256": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "analysis": {
+      "type": "object",
+      "required": [
+        "score",
+        "readiness",
+        "missing"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "readiness": {
+          "enum": [
+            "ready",
+            "needs-work",
+            "not-ready"
+          ]
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "change": {
+      "type": "object",
+      "required": [
+        "spec",
+        "change",
+        "removed",
+        "baseSha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "spec": {
+          "$ref": "urn:ai-agent-setup:catalog:v1:envelope#/$defs/slug"
+        },
+        "change": {
+          "$ref": "urn:ai-agent-setup:catalog:v1:envelope#/$defs/slug"
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^N?FR-\\d{3}$"
+          }
+        },
+        "baseSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "requirement": {
+      "type": "object",
+      "required": [
+        "id",
+        "text",
+        "scenarios"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^N?FR-\\d{3}$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scenarios": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "text",
+              "test"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^SC-\\d{3}$"
+              },
+              "text": {
+                "type": "string"
+              },
+              "test": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "kind": {
+          "enum": [
+            "functional",
+            "non-functional"
+          ]
+        },
+        "ui": {
+          "type": "object",
+          "required": [
+            "screens",
+            "states",
+            "roles"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "screens": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "states": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "task": {
+      "type": "object",
+      "required": [
+        "id",
+        "text",
+        "covers",
+        "after",
+        "files",
+        "gates",
+        "agent"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^T-\\d{3}$"
+        },
+        "text": {
+          "type": "string"
+        },
+        "covers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "after": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "gates": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:ai-agent-setup:catalog:v1:envelope#/$defs/gateId"
+          }
+        },
+        "agent": {
+          "oneOf": [
+            {
+              "$ref": "urn:ai-agent-setup:catalog:v1:envelope#/$defs/agentId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effort": {
+          "enum": [
+            "S",
+            "M",
+            "L"
+          ]
+        },
+        "risk": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^R-\\d{3}$"
+          }
+        },
+        "rollback": {
+          "type": "string"
+        }
+      }
+    },
+    "note": {
+      "type": "object",
+      "required": [
+        "id",
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[AD]-\\d{3}$"
+        },
+        "text": {
+          "type": "string"
+        },
+        "adr": {
+          "type": "string"
+        },
+        "confirmed": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
