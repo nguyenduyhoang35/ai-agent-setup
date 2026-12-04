@@ -3,6 +3,12 @@ import { GIT_REF } from './base-tree';
 import { COVERAGE_ARTIFACTS, NODE_COVERAGE_ARTIFACT, TEST_REPORT_DEFAULTS, type Ecosystem, type GateDefinition } from './gates';
 import { REPORT_DIR } from './report-files';
 
+/** gate.design-render's command when no browser is configured: the browser is looked for when the gate runs. */
+export const FIND_BROWSER = 'headless-browser';
+
+/** Gates that run the project's tests with a per-test report: they share gate.no-regression's command. */
+const TEST_REPORT_CHECKS = new Set(['no-regression', 'regression-proof', 'spec-trace']);
+
 /** What the engine needs to know about the project to find gate commands. */
 export interface ProjectFacts {
   ecosystems: Ecosystem[];
@@ -53,7 +59,7 @@ function scriptCommand(packageManager: string, script: string): string {
 /** The regression gates share one test command: gate.regression-proof falls back to gate.no-regression's. */
 export function gateEntry(definition: GateDefinition, config: GateConfig): GateEntryConfig | undefined {
   const own = config.gates?.[definition.id];
-  if (definition.check === 'regression-proof') return { ...config.gates?.['gate.no-regression'], ...own };
+  if (definition.check === 'regression-proof' || definition.check === 'spec-trace') return { ...config.gates?.['gate.no-regression'], ...own };
   return own;
 }
 
@@ -83,13 +89,15 @@ function testReportCommand(definition: GateDefinition, facts: ProjectFacts, conf
 
 /** Finds the command for a gate: configuration first, then a known script, then a stack default. */
 export function resolveCommand(definition: GateDefinition, facts: ProjectFacts, config: GateConfig): ResolvedCommand {
-  if (definition.check === 'no-regression' || definition.check === 'regression-proof') return testReportCommand(definition, facts, config);
+  if (TEST_REPORT_CHECKS.has(definition.check ?? '')) return testReportCommand(definition, facts, config);
   const configured = config.gates?.[definition.id];
   const timeoutMs = configured?.timeoutMs ?? definition.timeoutMs;
   if (configured?.command) return { command: configured.command, source: 'config', timeoutMs };
   const script = facts.nodePackageManager ? definition.scripts.find((name) => facts.scripts[name] !== undefined) : undefined;
   if (script && facts.nodePackageManager) return { command: scriptCommand(facts.nodePackageManager, script), source: 'script', timeoutMs, scriptBody: facts.scripts[script]! };
   if (definition.check === 'secret-scan') return { command: 'git diff HEAD --no-color --unified=0', source: 'built-in', timeoutMs };
+  if (definition.check === 'design-system') return { command: 'git ls-files --cached --others --exclude-standard -z', source: 'built-in', timeoutMs };
+  if (definition.check === 'design-render') return { command: FIND_BROWSER, source: 'built-in', timeoutMs };
   if (definition.check === 'dependency-audit') {
     if (facts.lockfiles.includes('package-lock.json')) return { command: 'npm audit --json', source: 'built-in', timeoutMs };
     const tool = AUDIT_TOOLS.find((item) => facts.ecosystems.includes(item.ecosystem));
@@ -115,7 +123,7 @@ function testReportReason(definition: GateDefinition, facts?: ProjectFacts): str
 
 /** Why a gate has no command, with the fix. */
 export function missingCommandReason(definition: GateDefinition, facts?: ProjectFacts): string {
-  if (definition.check === 'no-regression' || definition.check === 'regression-proof') return testReportReason(definition, facts);
+  if (TEST_REPORT_CHECKS.has(definition.check ?? '')) return testReportReason(definition, facts);
   const scripts = definition.scripts.length ? `add a "${definition.scripts[0]}" script or ` : '';
   if (definition.check === 'dependency-audit') return `no dependency audit for this stack (npm needs package-lock.json; Go: govulncheck, Python: pip-audit, Rust: cargo-audit, Ruby: bundler-audit, PHP: composer audit, .NET: dotnet list package); ${scripts}set gates["${definition.id}"].command in .ai-agent-setup/gates.json`;
   return `no command found; ${scripts}set gates["${definition.id}"].command in .ai-agent-setup/gates.json`;

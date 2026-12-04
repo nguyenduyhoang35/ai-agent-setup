@@ -1,0 +1,148 @@
+import { resolve } from 'node:path';
+import type { GateStatus } from '../core/contracts';
+import type { DesignRecommendation, RecommendOptions } from '../core/design';
+import { renderTrace, type SpecProblem } from '../core/spec';
+import { checkDesign, initDesign, recommend } from '../app/design';
+import { checkSpec, clarify, planSpec, specify, specTasks, verifySpec } from '../app/spec';
+import { single, UsageError, type ParsedArgs } from './args';
+import { planOverrides } from './plan-options';
+
+interface IO {
+  cwd: string;
+  write: (text: string) => void;
+}
+
+const EXIT: Record<GateStatus, number> = { PASS: 0, FAIL: 1, NOT_VERIFIED: 2 };
+/** Free text may contain commas, which the parser splits on; join them back. */
+const text = (args: ParsedArgs, name: string) => args.values.get(name)?.join(', ');
+const root = (args: ParsedArgs, io: IO) => resolve(io.cwd, single(args, 'project') ?? '.');
+const json = (io: IO, value: unknown) => io.write(`${JSON.stringify(value, null, 2)}\n`);
+
+function printProblems(io: IO, problems: SpecProblem[]): void {
+  for (const problem of problems) io.write(`${problem.severity === 'error' ? 'error' : 'warning'} ${problem.code} ${problem.at}: ${problem.message}\n`);
+}
+
+/** `--answer Q-1=text` (repeatable); the text may contain `=` and commas. */
+function answers(args: ParsedArgs): Record<string, string> {
+  const raw = args.values.get('answer');
+  if (!raw) return {};
+  const joined = raw.join(', ').split(/,\s*(?=Q-\d+=)/);
+  return Object.fromEntries(
+    joined.map((item) => {
+      const at = item.indexOf('=');
+      if (at < 1) throw new UsageError('--answer needs Q-<n>=<answer>');
+      return [item.slice(0, at).trim(), item.slice(at + 1).trim()];
+    }),
+  );
+}
+
+const SPEC_USAGE = 'Usage: spec specify "<request>" --id <id> | clarify <id> [--answer Q-1=…] | check <id> | plan <id> | tasks <id> | verify <id> [--run <run-id>]';
+
+export async function commandSpec(args: ParsedArgs, io: IO): Promise<number> {
+  const [action, ...rest] = args.positionals;
+  const project = root(args, io);
+  switch (action) {
+    case 'specify': {
+      const id = single(args, 'id');
+      if (!id) throw new UsageError('spec specify needs --id <id>');
+      const outcome = specify(project, id, rest.join(' '), text(args, 'title'));
+      io.write(`Wrote ${outcome.path}.\n`);
+      io.write(outcome.questions.length ? `Answer before planning (spec clarify ${id} --answer Q-1=…):\n${outcome.questions.map((question) => `  ${question}\n`).join('')}` : 'No open question found.\n');
+      return 0;
+    }
+    case 'clarify': {
+      const outcome = clarify(project, needId(rest), answers(args));
+      if (outcome.answered.length) io.write(`Answered ${outcome.answered.join(', ')}.\n`);
+      io.write(outcome.open.length ? `Open:\n${outcome.open.map((question) => `  ${question}\n`).join('')}` : 'No open question.\n');
+      return outcome.open.length ? 2 : 0;
+    }
+    case 'check': {
+      const outcome = checkSpec(project, needId(rest));
+      if (args.switches.has('json')) json(io, outcome);
+      else printProblems(io, outcome.problems);
+      const errors = outcome.problems.filter((problem) => problem.severity === 'error').length;
+      if (!args.switches.has('json')) io.write(errors ? `${errors} error(s): not ready to plan.\n` : `Consistent${outcome.locked ? ' and locked' : outcome.stale ? '; the lock is stale' : '; not locked yet'}.\n`);
+      return errors ? 1 : 0;
+    }
+    case 'plan': {
+      const outcome = planSpec(project, needId(rest), { overrides: planOverrides(args) });
+      printProblems(io, outcome.problems);
+      if (!outcome.lock) {
+        io.write('Not locked: fix the errors above.\n');
+        return 1;
+      }
+      io.write(`Locked specs/${outcome.lock.id}/spec.lock.json (${outcome.lock.requirements.length} requirement(s), ${outcome.lock.tasks.length} task(s)).\n`);
+      io.write(outcome.savedTo ? `Plan ${outcome.plan!.id} saved (${outcome.savedTo}); final steps verify the spec. Next: run create ${outcome.plan!.id}\n` : 'No plan saved: the project has no ai-agent-setup install (run setup first).\n');
+      return 0;
+    }
+    case 'tasks': {
+      const tasks = specTasks(project, needId(rest));
+      if (args.switches.has('json')) json(io, tasks);
+      else for (const task of tasks) io.write(`${task.id} ${task.text}\n    covers ${task.covers.join(', ')} · after ${task.after.join(', ') || 'none'} · gates ${task.gates.join(', ')}${task.agent ? ` · ${task.agent}` : ''}\n`);
+      return 0;
+    }
+    case 'verify': {
+      const runId = single(args, 'run');
+      const outcome = await verifySpec(project, needId(rest), runId ? { runId } : {});
+      if (args.switches.has('json')) json(io, outcome.trace);
+      else io.write(`${renderTrace(outcome.trace)}\nTrace: ${outcome.files.join(', ')}\nGates: ${outcome.gates.reportPath}\n`);
+      return EXIT[outcome.trace.status];
+    }
+    default:
+      throw new UsageError(SPEC_USAGE);
+  }
+}
+
+function needId(rest: string[]): string {
+  if (!rest[0]) throw new UsageError(SPEC_USAGE);
+  return rest[0];
+}
+
+function recommendOptions(args: ParsedArgs): RecommendOptions {
+  const stack = single(args, 'stack');
+  const product = single(args, 'product');
+  const locale = single(args, 'locale');
+  return { ...(stack ? { stack } : {}), ...(product ? { product } : {}), ...(locale ? { locale } : {}) };
+}
+
+function renderRecommendation(recommendation: DesignRecommendation): string {
+  const { product, pairing } = recommendation;
+  const lines = [`Product: ${product ? product.name : 'none (abstained)'} · confidence ${recommendation.confidence ?? 'none'} · locale ${recommendation.locale}`];
+  if (product && pairing) {
+    const p = product.palette;
+    lines.push(`Palette: primary ${p.primary} on ${p.onPrimary}, accent ${p.accent}, text ${p.foreground} on ${p.background}`, `Type: ${pairing.heading} / ${pairing.body}`);
+  }
+  lines.push('Why:', ...recommendation.reasons.map((reason) => `  - ${reason}`));
+  lines.push(`Rules (${recommendation.rules.length}):`, ...recommendation.rules.map((rule) => `  - ${rule.id} [${rule.check}]: ${rule.require}`));
+  return `${lines.join('\n')}\n`;
+}
+
+const DESIGN_USAGE = 'Usage: design recommend "<brief>" | init "<brief>" [--product id] [--stack s] [--locale vi] | check [--run <run-id>]';
+
+export async function commandDesign(args: ParsedArgs, io: IO): Promise<number> {
+  const [action, ...rest] = args.positionals;
+  const brief = rest.join(' ');
+  switch (action) {
+    case 'recommend': {
+      const recommendation = recommend(brief, recommendOptions(args));
+      if (args.switches.has('json')) json(io, recommendation);
+      else io.write(renderRecommendation(recommendation));
+      return recommendation.product ? 0 : 2;
+    }
+    case 'init': {
+      const outcome = initDesign(root(args, io), brief, recommendOptions(args));
+      io.write(renderRecommendation(outcome.recommendation));
+      io.write(`Wrote ${outcome.files.join(', ')}. Check with: design check\n`);
+      return 0;
+    }
+    case 'check': {
+      const runId = single(args, 'run');
+      const outcome = await checkDesign(root(args, io), runId ? { runId } : {});
+      for (const record of outcome.gates.report.records.filter((item) => item.gate.startsWith('gate.design-'))) io.write(`${record.gate}: ${record.status}${record.reason ? ` — ${record.reason}` : ''}\n`);
+      io.write(`Design: ${outcome.status}. Report: ${outcome.gates.reportPath}\n`);
+      return EXIT[outcome.status];
+    }
+    default:
+      throw new UsageError(DESIGN_USAGE);
+  }
+}

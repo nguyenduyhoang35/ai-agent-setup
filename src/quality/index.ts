@@ -3,8 +3,9 @@ export { gateReportErrors, runGates, renderGateReport, type EvidenceSink, type G
 export { AUDIT_TOOLS, interpretAudit, type AuditTool, type AuditVerdict } from './audits';
 export { parseCoverageReport, type CoverageReport } from './coverage';
 export { firstProgram, isNoOpCommand, killTree, programExists, runCommand, type CommandOutcome } from './execute';
-export { BASE_CHECKS, GATES, gateById, TEST_REPORT_DEFAULTS, type Ecosystem, type GateDefinition, type GateSupport } from './gates';
+export { BASE_CHECKS, GATES, gateById, SPEC_DESIGN_CHECKS, TEST_REPORT_DEFAULTS, type Ecosystem, type GateDefinition, type GateSupport } from './gates';
 export { coverageArtifact, missingCommandReason, resolveCommand, validateGateConfig, type GateConfig, type ProjectFacts, type ResolvedCommand } from './resolve';
 export { BaseGates, type BaselineCache } from './base-gates';
 export { isTestFile, resolveBase } from './base-tree';
 export { compareTestRuns, parseTestResults, provingTests, type RegressionDiff, type TestResults } from './test-results';
+export { DEFAULT_PREVIEW, findBrowser, probeFrame, probePage, readProbe, RENDER_WIDTHS, SPECS_DIR, SpecDesignGates, TOKENS_FILE } from './spec-design-gates';
