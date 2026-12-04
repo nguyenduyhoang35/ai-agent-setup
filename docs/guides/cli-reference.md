@@ -58,6 +58,10 @@ Gate commands come from your configuration first, then your `package.json` scrip
 of your stack (see [docs/v2/16](../v2/16-language-packs.md)). A gate with no command, or whose tool is
 missing, is NOT_VERIFIED with the reason and the fix, never PASS.
 
+Runtime verification gates (opt-in): `gate.contract-compat` compares interface contracts with the base
+commit, and `gate.runtime-journey` runs user journeys in headless Chrome. See
+[runtime verification](runtime-verification.md).
+
 Regression gates compare the working tree with the commit it starts from (merge base with
 `origin/HEAD`, `main` or `master`; `gates["<id>"].base` to change): `gate.no-regression` (no test that
 passed there fails, is skipped or disappears), `gate.regression-proof` (a test fails before the

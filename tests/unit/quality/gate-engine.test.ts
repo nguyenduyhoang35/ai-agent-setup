@@ -119,6 +119,10 @@ describe('gate registry', () => {
   it('should reject malformed gate configuration', () => {
     expect(validateGateConfig({ gates: { 'gate.build': { command: '' } }, extra: 1 }).problems).toHaveLength(2);
     expect(validateGateConfig({ required: ['gate.lint'] })).toEqual({ config: { required: ['gate.lint'] }, problems: [] });
+    const runtime = { gates: { 'gate.contract-compat': { files: ['api/openapi.yaml'] }, 'gate.runtime-journey': { command: 'npm run dev', url: 'http://127.0.0.1:5173' } } };
+    expect(validateGateConfig(runtime)).toEqual({ config: runtime, problems: [] });
+    expect(validateGateConfig({ gates: { 'gate.runtime-journey': { url: 'file:///etc/passwd' } } }).problems).toHaveLength(1);
+    expect(validateGateConfig({ gates: { 'gate.contract-compat': { files: [''] } } }).problems).toHaveLength(1);
   });
 });
 

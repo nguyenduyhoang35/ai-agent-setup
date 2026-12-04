@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `gate.contract-compat` (preview): compares each OpenAPI, JSON Schema or GraphQL contract (named by a
+  locked spec or in `gates.json`) with its version at the base commit, and fails on a change that can
+  break an existing client. Intended breaking changes are accepted by a person in `gates.json`; protobuf
+  contracts are NOT_VERIFIED.
+- `gate.runtime-journey` (preview): runs the journeys in `.ai-agent-setup/journeys/` in headless Chrome
+  (DevTools protocol over a pipe). It can start the project's server, and fails on a failed step, a
+  console error, an uncaught exception or a failed request, with screenshots as evidence. See
+  docs/guides/runtime-verification.md.
 - Project memory (preview): `memory propose|approve|reject|retire|revise|rollback|list|show|relevant|check`.
   Anti-patterns, decisions and conventions with evidence. Confidence is derived from verified evidence
   (signed runs, existing commits). Approval needs a person at a terminal who gives their name. History

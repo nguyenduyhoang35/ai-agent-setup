@@ -263,6 +263,9 @@ export const GATES: readonly GateDefinition[] = [
   gate({ id: 'gate.spec-quality', category: 'documentation', title: 'Spec quality: every locked spec scores at least 80 on the readiness checks, with no contradiction', support: 'built-in', threshold: 80, timeoutMs: MINUTE }),
   gate({ id: 'gate.spec-contracts', category: 'documentation', title: 'Spec contracts: every contract a locked spec names exists and parses (OpenAPI, JSON Schema, GraphQL, protobuf)', support: 'built-in', timeoutMs: MINUTE }),
   gate({ id: 'gate.spec-tasks', category: 'documentation', title: 'Spec tasks: every task is recorded done with its files present; a blocked task fails', support: 'built-in', timeoutMs: MINUTE }),
+  // Runtime verification gates (src/quality/runtime-gates.ts, P2): opt-in, routed by id.
+  gate({ id: 'gate.contract-compat', category: 'integration', title: 'Contract compatibility: no breaking change to an OpenAPI, JSON Schema or GraphQL contract since the base commit', support: 'built-in', timeoutMs: 2 * MINUTE }),
+  gate({ id: 'gate.runtime-journey', category: 'e2e', title: 'User journeys in a headless browser: every step passes, with no console error, uncaught exception or failed request', support: 'built-in', timeoutMs: 5 * MINUTE }),
   gate({ id: 'gate.spec-change', category: 'documentation', title: 'Spec changes: every active change proposal passes review and its lock still matches the change and the living spec', support: 'built-in', timeoutMs: MINUTE }),
 ];
 
