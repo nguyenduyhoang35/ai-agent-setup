@@ -15,7 +15,12 @@ const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 const NON_BLOCKING = constants.O_NONBLOCK ?? 0;
 const MISSING = new Set(['ENOENT', 'ENOTDIR']);
 
-const refuse = (path: string, why: string) => new Error(`Refusing ${JSON.stringify(path)}: ${why}. Nothing there was touched`);
+const REFUSED = 'E_PROJECT_REFUSED';
+
+const refuse = (path: string, why: string) => Object.assign(new Error(`Refusing ${JSON.stringify(path)}: ${why}. Nothing there was touched`), { code: REFUSED });
+
+/** True for the errors these operations raise when they refuse a path (never for a missing file). */
+export const isRefusal = (error: unknown): boolean => errorCode(error) === REFUSED;
 
 function errorCode(error: unknown): string {
   return (error as NodeJS.ErrnoException | null)?.code ?? '';
@@ -93,7 +98,10 @@ function readHere(path: string, name: string, realRoot: string): Read {
   }
   try {
     const opened = fstatSync(fd);
-    return opened.isFile() ? { content: readFileSync(fd), mode: opened.mode & 0o7777 } : null;
+    if (!opened.isFile()) return null;
+    // The other names of a hard link can be anywhere, outside the project too: fail closed.
+    if (opened.nlink > 1) throw refuse(path, `it has ${opened.nlink} hard links and may be a file from outside the project; make it a separate copy`);
+    return { content: readFileSync(fd), mode: opened.mode & 0o7777 };
   } finally {
     closeSync(fd);
   }
@@ -135,7 +143,8 @@ export function makeProjectDirectories(root: string, dir: string): string[] {
 /**
  * Puts a file in place through a temporary one and a rename, both in the directory held, so it is
  * never half-written and a link at its name is replaced, not written through. The temporary name
- * cannot be guessed and is created exclusively. `mode`, when given, is set exactly (no umask).
+ * cannot be guessed and is created exclusively. `mode`, when given, is set exactly (no umask); else a
+ * file that is replaced keeps its permissions, so its content never becomes readable by more people.
  */
 export function writeProjectFile(
   root: string,
@@ -146,12 +155,14 @@ export function writeProjectFile(
 ): string[] {
   const { dir, name } = split(path);
   return inDirectory(root, path, dir, createParents, () => {
+    const replaced = lstatSync(name, { throwIfNoEntry: false });
+    const keptMode = mode ?? (replaced?.isFile() ? replaced.mode & 0o7777 : undefined);
     const temporary = `${name}.ai-agent-setup.tmp-${tag}-${randomBytes(8).toString('hex')}`;
     try {
-      const fd = openSync(temporary, 'wx');
+      const fd = openSync(temporary, 'wx', keptMode === undefined ? 0o666 : 0o600);
       try {
         writeFileSync(fd, content);
-        if (mode !== undefined) fchmodSync(fd, mode);
+        if (keptMode !== undefined) fchmodSync(fd, keptMode);
       } finally {
         closeSync(fd);
       }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readProjectFile } from '../shared/project-fs';
+import { isRefusal, readProjectFile } from '../shared/project-fs';
 
 /** Installer state lives in one directory per project (docs/v2/05 §11.3). */
 export const STATE_DIR = '.ai-agent-setup';
@@ -51,7 +51,8 @@ export function sha256(content: string): string {
 export function readText(root: string, path: string): string | null {
   try {
     return readProjectFile(root, path)?.toString('utf8') ?? null;
-  } catch {
+  } catch (error) {
+    if (isRefusal(error)) throw error;
     return null;
   }
 }
