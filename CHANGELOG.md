@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Runtime isolation on Linux: profile `restricted` through bubblewrap (`linux-bubblewrap` provider),
   with a live probe that refuses when bwrap is missing or user namespaces are blocked. Verified on one
   kernel (6.8 aarch64); see docs/v2/12 §1b for the differences from macOS.
+- Benchmark reports give, per arm, the test pass rate, the regression rate (the fixture's own tests,
+  now recorded on their own in each trial) and the share of trials a person must settle, each with
+  its count and what it is out of. Not measured shows as `n/a`, not 0.
 
 ### Security
 - `setup`, `update` and `rollback` refuse, before any write, paths and links that lead outside the project

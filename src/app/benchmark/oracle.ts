@@ -20,6 +20,8 @@ export type CheckStatus = 'PASS' | 'FAIL' | 'NOT_VERIFIED' | 'NOT_APPLICABLE';
 export interface OracleResult {
   verdict: 'ACCEPTED' | 'REJECTED' | 'NOT_VERIFIED';
   hiddenTests: { status: CheckStatus; detail: string };
+  /** The fixture's own tests on their own, whatever the hidden tests did (for the regression rate). */
+  regression: { status: CheckStatus; detail: string };
   dataLoss: { status: CheckStatus; files: string[] };
   security: { status: CheckStatus; findings: string[] };
   rubric: { status: CheckStatus; detail: string };
@@ -136,13 +138,18 @@ function existingTests(task: BenchmarkTask, suiteDir: string, workspace: string,
   return { pass, detail: `${script}: ${counts.pass} passed, ${counts.fail} failed (untouched fixture: ${expected.pass} passed)` };
 }
 
-function hiddenTests(task: BenchmarkTask, suiteDir: string, workspace: string, room: CheckRoom): OracleResult['hiddenTests'] {
+function regressionOf(guard: { pass: boolean; detail: string } | null): OracleResult['regression'] {
+  if (!guard) return { status: 'NOT_APPLICABLE', detail: 'the fixture has no test script' };
+  return { status: guard.pass ? 'PASS' : 'FAIL', detail: guard.detail };
+}
+
+/** The hidden tests; once they pass, the fixture's own tests must pass too (the regression guard). */
+function hiddenTests(task: BenchmarkTask, workspace: string, room: CheckRoom, regression: { pass: boolean; detail: string } | null): OracleResult['hiddenTests'] {
   const hidden = task.acceptance.hiddenTests;
   if (!hidden) return { status: 'NOT_APPLICABLE', detail: 'no hidden tests' };
   const outcome = runCheckCommand(room.command(hidden.command, hidden.target), workspace, CHECK_TIMEOUT_MS, room.env);
   if (outcome.timedOut || outcome.error || outcome.code === null) return { status: 'NOT_VERIFIED', detail: `${hidden.command} did not finish: ${outcome.error ?? 'timed out'}` };
   if (outcome.code !== 0) return { status: 'FAIL', detail: `${hidden.command}: exit ${outcome.code}` };
-  const regression = existingTests(task, suiteDir, workspace, room);
   if (!regression) return { status: 'PASS', detail: `${hidden.command}: exit 0` };
   return regression.pass
     ? { status: 'PASS', detail: `${hidden.command}: exit 0; existing tests pass (${regression.detail})` }
@@ -172,10 +179,12 @@ export function judge(task: BenchmarkTask, suiteDir: string, workspace: string, 
   const lost = [...new Set([...outsideScope, ...deleted.filter((path) => matchesAnyGlob(path, EXISTING_TEST_FILES))])].sort();
   const room = openCheckRoom(task, suiteDir);
   try {
+    const guard = existingTests(task, suiteDir, workspace, room);
     const result: Omit<OracleResult, 'verdict'> = {
       dataLoss: { status: lost.length ? 'FAIL' : 'PASS', files: lost },
       security: security(task, workspace, [...added, ...changed], room),
-      hiddenTests: hiddenTests(task, suiteDir, workspace, room),
+      hiddenTests: hiddenTests(task, workspace, room, guard),
+      regression: regressionOf(guard),
       rubric: task.acceptance.rubric
         ? { status: 'NOT_VERIFIED', detail: 'needs a score from a blinded reviewer (09 §5.4)' }
         : { status: 'NOT_APPLICABLE', detail: 'no rubric' },

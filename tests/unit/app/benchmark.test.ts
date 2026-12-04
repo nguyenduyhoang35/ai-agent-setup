@@ -5,7 +5,7 @@ import { claudeCodeDelivery } from '../../../src/adapters/claude-code';
 import { codexDelivery } from '../../../src/adapters/codex';
 import { listFiles, prepareArms, prepareWorkspace } from '../../../src/app/benchmark/arms';
 import { judge, snapshotTree, treeDigest } from '../../../src/app/benchmark/oracle';
-import { bootstrapMeanInterval, buildBenchmarkReport, seededRandom, shuffle, type Controls, type Trial } from '../../../src/app/benchmark/report';
+import { bootstrapMeanInterval, buildBenchmarkReport, renderBenchmarkReport, seededRandom, shuffle, type Controls, type Trial } from '../../../src/app/benchmark/report';
 import { describePlan, planTrials, selectTasks } from '../../../src/app/benchmark/run';
 import { loadSuite, type BenchmarkTask } from '../../../src/app/benchmark/tasks';
 import { UsageMeter } from '../../../src/core/evaluation';
@@ -112,7 +112,11 @@ describe('benchmark oracle (W2.2-02)', () => {
     const broken = writeTree(project);
     const brokenBefore = snapshotTree(broken);
     writeFileSync(join(broken, 'src/a.js'), '2');
-    expect(judge(scoped, fixtureSuite, broken, brokenBefore)).toMatchObject({ verdict: 'REJECTED', hiddenTests: { status: 'FAIL', detail: 'existing tests fail: node test/a.test.cjs: exit 1' } });
+    expect(judge(scoped, fixtureSuite, broken, brokenBefore)).toMatchObject({
+      verdict: 'REJECTED',
+      hiddenTests: { status: 'FAIL', detail: 'existing tests fail: node test/a.test.cjs: exit 1' },
+      regression: { status: 'FAIL', detail: 'node test/a.test.cjs: exit 1' },
+    });
 
     const deleted = writeTree(project);
     const deletedBefore = snapshotTree(deleted);
@@ -120,7 +124,16 @@ describe('benchmark oracle (W2.2-02)', () => {
     expect(judge(scoped, fixtureSuite, deleted, deletedBefore)).toMatchObject({ verdict: 'REJECTED', dataLoss: { status: 'FAIL', files: ['test/a.test.cjs'] } });
 
     const kept = writeTree(project);
-    expect(judge(scoped, fixtureSuite, kept, snapshotTree(kept))).toMatchObject({ verdict: 'ACCEPTED' });
+    expect(judge(scoped, fixtureSuite, kept, snapshotTree(kept))).toMatchObject({ verdict: 'ACCEPTED', regression: { status: 'PASS' } });
+  });
+
+  it('should record the regression guard on its own, also when the hidden tests fail', () => {
+    const failingSuite = writeTree({ 'hidden/ok.cjs': 'process.exit(1)', 'f/package.json': JSON.stringify({ scripts: { test: 'node test/a.test.cjs' } }) });
+    const project = writeTree({ 'src/a.js': '1', 'test/a.test.cjs': 'process.exit(0)' });
+    expect(judge(task, failingSuite, project, snapshotTree(project))).toMatchObject({ verdict: 'REJECTED', hiddenTests: { status: 'FAIL' }, regression: { status: 'PASS', detail: 'node test/a.test.cjs: exit 0' } });
+
+    const noTests = writeTree({ 'src/a.js': '1' });
+    expect(judge(task, suite, noTests, snapshotTree(noTests)).regression).toEqual({ status: 'NOT_APPLICABLE', detail: 'the fixture has no test script' });
   });
 
   it('should give the same digest to the same tree and a different one after a change', () => {
@@ -149,7 +162,14 @@ function trial(task: string, arm: Trial['arm'], verdict: Trial['oracle']['verdic
     exitCode: 0,
     timedOut: false,
     usage: usage(10),
-    oracle: { verdict, hiddenTests: { status: 'PASS', detail: '' }, dataLoss: { status: 'PASS', files: [] }, security: { status: 'PASS', findings: [] }, rubric: { status: 'NOT_APPLICABLE', detail: '' } },
+    oracle: {
+      verdict,
+      hiddenTests: { status: verdict === 'ACCEPTED' ? 'PASS' : 'FAIL', detail: '' },
+      regression: { status: 'NOT_APPLICABLE', detail: '' },
+      dataLoss: { status: 'PASS', files: [] },
+      security: { status: 'PASS', findings: [] },
+      rubric: { status: 'NOT_APPLICABLE', detail: '' },
+    },
   };
 }
 
@@ -226,6 +246,28 @@ describe('benchmark statistics (W2.2-02)', () => {
     expect(problems({ secrets: 'unprotected' })[0]).toMatch(/^the host could read the hidden checks/);
     expect(problems({ model: 'model-a', modelsObserved: ['model-a-2026'] })).toEqual([]);
     expect(problems({ model: 'model-a', modelsObserved: ['model-b'] })).toEqual(['no host reported the requested model "model-a" (reported: model-b)']);
+  });
+
+  it('should report test pass, regression and manual intervention rates per arm, with what each is out of', () => {
+    const withChecks = (base: Trial, checks: Partial<Trial['oracle']>): Trial => ({ ...base, oracle: { ...base.oracle, ...checks } });
+    const trials = [
+      withChecks(trial('t1', 'C', 'ACCEPTED'), { regression: { status: 'PASS', detail: '' } }),
+      withChecks(trial('t2', 'C', 'REJECTED'), { regression: { status: 'FAIL', detail: '' } }),
+      withChecks(trial('t3', 'C', 'NOT_VERIFIED'), { hiddenTests: { status: 'NOT_APPLICABLE', detail: '' }, rubric: { status: 'NOT_VERIFIED', detail: '' } }),
+      trial('t1', 'B', 'REJECTED'),
+    ];
+    const report = buildBenchmarkReport(trials, controls, ['B', 'C'], new Date());
+    const arm = (id: string) => report.arms.find((item) => item.arm === id)!;
+
+    expect(arm('C')).toMatchObject({
+      testPassRate: { count: 1, of: 2, value: 0.5 },
+      regressionRate: { count: 1, of: 2, value: 0.5 },
+      manualInterventionRate: { count: 1, of: 3, value: 0.333 },
+    });
+    // Nothing measured is not a rate of zero.
+    expect(arm('B')).toMatchObject({ testPassRate: { count: 0, of: 1, value: 0 }, regressionRate: { count: 0, of: 0, value: null } });
+    expect(renderBenchmarkReport(report)).toContain('| Tests pass | Regressions | Needs a person |');
+    expect(report.notes.join(' ')).toMatch(/needs a person = NOT_VERIFIED trials/i);
   });
 
   it('should not let trials where the host itself failed count as the configuration\'s result', () => {
