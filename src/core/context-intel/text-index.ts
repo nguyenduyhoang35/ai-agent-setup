@@ -24,10 +24,14 @@ export interface TextIndex {
   terms: Record<string, Array<[number, number]>>;
 }
 
-/** Words of a text: lower case, split on anything that is not a letter or digit, and at camelCase and snake_case joins. */
+/**
+ * Words of a text: lower case, split on anything that is not a letter or digit, and at camelCase and
+ * snake_case joins. Dotted numbers such as versions (1.6.1) are also kept whole.
+ */
 export function terms(text: string): string[] {
   const words = text.match(/[\p{L}\p{N}]+(?:['_][\p{L}\p{N}]+)*/gu) ?? [];
-  const out: string[] = [];
+  const versions = text.match(/\p{N}+(?:\.\p{N}+)+/gu) ?? [];
+  const out = versions.filter((version) => version.length <= MAX_TERM_LENGTH);
   for (const word of words) {
     const parts = word.split(/_|(?<=[\p{Ll}\p{N}])(?=\p{Lu})/u).filter(Boolean);
     for (const part of parts.length > 1 ? [word, ...parts] : [word]) {

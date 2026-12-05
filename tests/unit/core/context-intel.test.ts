@@ -31,6 +31,8 @@ describe('text index (BM25 over line chunks)', () => {
   it('should split camelCase and snake_case words and keep the whole word', () => {
     expect(terms('parseHttpHeader read_file_sync x')).toEqual(expect.arrayContaining(['parsehttpheader', 'parse', 'http', 'header', 'read_file_sync', 'read', 'file', 'sync']));
     expect(terms('x')).toEqual([]);
+    expect(terms('release v1.6.1 and 2.0')).toEqual(expect.arrayContaining(['release', '1.6.1', '2.0']));
+    expect(terms('1.6.1')).toEqual(['1.6.1']);
   });
 
   it('should cut chunks on whole lines and number them from 1', () => {
@@ -50,6 +52,9 @@ describe('text index (BM25 over line chunks)', () => {
     const shown = excerpt(text, hits[0]!, 2048);
     expect(shown).toContain('refunds twice');
     expect(searchIndexes([{ doc: 'out', index: indexText(text) }], 'nothing-like-this')).toEqual([]);
+    const versions = `${noise}\nrelease 1.6.1\n${noise}`;
+    const versionHit = searchIndexes([{ doc: 'out', index: indexText(versions, 512) }], '1.6.1', 1)[0]!;
+    expect(excerpt(versions, versionHit, 2048)).toContain('release 1.6.1');
   });
 });
 
