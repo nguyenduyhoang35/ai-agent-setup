@@ -1,0 +1,557 @@
+{
+  "schemaVersion": "foundation-benchmark/v1",
+  "set": "tuning",
+  "node": "v24.21.0",
+  "platform": "darwin 25.2.0",
+  "scenarios": 14,
+  "arms": [
+    {
+      "arm": "baseline",
+      "implementations": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 8,
+        "precision": null,
+        "recall": 0
+      },
+      "standardsRecall": 0,
+      "reuseRate": 0,
+      "wrongStack": 0,
+      "falseReuse": 0,
+      "licenseNotAllowed": 0,
+      "medianTokens": 0,
+      "scenarios": [
+        {
+          "id": "T01-owner-delete",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "T02-stable-errors",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "T03-page-size",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "T04-double-charge",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "T05-json-logs",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "T06-filter-race",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "T07-python-rfc",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "T08-spring-validation",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "T09-docker-base",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "T10-translate-emails",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "T11-sidebar",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "T12-archive-job",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "T13-rename-artifact",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "T14-go-errors",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        }
+      ]
+    },
+    {
+      "arm": "keyword",
+      "implementations": {
+        "tp": 8,
+        "fp": 36,
+        "fn": 0,
+        "precision": 0.182,
+        "recall": 1
+      },
+      "standardsRecall": 0.833,
+      "reuseRate": 1,
+      "wrongStack": 3,
+      "falseReuse": 17,
+      "licenseNotAllowed": 0,
+      "medianTokens": 300,
+      "scenarios": [
+        {
+          "id": "T01-owner-delete",
+          "implementations": [
+            "impl.backend.ts.rbac"
+          ],
+          "standardsFound": [],
+          "tokens": 287
+        },
+        {
+          "id": "T02-stable-errors",
+          "implementations": [
+            "impl.backend.ts.app-error",
+            "impl.backend.java.api-errors",
+            "impl.backend.py.problem-details",
+            "impl.frontend.ts.request-control",
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [
+            "std.error-handling"
+          ],
+          "tokens": 310
+        },
+        {
+          "id": "T03-page-size",
+          "implementations": [
+            "impl.backend.ts.pagination",
+            "impl.backend.ts.app-error"
+          ],
+          "standardsFound": [
+            "std.api.rest"
+          ],
+          "tokens": 290
+        },
+        {
+          "id": "T04-double-charge",
+          "implementations": [
+            "impl.frontend.ts.request-control",
+            "impl.backend.py.problem-details",
+            "impl.backend.ts.idempotency",
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [],
+          "tokens": 318
+        },
+        {
+          "id": "T05-json-logs",
+          "implementations": [
+            "impl.backend.ts.structured-logger",
+            "impl.backend.py.problem-details",
+            "impl.backend.ts.rbac",
+            "impl.backend.java.api-errors"
+          ],
+          "standardsFound": [
+            "std.observability"
+          ],
+          "tokens": 305
+        },
+        {
+          "id": "T06-filter-race",
+          "implementations": [
+            "impl.frontend.ts.request-control",
+            "impl.backend.java.api-errors",
+            "impl.backend.ts.rbac"
+          ],
+          "standardsFound": [],
+          "tokens": 300
+        },
+        {
+          "id": "T07-python-rfc",
+          "implementations": [
+            "impl.backend.py.problem-details",
+            "impl.backend.java.api-errors",
+            "impl.backend.ts.app-error"
+          ],
+          "standardsFound": [
+            "std.error-handling"
+          ],
+          "tokens": 296
+        },
+        {
+          "id": "T08-spring-validation",
+          "implementations": [
+            "impl.backend.java.api-errors",
+            "impl.backend.ts.app-error",
+            "impl.backend.ts.idempotency",
+            "impl.backend.py.problem-details",
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [
+            "std.error-handling"
+          ],
+          "tokens": 313
+        },
+        {
+          "id": "T09-docker-base",
+          "implementations": [
+            "impl.frontend.ts.request-control",
+            "impl.backend.ts.app-error",
+            "impl.backend.ts.structured-logger",
+            "impl.backend.ts.pagination",
+            "impl.backend.ts.idempotency"
+          ],
+          "standardsFound": [],
+          "tokens": 318
+        },
+        {
+          "id": "T10-translate-emails",
+          "implementations": [
+            "impl.backend.java.api-errors"
+          ],
+          "standardsFound": [],
+          "tokens": 284
+        },
+        {
+          "id": "T11-sidebar",
+          "implementations": [
+            "impl.backend.ts.rbac",
+            "impl.frontend.ts.request-control",
+            "impl.backend.ts.idempotency"
+          ],
+          "standardsFound": [],
+          "tokens": 299
+        },
+        {
+          "id": "T12-archive-job",
+          "implementations": [
+            "impl.backend.ts.app-error",
+            "impl.backend.py.problem-details"
+          ],
+          "standardsFound": [],
+          "tokens": 285
+        },
+        {
+          "id": "T13-rename-artifact",
+          "implementations": [
+            "impl.backend.java.api-errors"
+          ],
+          "standardsFound": [],
+          "tokens": 310
+        },
+        {
+          "id": "T14-go-errors",
+          "implementations": [
+            "impl.backend.ts.app-error",
+            "impl.backend.py.problem-details",
+            "impl.backend.ts.pagination",
+            "impl.backend.java.api-errors",
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [],
+          "tokens": 320
+        }
+      ]
+    },
+    {
+      "arm": "select",
+      "implementations": {
+        "tp": 7,
+        "fp": 3,
+        "fn": 1,
+        "precision": 0.7,
+        "recall": 0.875
+      },
+      "standardsRecall": 0.833,
+      "reuseRate": 0.875,
+      "wrongStack": 0,
+      "falseReuse": 0,
+      "licenseNotAllowed": 0,
+      "medianTokens": 250,
+      "scenarios": [
+        {
+          "id": "T01-owner-delete",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 233
+        },
+        {
+          "id": "T02-stable-errors",
+          "implementations": [
+            "impl.backend.ts.app-error"
+          ],
+          "standardsFound": [
+            "std.error-handling"
+          ],
+          "tokens": 330
+        },
+        {
+          "id": "T03-page-size",
+          "implementations": [
+            "impl.backend.ts.pagination"
+          ],
+          "standardsFound": [
+            "std.api.rest"
+          ],
+          "tokens": 292
+        },
+        {
+          "id": "T04-double-charge",
+          "implementations": [
+            "impl.frontend.ts.request-control",
+            "impl.backend.ts.idempotency",
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [],
+          "tokens": 415
+        },
+        {
+          "id": "T05-json-logs",
+          "implementations": [
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [
+            "std.observability"
+          ],
+          "tokens": 250
+        },
+        {
+          "id": "T06-filter-race",
+          "implementations": [
+            "impl.frontend.ts.request-control",
+            "impl.backend.ts.idempotency"
+          ],
+          "standardsFound": [],
+          "tokens": 310
+        },
+        {
+          "id": "T07-python-rfc",
+          "implementations": [
+            "impl.backend.py.problem-details"
+          ],
+          "standardsFound": [
+            "std.error-handling"
+          ],
+          "tokens": 316
+        },
+        {
+          "id": "T08-spring-validation",
+          "implementations": [
+            "impl.backend.java.api-errors"
+          ],
+          "standardsFound": [
+            "std.error-handling"
+          ],
+          "tokens": 508
+        },
+        {
+          "id": "T09-docker-base",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 161
+        },
+        {
+          "id": "T10-translate-emails",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 182
+        },
+        {
+          "id": "T11-sidebar",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 173
+        },
+        {
+          "id": "T12-archive-job",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 226
+        },
+        {
+          "id": "T13-rename-artifact",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 124
+        },
+        {
+          "id": "T14-go-errors",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 392
+        }
+      ]
+    },
+    {
+      "arm": "role-pack",
+      "implementations": {
+        "tp": 7,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.875,
+        "recall": 0.875
+      },
+      "standardsRecall": 1,
+      "reuseRate": 0.875,
+      "wrongStack": 0,
+      "falseReuse": 0,
+      "licenseNotAllowed": 0,
+      "medianTokens": 92,
+      "scenarios": [
+        {
+          "id": "T01-owner-delete",
+          "implementations": [],
+          "standardsFound": [
+            "std.security"
+          ],
+          "tokens": 75
+        },
+        {
+          "id": "T02-stable-errors",
+          "implementations": [
+            "impl.backend.ts.app-error"
+          ],
+          "standardsFound": [
+            "std.error-handling"
+          ],
+          "tokens": 141
+        },
+        {
+          "id": "T03-page-size",
+          "implementations": [
+            "impl.backend.ts.pagination"
+          ],
+          "standardsFound": [
+            "std.api.rest"
+          ],
+          "tokens": 137
+        },
+        {
+          "id": "T04-double-charge",
+          "implementations": [
+            "impl.backend.ts.idempotency",
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [],
+          "tokens": 199
+        },
+        {
+          "id": "T05-json-logs",
+          "implementations": [
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [
+            "std.observability"
+          ],
+          "tokens": 139
+        },
+        {
+          "id": "T06-filter-race",
+          "implementations": [
+            "impl.frontend.ts.request-control"
+          ],
+          "standardsFound": [],
+          "tokens": 154
+        },
+        {
+          "id": "T07-python-rfc",
+          "implementations": [
+            "impl.backend.py.problem-details"
+          ],
+          "standardsFound": [
+            "std.error-handling"
+          ],
+          "tokens": 148
+        },
+        {
+          "id": "T08-spring-validation",
+          "implementations": [
+            "impl.backend.java.api-errors"
+          ],
+          "standardsFound": [
+            "std.error-handling"
+          ],
+          "tokens": 141
+        },
+        {
+          "id": "T09-docker-base",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 74
+        },
+        {
+          "id": "T10-translate-emails",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 77
+        },
+        {
+          "id": "T11-sidebar",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 78
+        },
+        {
+          "id": "T12-archive-job",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 72
+        },
+        {
+          "id": "T13-rename-artifact",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 77
+        },
+        {
+          "id": "T14-go-errors",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 92
+        }
+      ]
+    }
+  ],
+  "notMeasured": [
+    {
+      "item": "development time",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "item": "rework",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "item": "coordination quality between agents",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "item": "quality of the code an agent writes with the context",
+      "status": "NOT_VERIFIED"
+    }
+  ]
+}
