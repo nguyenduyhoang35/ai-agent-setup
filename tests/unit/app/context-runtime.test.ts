@@ -13,7 +13,7 @@ describe('context runtime: stored outputs', () => {
   it('should keep a command output out of the conversation, summarised, searchable and redacted', async () => {
     const root = project();
     // node -e with double quotes runs the same under sh and cmd.exe.
-    const script = `node -e "for (let i = 1; i <= 400; i++) console.log('ok ' + i); console.log('FAIL payment refunds twice'); console.log('token=${TOKEN}'); process.exit(3)"`;
+    const script = `node -e "for (let i = 1; i <= 400; i++) console.log('ok ' + i); console.log('FAIL payment refunds twice'); console.log('token=${TOKEN}'); process.exitCode = 3"`;
     const { summary } = await runAndStore(root, script, { intent: 'fail', timeoutMs: 30_000 });
 
     expect(summary).toMatchObject({ exitCode: 3, lines: 403, interrupted: null });

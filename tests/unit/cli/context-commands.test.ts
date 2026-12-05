@@ -32,7 +32,7 @@ function gitProject(): string {
 describe('context command', () => {
   it('should run a command after a lone --, pass its exit code through, and find it again', async () => {
     const root = gitProject();
-    const run = await cli(root, ['context', 'run', '--intent', 'boom', '--', `node -e "console.log('ok'); console.log('boom'); process.exit(4)"`]);
+    const run = await cli(root, ['context', 'run', '--intent', 'boom', '--', `node -e "console.log('ok'); console.log('boom'); process.exitCode = 4"`]);
     expect(run.code).toBe(4);
     expect(run.out).toContain('exit 4');
     const id = /stored as (o-\S+)/.exec(run.out)![1]!;
