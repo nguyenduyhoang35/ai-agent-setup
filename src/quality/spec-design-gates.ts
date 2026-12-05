@@ -8,6 +8,7 @@ import { combine, requirementsStatus, traceRequirements, type RequirementsTrace 
 import { isRefusal, makeProjectDirectories, readProjectFile, writeProjectFile } from '../shared/project-fs';
 import { redactText } from '../shared/redact';
 import type { EvidenceSink, GateEvidenceItem, GateOutcome } from './engine';
+import { explainExit } from './browser-session';
 import { programExists, type runCommand } from './execute';
 import type { GateDefinition } from './gates';
 import { matchFiles, prepareReportDir, REPORT_DIR } from './report-files';
@@ -302,7 +303,7 @@ export class SpecDesignGates {
     const dump = await this.logged(definition, `${name}.dom`, `${quote(job.browser)} ${flags} --dump-dom ${quote(url)}`, job.timeoutMs);
     const evidence: GateEvidenceItem[] = [dump.item];
     const probe = dump.run.exitCode === 0 ? readProbe(dump.run.output) : null;
-    if (!probe) return { evidence, findings: [], compared: false, unmeasured: `${job.page} at ${job.width}px: the browser did not run the page (exit code ${dump.run.exitCode ?? 'none'})` };
+    if (!probe) return { evidence, findings: [], compared: false, unmeasured: `${job.page} at ${job.width}px: the browser did not run the page (exit code ${dump.run.exitCode ?? 'none'})${dump.run.exitCode === 0 ? '' : explainExit(dump.run.output)}` };
     const png = `${REPORT_DIR}/design/${name}.png`;
     const shot = await this.ctx.exec(`${quote(job.browser)} ${flags} --screenshot=${quote(join(this.ctx.root, png))} ${quote(url)}`, { cwd: this.ctx.root, timeoutMs: job.timeoutMs, ...(this.ctx.signal ? { signal: this.ctx.signal } : {}) });
     const bytes = shot.exitCode === 0 ? readProjectFile(this.ctx.root, png) : null;

@@ -155,6 +155,42 @@ http.createServer((req, res) => {
 }).listen(port, '127.0.0.1');
 `;
 
+/** A stand-in for a browser that cannot start: it says why on stderr and exits, as Chromium does. */
+function brokenBrowser(message: string): string {
+  const dir = mkdtempSync(join(tmpdir(), 'runtime-gates-broken-'));
+  const path = join(dir, 'chromium');
+  writeFileSync(path, `#!/bin/sh\necho '${message}' >&2\nexit 1\n`, { mode: 0o755 });
+  return path;
+}
+
+const NO_SANDBOX = '[1:1:ERROR:zygote_host_impl_linux.cc(130)] No usable sandbox! If you want to live dangerously, try --no-sandbox.';
+
+describe.skipIf(process.platform === 'win32')('a browser that cannot start (P2)', () => {
+  it('should say why it stopped, and not throw from its closed pipes', async () => {
+    const profile = mkdtempSync(join(tmpdir(), 'runtime-gates-profile-'));
+    const session = BrowserSession.launch(brokenBrowser(NO_SANDBOX), profile);
+    await expect(session.newPage()).rejects.toThrow(/exited \(code 1\): Chrome's sandbox cannot start on this host/);
+    expect(session.closed).toBe(true);
+    await session.close();
+  });
+
+  it('should make the journey gate NOT_VERIFIED with that reason, never run Chrome without its sandbox', async () => {
+    const { root, write } = repository({ 'app.html': FORM });
+    write('.ai-agent-setup/journeys/sign-in.json', journey('sign-in', [{ goto: 'app.html' }]));
+    const ctx = context(root, {}, new Map());
+    const exec = () => Promise.resolve({ exitCode: 0, output: '', interrupted: null, error: null, truncated: false });
+    const outcome = await new RuntimeGates({ root, config: {}, evidence: ctx.evidence, exec, browser: brokenBrowser(NO_SANDBOX) }).run(gateById('gate.runtime-journey')!);
+    expect(outcome).toMatchObject({ status: 'NOT_VERIFIED', reason: expect.stringContaining("Chrome's sandbox cannot start on this host") as unknown });
+    expect(outcome.reason).toContain('does not run Chrome without its sandbox');
+  });
+
+  it('should pass on the last line the browser wrote when the cause is something else', async () => {
+    const profile = mkdtempSync(join(tmpdir(), 'runtime-gates-profile-'));
+    const session = BrowserSession.launch(brokenBrowser('cannot open display'), profile);
+    await expect(session.newPage()).rejects.toThrow('the browser exited (code 1): cannot open display');
+  });
+});
+
 describe.skipIf(!browser)('gate.runtime-journey (P2, real headless Chrome)', () => {
   it('should be NOT_VERIFIED without a journey, and list journeys that are not valid', async () => {
     const { root, write } = repository({ 'app.html': FORM });

@@ -142,6 +142,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registered by each workspace.
 
 ### Fixed
+- Browser gates: a browser that exits at start (for example Chromium whose sandbox cannot start under
+  AppArmor on Ubuntu 23.10+) no longer crashes the CLI with an uncaught pipe error. The gate is
+  NOT_VERIFIED and says why; the toolkit still never runs Chrome without its sandbox.
 - A fresh install no longer fails its own `gate.security-scan`: two examples in the installed content are
   reworded, and the scan no longer takes an ordinary word after "Basic" for credentials (HTTP Basic
   credentials, the base64 of `user:password`, are still reported).
