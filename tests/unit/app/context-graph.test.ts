@@ -144,6 +144,18 @@ describe('context impact and pack', () => {
     expect(impact.dependents.at(-1)).toEqual({ path: 'src/m30.ts', distance: 30, provenance: 'extracted' });
   });
 
+  it('should list a helper in a test folder as a dependent, not as a test to run', () => {
+    const root = writeTree({
+      'src/money.ts': 'export const toCents = (value: number) => Math.round(value * 100);\n',
+      'tests/helpers/prices.ts': 'import { toCents } from "../../src/money";\nexport const price = toCents(1);\n',
+      'tests/cart.test.ts': 'import { price } from "./helpers/prices";\nprice;\n',
+      'src/__tests__/money.ts': 'import { toCents } from "../money";\ntoCents(1);\n',
+    }, 'context-helper-');
+    const impact = contextImpact(root, ['src/money.ts']);
+    expect(impact.dependents.map((file) => file.path)).toContain('tests/helpers/prices.ts');
+    expect(impact.tests.map((test) => test.path).sort()).toEqual(['src/__tests__/money.ts', 'tests/cart.test.ts']);
+  });
+
   it('should find dependents, tests through imports and by name, symbol users and what it cannot see', () => {
     const { root } = sampleProject();
     const impact = contextImpact(root, ['src/money.ts', 'README.md']);

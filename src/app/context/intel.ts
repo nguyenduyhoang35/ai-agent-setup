@@ -29,7 +29,11 @@ const TEST_PATTERNS = AREA_RULES.find((rule) => rule.id === 'tests')!.patterns;
 const MAX_SYMBOLS = 50;
 const MAX_USERS_READ = 200;
 
-const isTest = (path: string) => matchesAnyGlob(path, TEST_PATTERNS);
+const JS_FILE = /\.[cm]?[jt]sx?$/;
+// JS/TS: only what vitest and jest collect by default; a helper in a test folder is not a test to run.
+const RUNNER_TEST = /(\.(test|spec)\.[cm]?[jt]sx?$)|((^|\/)__tests__\/)/;
+
+const isTest = (path: string) => (JS_FILE.test(path) ? RUNNER_TEST.test(path) : matchesAnyGlob(path, TEST_PATTERNS));
 
 /** Files that reach the seeds through imports, with the number of steps; all of them unless `depth` is given. */
 export function dependentsOf(graph: RepoGraph, seeds: readonly string[], depth = Infinity): Map<string, number> {
@@ -130,7 +134,7 @@ export function contextImpact(root: string, files: readonly string[]): ContextIm
     ...targets.filter(isTest).map((path) => ({ path, via: 'changed' as const, distance: 0, provenance: 'extracted' as const })),
     ...dependents.filter((file) => isTest(file.path)).map((file) => ({ path: file.path, via: 'imports' as const, distance: file.distance, provenance: 'extracted' as const })),
   ];
-  for (const path of report.relatedTests) if (!tests.some((test) => test.path === path)) tests.push({ path, via: 'name', distance: null, provenance: 'heuristic' });
+  for (const path of report.relatedTests) if (isTest(path) && !tests.some((test) => test.path === path)) tests.push({ path, via: 'name', distance: null, provenance: 'heuristic' });
   const { symbols, capped } = symbolImpact(root, built, covered);
   const memory = memoryForFiles(root, targets);
   const warnings: string[] = [];

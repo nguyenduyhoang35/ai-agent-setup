@@ -21,6 +21,8 @@ import { exportedFunctions, ORACLE_EXTENSIONS, oracleDependents, oracleGraph, re
 /** Estimated tokens: bytes / 4. An estimate for comparison only, not a tokenizer count. */
 export const tokens = (bytes: number) => Math.round(bytes / 4);
 const isTest = (path: string) => matchesAnyGlob(path, AREA_RULES.find((rule) => rule.id === 'tests')!.patterns);
+// Ground truth for "a test to run": what vitest and jest collect by default, not the toolkit's area rule.
+const isRunnableTest = (path: string) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(path) || /(^|\/)__tests__\//.test(path);
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)]! : 0;
@@ -162,11 +164,11 @@ export async function impactAndTests(project: ProjectContext, samples = 30) {
   const latency: number[] = [];
   for (const file of targets) {
     const truth = oracleDependents(project.oracle, file);
-    const truthTests = [...truth].filter(isTest);
+    const truthTests = [...truth].filter(isRunnableTest);
     const base = grep(project.root, project.files, importGrep(stemOf(file)), file);
     scores.baseline = score(base.files, truth, scores.baseline);
     baseBytes += base.bytes;
-    tests.baseline = score(project.files.filter((path) => isTest(path) && stemOf(path) === stemOf(file)), truthTests, tests.baseline);
+    tests.baseline = score(project.files.filter((path) => isRunnableTest(path) && stemOf(path) === stemOf(file)), truthTests, tests.baseline);
     const started = performance.now();
     const impact = contextImpact(project.root, [file]);
     latency.push(performance.now() - started);
