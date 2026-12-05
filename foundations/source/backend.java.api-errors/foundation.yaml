@@ -1,0 +1,46 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Implementation
+id: impl.backend.java.api-errors
+name: RFC 9457 error envelope for Spring Boot (Java)
+description: RestControllerAdvice mapping AppException, Bean Validation failures and unexpected errors to ProblemDetail with stable codes and a hidden, logged incident id.
+version: 1.0.0
+category: error-handling
+lifecycle: experimental
+owner: maintainers
+tags: [errors, error-handling, problem-details, rfc9457, api, rest, java, spring, backend]
+appliesTo:
+  languages: [java]
+  frameworks:
+    - { name: spring-boot, versions: ">=3.0.0 <4.0.0" }
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup foundations/source/backend.java.api-errors
+  author: ai-agent-setup maintainers
+  confidence: 0.9
+  notes: Written and tested here against Spring Boot 3.5.7. No code copied from other projects.
+dependencies:
+  runtime:
+    - { name: org.springframework.boot:spring-boot-starter-web, version: "3.5.7", license: Apache-2.0 }
+    - { name: org.springframework.boot:spring-boot-starter-validation, version: "3.5.7", license: Apache-2.0 }
+  dev:
+    - { name: org.springframework.boot:spring-boot-starter-test, version: "3.5.7", license: Apache-2.0 }
+  foundations: [std.error-handling, std.api.rest]
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: evidence/impl.backend.java.api-errors.json
+deprecation: null
+files:
+  - src/main/java/foundation/errors/ErrorCode.java
+  - src/main/java/foundation/errors/AppException.java
+  - src/main/java/foundation/errors/ApiExceptionHandler.java
+docs: README.md
+example: src/main/java/foundation/errors/ExampleApplication.java
+test:
+  toolchain: java-maven
+  command: mvn -o -B test
+target: .

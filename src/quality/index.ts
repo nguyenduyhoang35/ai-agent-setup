@@ -13,3 +13,4 @@ export { activeChanges, CHANGE_LOCK_COPIES_DIR, changeLockCopyPath, contractProb
 export { compareContract, contractKind, isRuntimeGate, JOURNEYS_DIR, RUNTIME_GATE_IDS, RuntimeGates, SERVER_READY_MS, type ContractFileKind } from './runtime-gates';
 export { DEFAULT_STEP_TIMEOUT, describeStep, missingEnv, runJourney, type Journey, type JourneyResult, type JourneyStep } from './journey-runner';
 export { BrowserSession } from './browser-session';
+export { FOUNDATION_GATE_IDS, FoundationGates, isFoundationGate, type FoundationSource } from './foundation-gates';

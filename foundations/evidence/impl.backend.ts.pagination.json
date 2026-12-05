@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "foundation-evidence/v1",
+  "id": "impl.backend.ts.pagination",
+  "version": "1.0.0",
+  "digest": "sha256:dbcaf2a0f592da7339e64c8c4ee7d5e1030962ff3376f413fc276dd29c56c8d7",
+  "command": "npx --no-install vitest run foundations/source/backend.ts.pagination",
+  "startedAt": "2026-12-05T16:21:55.661Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v24.21.0",
+    "toolchain": "node"
+  },
+  "status": "PASS",
+  "reason": null,
+  "exitCode": 0,
+  "durationMs": 2003,
+  "output": "\n RUN  v4.1.12 <work>\n\n\n Test Files  2 passed (2)\n      Tests  9 passed (9)\n   Start at  23:21:55\n   Duration  1.70s (transform 23ms, setup 34ms, import 23ms, tests 4ms, environment 0ms)\n\n"
+}

@@ -1,0 +1,40 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Implementation
+id: impl.backend.ts.idempotency
+name: Idempotency keys for side-effecting requests (TypeScript)
+description: Run a payment or other side-effecting request at most once per Idempotency-Key, replaying the stored result and refusing reuse with another request.
+version: 1.0.0
+category: api
+lifecycle: experimental
+owner: maintainers
+tags: [idempotency, retries, payments, api, rest, reliability, backend]
+appliesTo:
+  languages: [typescript]
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup foundations/source/backend.ts.idempotency
+  author: ai-agent-setup maintainers
+  confidence: 0.9
+  notes: Written and tested here. No code copied from other projects.
+dependencies:
+  runtime: []
+  dev:
+    - { name: vitest, version: ">=1", license: MIT }
+  foundations: [std.api.rest]
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: evidence/impl.backend.ts.idempotency.json
+deprecation: null
+files: [idempotency.ts, idempotency.test.ts]
+docs: README.md
+example: example.ts
+test:
+  toolchain: node
+  command: npx vitest run
+target: src/shared/idempotency

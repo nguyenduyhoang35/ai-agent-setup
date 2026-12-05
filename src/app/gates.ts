@@ -4,6 +4,7 @@ import type { ProjectProfile } from '../core/contracts';
 import { detectProject, NODE_LOCKFILES } from '../core/project-detection';
 import { readManifest, MANIFEST_PATH } from '../installer';
 import { type BaselineCache, GATES, gateReportErrors, resolveCommand, runGates, renderGateReport, validateGateConfig, type Ecosystem, type GateConfig, type GateReport, type ProjectFacts } from '../quality';
+import { foundationSource } from './foundation';
 import { Registry, SchemaValidator, validateCatalog } from '../registry';
 import { readProjectFile, writeProjectFile } from '../shared/project-fs';
 import { safeProjectPath } from '../shared/project-path';
@@ -195,6 +196,7 @@ export async function runQualityGates(options: GateRunOptions): Promise<GateRunO
       validate: (record) => validator.validate(RECORD_SCHEMA, record),
       now,
       cache: baselineCache(options.root),
+      foundations: foundationSource,
       ...(options.signal ? { signal: options.signal } : {}),
     },
   );

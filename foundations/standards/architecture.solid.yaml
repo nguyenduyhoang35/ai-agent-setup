@@ -1,0 +1,47 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.architecture.solid
+name: SOLID principles
+description: Single responsibility, open/closed, Liskov substitution, interface segregation and dependency inversion, with the signs that each one is broken.
+version: 1.0.0
+category: architecture
+lifecycle: experimental
+owner: maintainers
+tags:
+  - solid
+  - design
+  - oop
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: unverified
+deprecation: null
+body: architecture.solid.md
+rules:
+  - rule.clean-code
+extends:
+  - std.architecture.principles
+precedence: project-first
+checks:
+  - id: single-responsibility
+    title: A class or module changes for one reason; names do not hide an "and"
+    type: manual
+  - id: dependency-inversion
+    title: Policy code depends on interfaces it owns, not on infrastructure classes
+    type: manual

@@ -1,0 +1,87 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.database
+name: Database standard
+description: Schema changes through versioned migrations, transactions around multi-step writes, bounded queries, and parameters instead of string-built SQL.
+version: 1.0.0
+category: database
+lifecycle: experimental
+owner: maintainers
+tags:
+  - database
+  - migration
+  - transaction
+  - sql
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: database.md
+rules:
+  - rule.database
+  - rule.sql-patterns
+extends: []
+precedence: project-first
+checks:
+  - id: versioned-migrations
+    title: Schema changes live in versioned migration files
+    type: required-file
+    anyOf:
+      - "**/migrations/**"
+      - prisma/migrations/**
+      - src/main/resources/db/migration/**
+      - "**/alembic/versions/**"
+      - "**/db/changelog/**"
+  - id: no-string-built-sql
+    title: No SQL built by concatenating variables
+    type: forbidden-pattern
+    files:
+      - "**/*.ts"
+      - "**/*.tsx"
+      - "**/*.js"
+      - "**/*.jsx"
+      - "**/*.mjs"
+      - "**/*.cjs"
+      - "**/*.java"
+      - "**/*.kt"
+      - "**/*.py"
+      - "**/*.go"
+    exclude:
+      - "**/*.test.*"
+      - "**/*.spec.*"
+      - "**/__tests__/**"
+      - tests/**
+      - test/**
+      - src/test/**
+      - "**/test_*.py"
+      - "**/*_test.go"
+      - node_modules/**
+      - dist/**
+      - build/**
+      - target/**
+      - coverage/**
+      - "**/*.min.js"
+      - vendor/**
+    severity: error
+    pattern: "['\"`]\\s*(SELECT|INSERT|UPDATE|DELETE)\\b[^'\"`]*['\"`]\\s*\\+\\s*[A-Za-z_]|\\b(SELECT|INSERT|UPDATE|DELETE)\\b[^`]*\\$\\{"
+  - id: bounded-queries
+    title: Every list query has a limit; IN lists are chunked to the database maximum
+    type: manual

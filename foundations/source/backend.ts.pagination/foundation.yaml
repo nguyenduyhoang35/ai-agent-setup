@@ -1,0 +1,41 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Implementation
+id: impl.backend.ts.pagination
+name: Server-side pagination and signed cursors (TypeScript)
+description: Parse page parameters with a hard size ceiling, return the server total, and encode tamper-evident cursors for keyset pagination.
+version: 1.0.0
+category: api
+lifecycle: experimental
+owner: maintainers
+tags: [pagination, api, rest, list, cursor, performance, backend]
+appliesTo:
+  languages: [typescript]
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup foundations/source/backend.ts.pagination
+  author: ai-agent-setup maintainers
+  confidence: 0.9
+  notes: Written and tested here. No code copied from other projects.
+dependencies:
+  runtime: []
+  dev:
+    - { name: vitest, version: ">=1", license: MIT }
+  foundations: [std.api.rest, std.performance]
+security:
+  status: unreviewed
+  notes: Cursor integrity uses HMAC-SHA256 with a constant-time comparison; no independent review yet.
+quality:
+  status: verified
+  evidence: evidence/impl.backend.ts.pagination.json
+deprecation: null
+files: [pagination.ts, pagination.test.ts]
+docs: README.md
+example: example.ts
+test:
+  toolchain: node
+  command: npx vitest run
+target: src/shared/pagination

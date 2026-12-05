@@ -12,6 +12,7 @@ import { matchFiles } from './report-files';
 import { coverageArtifact, missingCommandReason, resolveCommand, type GateConfig, type ProjectFacts, type ResolvedCommand } from './resolve';
 import { SpecDesignGates } from './spec-design-gates';
 import { isRuntimeGate, RuntimeGates } from './runtime-gates';
+import { FoundationGates, isFoundationGate, type FoundationSource } from './foundation-gates';
 import { isSpecGate, SpecGates } from './spec-gates';
 
 export interface GateEvidenceItem {
@@ -65,6 +66,8 @@ export interface GateRunContext {
   exec?: typeof runCommand;
   /** Keeps base-commit measurements between invocations (regression gates). */
   cache?: BaselineCache;
+  /** The project's foundations, for the foundation gates; supplied by the app layer. */
+  foundations?: FoundationSource;
 }
 
 export interface GateRunRequest {
@@ -173,6 +176,7 @@ class GateRunner {
 
   async run(definition: GateDefinition): Promise<Outcome> {
     if (isSpecGate(definition.id)) return new SpecGates({ root: this.ctx.root, evidence: this.ctx.evidence }).run(definition);
+    if (isFoundationGate(definition.id)) return new FoundationGates({ root: this.ctx.root, evidence: this.ctx.evidence, ...(this.ctx.foundations ? { foundations: this.ctx.foundations } : {}) }).run(definition);
     if (isRuntimeGate(definition.id)) {
       if (this.ctx.signal?.aborted) return notVerified('cancelled');
       return new RuntimeGates({ root: this.ctx.root, config: this.ctx.config, evidence: this.ctx.evidence, exec: this.exec, ...(this.ctx.signal ? { signal: this.ctx.signal } : {}) }).run(definition);

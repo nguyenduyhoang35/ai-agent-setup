@@ -1,0 +1,77 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.coding.conventions
+name: Coding conventions
+description: Formatting, naming, function size and type safety the whole team and every agent follow, enforced by the project's linter and formatter.
+version: 1.0.0
+category: coding
+lifecycle: experimental
+owner: maintainers
+tags:
+  - baseline
+  - style
+  - naming
+  - lint
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: coding.conventions.md
+rules:
+  - rule.code-style
+  - rule.naming-conventions
+  - rule.clean-code
+extends: []
+precedence: project-first
+checks:
+  - id: linter-config
+    title: The project declares a linter or formatter configuration
+    type: required-file
+    anyOf:
+      - .eslintrc
+      - .eslintrc.*
+      - eslint.config.*
+      - biome.json
+      - .prettierrc
+      - .prettierrc.*
+      - ruff.toml
+      - .ruff.toml
+      - .editorconfig
+      - checkstyle.xml
+      - .golangci.yml
+      - .golangci.yaml
+      - detekt.yml
+  - id: no-ts-ignore
+    title: No @ts-ignore; use @ts-expect-error with a reason
+    type: forbidden-pattern
+    files:
+      - "**/*.ts"
+      - "**/*.tsx"
+    exclude:
+      - node_modules/**
+      - dist/**
+      - build/**
+      - target/**
+      - coverage/**
+      - "**/*.min.js"
+      - vendor/**
+    severity: warning
+    pattern: "@ts-ignore"

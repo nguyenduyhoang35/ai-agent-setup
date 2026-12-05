@@ -1,0 +1,63 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.coding.dependency-boundaries
+name: Dependency boundaries
+description: Production code never imports test code, and every boundary the architecture declares is checked on the import graph rather than trusted.
+version: 1.0.0
+category: coding
+lifecycle: experimental
+owner: maintainers
+tags:
+  - baseline
+  - boundaries
+  - imports
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: coding.dependency-boundaries.md
+rules:
+  - rule.project-structure
+extends: []
+precedence: project-first
+checks:
+  - id: no-test-imports
+    title: Production code does not import test files
+    type: boundary
+    layers:
+      test:
+        - "**/*.test.*"
+        - "**/*.spec.*"
+        - "**/__tests__/**"
+        - tests/**
+        - test/**
+        - src/test/**
+        - "**/test_*.py"
+        - "**/*_test.go"
+      production:
+        - src/**
+        - lib/**
+        - app/**
+        - internal/**
+        - pkg/**
+    allow:
+      test:
+        - production

@@ -1,0 +1,498 @@
+{
+  "schemaVersion": "foundation-benchmark/v1",
+  "node": "v24.21.0",
+  "platform": "darwin 25.2.0",
+  "scenarios": 10,
+  "arms": [
+    {
+      "arm": "baseline",
+      "implementations": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 8,
+        "precision": null,
+        "recall": 0
+      },
+      "standardsRecall": 0,
+      "reuseRate": 0,
+      "wrongStack": 0,
+      "falseReuse": 0,
+      "licenseNotAllowed": 0,
+      "medianTokens": 0,
+      "scenarios": [
+        {
+          "id": "S01-rbac",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "S02-errors",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "S03-pagination",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "S04-idempotency",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "S05-logging",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "S06-stale-search",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "S07-python-errors",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "S08-java-errors",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "S09-no-fit",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        },
+        {
+          "id": "S10-no-go-impl",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 0
+        }
+      ]
+    },
+    {
+      "arm": "keyword",
+      "implementations": {
+        "tp": 8,
+        "fp": 32,
+        "fn": 0,
+        "precision": 0.2,
+        "recall": 1
+      },
+      "standardsRecall": 0.667,
+      "reuseRate": 1,
+      "wrongStack": 8,
+      "falseReuse": 5,
+      "licenseNotAllowed": 0,
+      "medianTokens": 307,
+      "scenarios": [
+        {
+          "id": "S01-rbac",
+          "implementations": [
+            "impl.backend.ts.rbac",
+            "impl.frontend.ts.request-control",
+            "impl.backend.ts.structured-logger",
+            "impl.backend.ts.app-error"
+          ],
+          "standardsFound": [],
+          "tokens": 307
+        },
+        {
+          "id": "S02-errors",
+          "implementations": [
+            "impl.backend.py.problem-details",
+            "impl.backend.ts.app-error",
+            "impl.backend.ts.structured-logger",
+            "impl.backend.java.api-errors",
+            "impl.backend.ts.pagination",
+            "impl.frontend.ts.request-control",
+            "impl.backend.ts.rbac"
+          ],
+          "standardsFound": [
+            "std.api.rest"
+          ],
+          "tokens": 329
+        },
+        {
+          "id": "S03-pagination",
+          "implementations": [
+            "impl.backend.ts.pagination",
+            "impl.backend.ts.structured-logger",
+            "impl.backend.ts.app-error"
+          ],
+          "standardsFound": [
+            "std.api.rest"
+          ],
+          "tokens": 309
+        },
+        {
+          "id": "S04-idempotency",
+          "implementations": [
+            "impl.backend.ts.idempotency",
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [
+            "std.api.rest"
+          ],
+          "tokens": 293
+        },
+        {
+          "id": "S05-logging",
+          "implementations": [
+            "impl.backend.ts.structured-logger",
+            "impl.backend.ts.app-error",
+            "impl.frontend.ts.request-control",
+            "impl.backend.ts.idempotency"
+          ],
+          "standardsFound": [
+            "std.observability",
+            "std.security"
+          ],
+          "tokens": 308
+        },
+        {
+          "id": "S06-stale-search",
+          "implementations": [
+            "impl.frontend.ts.request-control",
+            "impl.backend.py.problem-details",
+            "impl.backend.ts.idempotency"
+          ],
+          "standardsFound": [
+            "std.frontend.components"
+          ],
+          "tokens": 300
+        },
+        {
+          "id": "S07-python-errors",
+          "implementations": [
+            "impl.backend.py.problem-details",
+            "impl.backend.java.api-errors",
+            "impl.backend.ts.pagination",
+            "impl.frontend.ts.request-control",
+            "impl.backend.ts.app-error"
+          ],
+          "standardsFound": [
+            "std.error-handling"
+          ],
+          "tokens": 311
+        },
+        {
+          "id": "S08-java-errors",
+          "implementations": [
+            "impl.backend.py.problem-details",
+            "impl.backend.java.api-errors",
+            "impl.frontend.ts.request-control",
+            "impl.backend.ts.app-error",
+            "impl.backend.ts.idempotency",
+            "impl.backend.ts.structured-logger",
+            "impl.backend.ts.pagination"
+          ],
+          "standardsFound": [
+            "std.api.rest"
+          ],
+          "tokens": 330
+        },
+        {
+          "id": "S09-no-fit",
+          "implementations": [
+            "impl.backend.ts.rbac",
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [],
+          "tokens": 293
+        },
+        {
+          "id": "S10-no-go-impl",
+          "implementations": [
+            "impl.backend.ts.rbac",
+            "impl.backend.ts.app-error",
+            "impl.frontend.ts.request-control"
+          ],
+          "standardsFound": [],
+          "tokens": 299
+        }
+      ]
+    },
+    {
+      "arm": "select",
+      "implementations": {
+        "tp": 8,
+        "fp": 15,
+        "fn": 0,
+        "precision": 0.348,
+        "recall": 1
+      },
+      "standardsRecall": 0.667,
+      "reuseRate": 1,
+      "wrongStack": 0,
+      "falseReuse": 2,
+      "licenseNotAllowed": 0,
+      "medianTokens": 388,
+      "scenarios": [
+        {
+          "id": "S01-rbac",
+          "implementations": [
+            "impl.backend.ts.rbac",
+            "impl.frontend.ts.request-control",
+            "impl.backend.ts.structured-logger",
+            "impl.backend.ts.app-error"
+          ],
+          "standardsFound": [],
+          "tokens": 388
+        },
+        {
+          "id": "S02-errors",
+          "implementations": [
+            "impl.backend.ts.app-error",
+            "impl.backend.ts.structured-logger",
+            "impl.backend.ts.pagination",
+            "impl.frontend.ts.request-control",
+            "impl.backend.ts.rbac"
+          ],
+          "standardsFound": [
+            "std.error-handling",
+            "std.api.rest"
+          ],
+          "tokens": 568
+        },
+        {
+          "id": "S03-pagination",
+          "implementations": [
+            "impl.backend.ts.pagination",
+            "impl.backend.ts.structured-logger",
+            "impl.backend.ts.app-error"
+          ],
+          "standardsFound": [
+            "std.api.rest"
+          ],
+          "tokens": 460
+        },
+        {
+          "id": "S04-idempotency",
+          "implementations": [
+            "impl.backend.ts.idempotency",
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [
+            "std.api.rest"
+          ],
+          "tokens": 269
+        },
+        {
+          "id": "S05-logging",
+          "implementations": [
+            "impl.backend.ts.structured-logger",
+            "impl.backend.ts.app-error",
+            "impl.frontend.ts.request-control",
+            "impl.backend.ts.idempotency"
+          ],
+          "standardsFound": [
+            "std.observability",
+            "std.security"
+          ],
+          "tokens": 482
+        },
+        {
+          "id": "S06-stale-search",
+          "implementations": [
+            "impl.frontend.ts.request-control"
+          ],
+          "standardsFound": [],
+          "tokens": 245
+        },
+        {
+          "id": "S07-python-errors",
+          "implementations": [
+            "impl.backend.py.problem-details"
+          ],
+          "standardsFound": [],
+          "tokens": 237
+        },
+        {
+          "id": "S08-java-errors",
+          "implementations": [
+            "impl.backend.java.api-errors"
+          ],
+          "standardsFound": [
+            "std.error-handling",
+            "std.api.rest"
+          ],
+          "tokens": 668
+        },
+        {
+          "id": "S09-no-fit",
+          "implementations": [
+            "impl.backend.ts.rbac",
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [],
+          "tokens": 265
+        },
+        {
+          "id": "S10-no-go-impl",
+          "implementations": [],
+          "standardsFound": [],
+          "tokens": 476
+        }
+      ]
+    },
+    {
+      "arm": "role-pack",
+      "implementations": {
+        "tp": 8,
+        "fp": 12,
+        "fn": 0,
+        "precision": 0.4,
+        "recall": 1
+      },
+      "standardsRecall": 1,
+      "reuseRate": 1,
+      "wrongStack": 0,
+      "falseReuse": 2,
+      "licenseNotAllowed": 0,
+      "medianTokens": 189,
+      "scenarios": [
+        {
+          "id": "S01-rbac",
+          "implementations": [
+            "impl.backend.ts.rbac",
+            "impl.backend.ts.structured-logger",
+            "impl.backend.ts.app-error"
+          ],
+          "standardsFound": [
+            "std.security"
+          ],
+          "tokens": 260
+        },
+        {
+          "id": "S02-errors",
+          "implementations": [
+            "impl.backend.ts.app-error",
+            "impl.backend.ts.structured-logger",
+            "impl.backend.ts.pagination",
+            "impl.backend.ts.rbac"
+          ],
+          "standardsFound": [
+            "std.error-handling",
+            "std.api.rest"
+          ],
+          "tokens": 319
+        },
+        {
+          "id": "S03-pagination",
+          "implementations": [
+            "impl.backend.ts.pagination",
+            "impl.backend.ts.structured-logger",
+            "impl.backend.ts.app-error"
+          ],
+          "standardsFound": [
+            "std.api.rest"
+          ],
+          "tokens": 258
+        },
+        {
+          "id": "S04-idempotency",
+          "implementations": [
+            "impl.backend.ts.idempotency",
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [
+            "std.api.rest"
+          ],
+          "tokens": 210
+        },
+        {
+          "id": "S05-logging",
+          "implementations": [
+            "impl.backend.ts.structured-logger",
+            "impl.backend.ts.app-error",
+            "impl.backend.ts.idempotency"
+          ],
+          "standardsFound": [
+            "std.observability",
+            "std.security"
+          ],
+          "tokens": 260
+        },
+        {
+          "id": "S06-stale-search",
+          "implementations": [
+            "impl.frontend.ts.request-control"
+          ],
+          "standardsFound": [
+            "std.frontend.components"
+          ],
+          "tokens": 142
+        },
+        {
+          "id": "S07-python-errors",
+          "implementations": [
+            "impl.backend.py.problem-details"
+          ],
+          "standardsFound": [
+            "std.error-handling"
+          ],
+          "tokens": 148
+        },
+        {
+          "id": "S08-java-errors",
+          "implementations": [
+            "impl.backend.java.api-errors"
+          ],
+          "standardsFound": [
+            "std.error-handling",
+            "std.api.rest"
+          ],
+          "tokens": 143
+        },
+        {
+          "id": "S09-no-fit",
+          "implementations": [
+            "impl.backend.ts.rbac",
+            "impl.backend.ts.structured-logger"
+          ],
+          "standardsFound": [],
+          "tokens": 189
+        },
+        {
+          "id": "S10-no-go-impl",
+          "implementations": [],
+          "standardsFound": [
+            "std.security"
+          ],
+          "tokens": 89
+        }
+      ]
+    }
+  ],
+  "notMeasured": [
+    {
+      "item": "development time",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "item": "rework",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "item": "coordination quality between agents",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "item": "quality of the code an agent writes with the context",
+      "status": "NOT_VERIFIED"
+    }
+  ]
+}

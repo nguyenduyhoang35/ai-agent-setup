@@ -1,0 +1,40 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Implementation
+id: impl.frontend.ts.request-control
+name: Latest-only and de-duplicated requests for UIs (TypeScript)
+description: Framework-free helpers that stop stale responses from overwriting newer ones (abort previous call) and share one in-flight request among callers with the same key.
+version: 1.0.0
+category: frontend
+lifecycle: experimental
+owner: maintainers
+tags: [frontend, requests, abort-controller, race-condition, dedupe, performance, search]
+appliesTo:
+  languages: [typescript]
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup foundations/source/frontend.ts.request-control
+  author: ai-agent-setup maintainers
+  confidence: 0.9
+  notes: Written and tested here. No code copied from other projects.
+dependencies:
+  runtime: []
+  dev:
+    - { name: vitest, version: ">=1", license: MIT }
+  foundations: [std.performance]
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: evidence/impl.frontend.ts.request-control.json
+deprecation: null
+files: [request-control.ts, request-control.test.ts]
+docs: README.md
+example: example.ts
+test:
+  toolchain: node
+  command: npx vitest run
+target: src/shared/requests

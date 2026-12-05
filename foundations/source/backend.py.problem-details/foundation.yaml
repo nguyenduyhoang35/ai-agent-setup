@@ -1,0 +1,39 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Implementation
+id: impl.backend.py.problem-details
+name: Application errors as RFC 9457 problem details (Python)
+description: Framework-free AppError with stable codes and a to_problem mapper that hides unexpected errors behind a logged incident id; adapters for FastAPI, Flask, Django.
+version: 1.0.0
+category: error-handling
+lifecycle: experimental
+owner: maintainers
+tags: [errors, error-handling, problem-details, rfc9457, api, python, backend, fastapi, flask, django]
+appliesTo:
+  languages: [python]
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup foundations/source/backend.py.problem-details
+  author: ai-agent-setup maintainers
+  confidence: 0.9
+  notes: Written and tested here. No code copied from other projects. RFC 9457 is the format, not a code source.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: [std.error-handling, std.api.rest]
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: evidence/impl.backend.py.problem-details.json
+deprecation: null
+files: [problem_details.py, test_problem_details.py]
+docs: README.md
+example: example.py
+test:
+  toolchain: python
+  command: python3 -m unittest discover -s . -p "test_*.py"
+target: app/errors

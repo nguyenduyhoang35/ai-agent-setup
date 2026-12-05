@@ -6,6 +6,7 @@ import { listOutputs, outputLines, purgeOutputs, runAndStore, searchOutputs } fr
 import { contextProviders } from '../app/context/providers';
 import { changedFiles } from '../app/impact';
 import { REPO_INDEX, refreshRepoIndex, writeRepoIndex } from '../app/repo-index';
+import { teamRole } from '../core/team';
 import { single, UsageError, type ParsedArgs } from './args';
 
 interface IO {
@@ -16,7 +17,7 @@ interface IO {
 export const CONTEXT_USAGE = [
   'context status | context index [--full]',
   'context impact <file...> [--since ref] | context symbols <name>',
-  'context pack --task "<text>" [--files a,b] [--query "<words>"] [--spec <id> <task>] [--budget bytes] [--include-stale]',
+  'context pack --task "<text>" [--files a,b] [--query "<words>"] [--spec <id> <task>] [--role <team role>] [--budget bytes] [--include-stale]',
   'context run [--intent "<words>"] [--timeout seconds] -- <command>',
   'context search <words...> | context show <output-id> [--lines a-b] | context list | context purge --id <id> | --older-than <days> | --all',
   'context note "<text>" [--blocker] | context journal [--limit n]',
@@ -120,12 +121,15 @@ export async function commandContext(args: ParsedArgs, io: IO): Promise<number> 
       const task = single(args, 'task');
       if (!task) throw new UsageError('context pack needs --task "<what the task is>"');
       const spec = single(args, 'spec');
+      const role = single(args, 'role');
+      if (role && !teamRole(role)) throw new UsageError(`unknown role "${role}"; see team list`);
       if (spec && rest.length !== 1) throw new UsageError('--spec <id> needs the task id after it: context pack --task "…" --spec <id> <task>');
       const pack = buildContextPack(root, {
         task,
         files: args.values.get('files') ?? [],
         ...(single(args, 'query') ? { query: single(args, 'query')! } : {}),
         ...(spec ? { spec: { id: spec, task: rest[0]! } } : {}),
+        ...(role ? { role } : {}),
         ...(single(args, 'budget') ? { budgetBytes: positiveInteger(args, 'budget', 0, 1024 * 1024) } : {}),
         includeStale: args.switches.has('include-stale'),
       });

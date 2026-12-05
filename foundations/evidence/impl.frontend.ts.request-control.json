@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "foundation-evidence/v1",
+  "id": "impl.frontend.ts.request-control",
+  "version": "1.0.0",
+  "digest": "sha256:535a067973ebbe8639b402680c449ee3c3e0256795d5eca3cb729f06415bef62",
+  "command": "npx --no-install vitest run foundations/source/frontend.ts.request-control",
+  "startedAt": "2026-12-05T16:22:01.591Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v24.21.0",
+    "toolchain": "node"
+  },
+  "status": "PASS",
+  "reason": null,
+  "exitCode": 0,
+  "durationMs": 1966,
+  "output": "\n RUN  v4.1.12 <work>\n\n\n Test Files  2 passed (2)\n      Tests  6 passed (6)\n   Start at  23:22:01\n   Duration  1.66s (transform 17ms, setup 9ms, import 19ms, tests 5ms, environment 0ms)\n\n"
+}

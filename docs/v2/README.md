@@ -29,6 +29,8 @@
 | 16 | [Language packs and polyglot gates](16-language-packs.md) | Rules, build skills and gate commands for every common stack |
 | 17 | [Regression gates](17-regression-gates.md) | No test that passed may break, a fix needs a test that fails without it, coverage must not drop |
 | 18 | [Spec intelligence](18-spec-intelligence.md) | Requirement analysis, plan waves and roles, greenfield/brownfield/change workflows, per-task context, spec gates, agent adapters, benchmark |
+| 19 | [Context intelligence](19-context-intelligence.md) | Impact with tests, context packs within a budget, large output kept out of the conversation, session state, benchmark |
+| 20 | [Engineering foundation](20-engineering-foundation.md) | Base Code standards, verified Base Source Code with license and provenance, selection, gates, team roles, delivery modes, benchmark |
 
 User-facing upgrade steps: [Migrating from V1](../guides/migrating-from-v1.md).
 

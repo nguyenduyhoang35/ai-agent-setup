@@ -1,0 +1,82 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.performance
+name: Performance standard
+description: A constant number of queries per request, server-side pagination, no unbounded reads, measured before and after a change.
+version: 1.0.0
+category: performance
+lifecycle: experimental
+owner: maintainers
+tags:
+  - performance
+  - n-plus-one
+  - pagination
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: performance.md
+rules:
+  - rule.system-design
+  - rule.sql-patterns
+extends: []
+precedence: project-first
+checks:
+  - id: no-select-star
+    title: Queries name their columns (no SELECT *)
+    type: forbidden-pattern
+    files:
+      - "**/*.ts"
+      - "**/*.tsx"
+      - "**/*.js"
+      - "**/*.jsx"
+      - "**/*.mjs"
+      - "**/*.cjs"
+      - "**/*.java"
+      - "**/*.kt"
+      - "**/*.py"
+      - "**/*.go"
+      - "**/*.sql"
+      - "**/*.xml"
+    exclude:
+      - "**/*.test.*"
+      - "**/*.spec.*"
+      - "**/__tests__/**"
+      - tests/**
+      - test/**
+      - src/test/**
+      - "**/test_*.py"
+      - "**/*_test.go"
+      - node_modules/**
+      - dist/**
+      - build/**
+      - target/**
+      - coverage/**
+      - "**/*.min.js"
+      - vendor/**
+    severity: warning
+    pattern: (?<![\w])SELECT\s+\*\s+FROM
+  - id: constant-queries
+    title: The number of queries per request does not grow with the number of rows
+    type: manual
+  - id: measured
+    title: A performance change records before and after numbers on realistic data
+    type: manual

@@ -136,9 +136,25 @@ See the [packs guide](packs.md).
 | `context index [--full]` | Store the import and symbol indexes, reading only changed files; `--full` compares with a rebuild (exit 1 if they differ) |
 | `context impact <files…> \| --since <ref>` | Dependencies, dependents with distance, tests (imports, then by name), symbol users, decisions, risk, what the graph cannot see |
 | `context symbols <name>` | Top-level declarations matching a name |
-| `context pack --task "…" [--files] [--query] [--spec <id> <task>] [--budget bytes] [--include-stale]` | A context pack within a byte budget, with quality, left-out items and how to fetch them |
+| `context pack --task "…" [--files] [--query] [--spec <id> <task>] [--role <role>] [--budget bytes] [--include-stale]` | A context pack within a byte budget, with quality, left-out items and how to fetch them |
 | `context run [--intent words] [--timeout s] -- <command>` | Run a command, keep its output (redacted), print a summary; exit code passed through |
 | `context search <words>`, `context show <id> [--lines a-b]`, `context list`, `context purge --id\|--older-than <days>\|--all` | Search, read, list and remove stored outputs |
 | `context note "<text>" [--blocker]`, `context journal [--limit n]` | Record a note or blocker in the session journal; show the last events |
 
 See the [context intelligence guide](context-intelligence.md).
+
+## Engineering foundation (preview)
+
+| Command | What it does |
+|---|---|
+| `foundation list [--kind k]`, `foundation search <words>`, `foundation show <id>` | Registry entries: standards, implementations, templates, with license, provenance and evidence |
+| `foundation validate` | Schema, references, lifecycle and license checks of the registry (exit 1 on error) |
+| `foundation facts`, `foundation select --task "…" [--allow-unverified]` | What was read from the project; entries ranked for a task, with reasons, cautions and rejections |
+| `foundation verify [id…] [--record]` | Run implementations' tests; `--record` writes evidence bound to the source digest |
+| `foundation adopt <std…>`, `foundation check [std…]` | Record standards in the project lock; run their checks |
+| `foundation apply <impl> [--to dir] [--dry-run] [--force]`, `foundation status` | Copy verified code with its standards; drift, upgrades and deprecations |
+| `team list`, `team show <role>`, `team modes` | The 18 roles over the catalog agents; the 8 delivery modes |
+| `team plan --mode <m> --task "…"` | Stages, roles, workflows, commands and gates for a task, and each role's foundation |
+| `context pack … --role <role>` | Narrow the pack's foundation section to that role |
+
+Gates `gate.foundation-standards`, `gate.foundation-provenance` and `gate.license-compliance` are opt-in. See the [engineering foundation guide](engineering-foundation.md).

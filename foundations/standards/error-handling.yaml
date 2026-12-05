@@ -1,0 +1,92 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.error-handling
+name: Error handling
+description: Errors are never swallowed, carry a stable code, are mapped once at the boundary, and do not leak internals to clients.
+version: 1.0.0
+category: error-handling
+lifecycle: experimental
+owner: maintainers
+tags:
+  - errors
+  - exceptions
+  - boundary
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: error-handling.md
+rules:
+  - rule.error-handling
+extends: []
+precedence: project-first
+checks:
+  - id: no-empty-catch
+    title: No empty catch block
+    type: forbidden-pattern
+    files:
+      - "**/*.ts"
+      - "**/*.tsx"
+      - "**/*.js"
+      - "**/*.jsx"
+      - "**/*.java"
+      - "**/*.kt"
+    exclude:
+      - "**/*.test.*"
+      - "**/*.spec.*"
+      - "**/__tests__/**"
+      - tests/**
+      - test/**
+      - src/test/**
+      - "**/test_*.py"
+      - "**/*_test.go"
+      - node_modules/**
+      - dist/**
+      - build/**
+      - target/**
+      - coverage/**
+      - "**/*.min.js"
+      - vendor/**
+    severity: error
+    pattern: catch\s*(\([^)]*\))?\s*\{\s*\}
+  - id: no-bare-except-pass
+    title: No bare except that passes
+    type: forbidden-pattern
+    files:
+      - "**/*.py"
+    exclude:
+      - "**/*.test.*"
+      - "**/*.spec.*"
+      - "**/__tests__/**"
+      - tests/**
+      - test/**
+      - src/test/**
+      - "**/test_*.py"
+      - "**/*_test.go"
+      - node_modules/**
+      - dist/**
+      - build/**
+      - target/**
+      - coverage/**
+      - "**/*.min.js"
+      - vendor/**
+    severity: error
+    pattern: except\s*:\s*pass\b

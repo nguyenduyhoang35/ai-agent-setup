@@ -1,0 +1,41 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Implementation
+id: impl.backend.ts.rbac
+name: RBAC with own/tenant scopes (TypeScript)
+description: Deny-by-default role-based authorization with role inheritance, own/tenant/any scopes on resources, and a reason for every decision.
+version: 1.0.0
+category: security
+lifecycle: experimental
+owner: maintainers
+tags: [authorization, rbac, permissions, roles, security, multi-tenant, api, backend]
+appliesTo:
+  languages: [typescript]
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup foundations/source/backend.ts.rbac
+  author: ai-agent-setup maintainers
+  confidence: 0.9
+  notes: Written and tested here. No code copied from other projects.
+dependencies:
+  runtime: []
+  dev:
+    - { name: vitest, version: ">=1", license: MIT }
+  foundations: [std.security]
+security:
+  status: unreviewed
+  notes: Authorization code; needs an independent security review before production use.
+quality:
+  status: verified
+  evidence: evidence/impl.backend.ts.rbac.json
+deprecation: null
+files: [rbac.ts, rbac.test.ts]
+docs: README.md
+example: example.ts
+test:
+  toolchain: node
+  command: npx vitest run
+target: src/shared/authz

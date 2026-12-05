@@ -1,0 +1,73 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.ui-ux.engineering
+name: UI/UX engineering
+description: Components built from design tokens, every screen state (loading, empty, error, success) designed, and UI changes checked visually.
+version: 1.0.0
+category: ui-ux
+lifecycle: experimental
+owner: maintainers
+tags:
+  - ui
+  - design-system
+  - tokens
+  - states
+  - components
+appliesTo:
+  languages:
+    - typescript
+    - javascript
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: ui-ux.engineering.md
+rules: []
+extends:
+  - std.accessibility
+precedence: project-first
+checks:
+  - id: tokens-not-hex
+    title: Components use design tokens, not literal hex colours
+    type: forbidden-pattern
+    files:
+      - "**/components/**/*.tsx"
+      - "**/components/**/*.jsx"
+      - "**/components/**/*.vue"
+    exclude:
+      - "**/*.test.*"
+      - "**/*.spec.*"
+      - "**/__tests__/**"
+      - tests/**
+      - test/**
+      - src/test/**
+      - "**/test_*.py"
+      - "**/*_test.go"
+      - node_modules/**
+      - dist/**
+      - build/**
+      - target/**
+      - coverage/**
+      - "**/*.min.js"
+      - vendor/**
+    severity: warning
+    pattern: "#[0-9a-fA-F]{6}\\b"
+  - id: all-states
+    title: Every data view has loading, empty, error and success states
+    type: manual

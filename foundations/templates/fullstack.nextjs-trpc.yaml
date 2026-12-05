@@ -1,0 +1,128 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Template
+id: tpl.fullstack.nextjs-trpc
+name: Full-stack Next.js + tRPC app (TypeScript)
+description: Next.js 14 with tRPC 11, Prisma, NextAuth and TanStack Query in one TypeScript codebase.
+version: 1.0.0
+category: project
+lifecycle: experimental
+owner: maintainers
+tags:
+  - template
+  - greenfield
+  - fullstack
+  - nextjs
+  - trpc
+  - prisma
+  - next-auth
+  - react
+appliesTo:
+  languages:
+    - typescript
+  frameworks: []
+  architectures:
+    - ssr
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup templates/fullstack
+  author: ai-agent-setup maintainers
+  confidence: 0.6
+  notes: Shipped since V1. Dependency ranges were written by hand and have not been re-audited for this registry.
+dependencies:
+  runtime:
+    - name: "@prisma/client"
+      version: ^5.18.0
+      license: Apache-2.0
+    - name: "@tanstack/react-query"
+      version: ^5.51.0
+      license: MIT
+    - name: "@trpc/client"
+      version: ^11.0.0
+      license: MIT
+    - name: "@trpc/next"
+      version: ^11.0.0
+      license: MIT
+    - name: "@trpc/react-query"
+      version: ^11.0.0
+      license: MIT
+    - name: "@trpc/server"
+      version: ^11.0.0
+      license: MIT
+    - name: bcrypt
+      version: ^5.1.1
+      license: MIT
+    - name: clsx
+      version: ^2.1.0
+      license: MIT
+    - name: next
+      version: ^14.2.0
+      license: MIT
+    - name: next-auth
+      version: ^4.24.0
+      license: ISC
+    - name: react
+      version: ^18.3.0
+      license: MIT
+    - name: react-dom
+      version: ^18.3.0
+      license: MIT
+    - name: superjson
+      version: ^2.2.0
+      license: MIT
+    - name: tailwind-merge
+      version: ^2.4.0
+      license: MIT
+    - name: zod
+      version: ^3.23.0
+      license: MIT
+  dev:
+    - name: "@types/bcrypt"
+      version: ^5.0.2
+      license: MIT
+    - name: "@types/node"
+      version: ^22.0.0
+      license: MIT
+    - name: "@types/react"
+      version: ^18.3.0
+      license: MIT
+    - name: "@types/react-dom"
+      version: ^18.3.0
+      license: MIT
+    - name: autoprefixer
+      version: ^10.4.0
+      license: MIT
+    - name: eslint
+      version: ^9.0.0
+      license: MIT
+    - name: eslint-config-next
+      version: ^14.2.0
+      license: MIT
+    - name: postcss
+      version: ^8.4.0
+      license: MIT
+    - name: prisma
+      version: ^5.18.0
+      license: Apache-2.0
+    - name: tailwindcss
+      version: ^3.4.0
+      license: MIT
+    - name: tsx
+      version: ^4.16.0
+      license: MIT
+    - name: typescript
+      version: ^5.5.0
+      license: Apache-2.0
+  foundations: []
+security:
+  status: unreviewed
+  notes: Pinned ranges are not audited for advisories; run npm audit after create.
+quality:
+  status: unverified
+  evidence: Templates are not built or tested by the registry.
+deprecation: null
+path: templates/fullstack
+create:
+  type: fullstack
+docs: fullstack.nextjs-trpc.md

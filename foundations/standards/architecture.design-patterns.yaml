@@ -1,0 +1,43 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.architecture.design-patterns
+name: Design patterns
+description: When to use the common patterns (strategy, adapter, factory, repository, unit of work, observer, decorator) and when a plain function is better.
+version: 1.0.0
+category: architecture
+lifecycle: experimental
+owner: maintainers
+tags:
+  - patterns
+  - design
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: unverified
+deprecation: null
+body: architecture.design-patterns.md
+rules:
+  - rule.clean-code
+extends:
+  - std.architecture.solid
+precedence: project-first
+checks:
+  - id: pattern-has-reason
+    title: Each pattern in a change solves a named problem; no pattern is added for later
+    type: manual
