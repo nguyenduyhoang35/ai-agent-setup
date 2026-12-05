@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "foundation-evidence/v1",
+  "id": "impl.backend.ts.app-error",
+  "version": "1.0.0",
+  "digest": "sha256:43d3fbdb7fb9a20400ebd949d5a546069c2b202001a9c21a16373d817adcdbf7",
+  "command": "npx --no-install vitest run foundations/source/backend.ts.app-error",
+  "startedAt": "2026-12-05T16:21:51.715Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v24.21.0",
+    "toolchain": "node"
+  },
+  "status": "PASS",
+  "reason": null,
+  "exitCode": 0,
+  "durationMs": 1963,
+  "output": "\n RUN  v4.1.12 <work>\n\n\n Test Files  2 passed (2)\n      Tests  7 passed (7)\n   Start at  23:21:51\n   Duration  1.66s (transform 16ms, setup 9ms, import 19ms, tests 4ms, environment 0ms)\n\n"
+}

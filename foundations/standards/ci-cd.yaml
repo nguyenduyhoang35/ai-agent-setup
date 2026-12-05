@@ -1,0 +1,73 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.ci-cd
+name: CI/CD standard
+description: Every change builds, tests and scans in CI from a locked dependency set; deployments are staged with a rollback path.
+version: 1.0.0
+category: ci-cd
+lifecycle: experimental
+owner: maintainers
+tags:
+  - ci
+  - cd
+  - pipeline
+  - deployment
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: ci-cd.md
+rules:
+  - rule.git-workflow
+extends: []
+precedence: project-first
+checks:
+  - id: ci-pipeline
+    title: A CI pipeline is defined in the repository
+    type: required-file
+    anyOf:
+      - .github/workflows/*.yml
+      - .github/workflows/*.yaml
+      - .gitlab-ci.yml
+      - Jenkinsfile
+      - azure-pipelines.yml
+      - .circleci/config.yml
+      - bitbucket-pipelines.yml
+  - id: locked-dependencies
+    title: Dependencies are locked
+    type: required-file
+    anyOf:
+      - package-lock.json
+      - pnpm-lock.yaml
+      - yarn.lock
+      - bun.lockb
+      - poetry.lock
+      - uv.lock
+      - Pipfile.lock
+      - go.sum
+      - Cargo.lock
+      - gradle.lockfile
+      - composer.lock
+      - Gemfile.lock
+    severity: warning
+  - id: rollback-path
+    title: Each deployment names how it is rolled back
+    type: manual

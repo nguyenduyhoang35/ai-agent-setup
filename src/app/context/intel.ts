@@ -16,10 +16,13 @@ import { analyzeImpact, AREA_RULES, buildProjectModel, moduleOf, type RepoGraph 
 import type { ImpactReport } from '../../core/contracts';
 import { matchesAnyGlob } from '../../shared/glob';
 import { readProjectFile } from '../../shared/project-fs';
+import { readFoundationsLock } from '../foundation';
 import { readLatestHandoff } from '../handoff';
 import { loadMemory, memoryForFiles, type Trust } from '../memory';
 import { git } from '../run-files';
 import { buildTaskContext } from '../spec-intel';
+import { teamRole } from '../../core/team';
+import { roleFoundation } from '../team';
 import { builtinGraph, type BuiltinGraph } from './graph';
 import { externalUsers, graphifyProvider } from './graphify';
 import { appendJournal, fieldText, readJournal } from './journal';
@@ -178,6 +181,8 @@ export interface PackRequest {
   /** Extra search words; the task text is always searched. */
   query?: string;
   spec?: { id: string; task: string };
+  /** Team role the package is for: narrows the foundation to what that role works from. */
+  role?: string;
   budgetBytes?: number;
   includeStale?: boolean;
 }
@@ -303,6 +308,38 @@ function sessionCandidates(root: string): ContextCandidate[] {
   return candidates;
 }
 
+const MAX_TASK_STANDARDS = 5;
+
+/** Base Code and Base Source Code for the task: adopted standards, matching standards, verified implementations. */
+function foundationCandidates(root: string, task: string, role: string | undefined): { candidates: ContextCandidate[]; warnings: string[] } {
+  if (role && !teamRole(role)) throw new Error(`unknown role "${role}"`);
+  let found: ReturnType<typeof roleFoundation>;
+  let adopted: string[];
+  try {
+    found = roleFoundation(root, task, role);
+    adopted = readFoundationsLock(root).standards.map((item) => item.id);
+  } catch (error) {
+    return { candidates: [], warnings: [`foundation not read: ${(error as Error).message}`] };
+  }
+  const byId = new Map([...found.selection.standards, ...found.selection.recommended].map((candidate) => [candidate.id, candidate]));
+  const base = { category: 'foundation' as const, source: 'foundation', freshness: 'fresh' as const, complete: false };
+  const candidates: ContextCandidate[] = found.implementations.map((impl) => {
+    const candidate = byId.get(impl.id)!;
+    const verified = candidate.evidence === 'pass';
+    const cautions = impl.cautions.length ? `; check: ${impl.cautions.join('; ')}` : '';
+    return { ...base, id: `foundation:${impl.id}`, text: `Reuse ${impl.id} ${impl.version} (${candidate.name}; license ${candidate.license}; tests ${candidate.evidence}) instead of writing it again: foundation apply ${impl.id}${cautions}`, provenance: 'recorded', reliability: verified ? 'verified' : 'unverified', relevance: Math.min(1, impl.score), retrieve: `foundation show ${impl.id}` };
+  });
+  const taskStandards = new Set(found.standards.filter((id) => !adopted.includes(id)).slice(0, MAX_TASK_STANDARDS));
+  for (const id of adopted.filter((item) => found.standards.includes(item) || !role)) {
+    candidates.push({ ...base, id: `foundation:${id}`, text: `The project follows ${id}${byId.get(id) ? ` (${byId.get(id)!.name})` : ''}; foundation check ${id} runs its checks`, provenance: 'recorded', reliability: 'recorded', relevance: 0.85, retrieve: `foundation show ${id}` });
+  }
+  for (const id of taskStandards) {
+    const candidate = byId.get(id);
+    candidates.push({ ...base, id: `foundation:${id}`, text: `Standard ${id}${candidate ? ` (${candidate.name}): ${candidate.reasons[0] ?? 'matches the task'}` : ' applies to the role'}`, provenance: 'heuristic', reliability: 'heuristic', relevance: Math.min(0.8, (candidate?.score ?? 0.5) * 0.8), retrieve: `foundation show ${id}` });
+  }
+  return { candidates, warnings: [] };
+}
+
 function outputCandidates(root: string, query: string): { candidates: ContextCandidate[]; warnings: string[] } {
   const { hits, problems } = searchOutputs(root, query, { limit: 5, maxBytes: 3 * 1024 });
   const top = hits[0]?.score ?? 1;
@@ -325,6 +362,9 @@ export function buildContextPack(root: string, request: PackRequest): ContextPac
   candidates.push(...memory.candidates);
   warnings.push(...memory.warnings);
   candidates.push(...sessionCandidates(root));
+  const foundation = foundationCandidates(root, request.task, request.role);
+  candidates.push(...foundation.candidates);
+  warnings.push(...foundation.warnings);
   const outputs = outputCandidates(root, `${request.task} ${request.query ?? ''}`);
   candidates.push(...outputs.candidates);
   warnings.push(...outputs.warnings);

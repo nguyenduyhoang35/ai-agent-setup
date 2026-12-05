@@ -1,0 +1,63 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.architecture.hexagonal
+name: Hexagonal Architecture (ports and adapters)
+description: The domain talks to the outside world only through ports it defines; adapters implement the ports and are the only code that knows a framework or a driver.
+version: 1.0.0
+category: architecture
+lifecycle: experimental
+owner: maintainers
+tags:
+  - hexagonal
+  - ports
+  - adapters
+  - boundaries
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures:
+    - hexagonal
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: architecture.hexagonal.md
+rules:
+  - rule.system-design
+extends:
+  - std.architecture.principles
+  - std.architecture.solid
+precedence: project-first
+checks:
+  - id: ports-and-adapters
+    title: Domain imports nothing outside itself; ports import only the domain; adapters import ports and domain
+    type: boundary
+    layers:
+      domain:
+        - "**/domain/**"
+      ports:
+        - "**/ports/**"
+        - "**/port/**"
+      adapters:
+        - "**/adapters/**"
+        - "**/adapter/**"
+    allow:
+      ports:
+        - domain
+      adapters:
+        - ports
+        - domain

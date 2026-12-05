@@ -1,0 +1,74 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.observability
+name: Logging and observability
+description: Structured logs with a request id, no personal data or secrets in logs, metrics for rate, errors and duration, traces across services.
+version: 1.0.0
+category: observability
+lifecycle: experimental
+owner: maintainers
+tags:
+  - logging
+  - metrics
+  - tracing
+  - observability
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: observability.md
+rules:
+  - rule.monitoring
+extends: []
+precedence: project-first
+checks:
+  - id: no-console-logging
+    title: Application code logs through the logger, not console or stdout
+    type: forbidden-pattern
+    files:
+      - src/**/*.ts
+      - src/**/*.tsx
+      - src/**/*.js
+      - src/main/java/**/*.java
+    exclude:
+      - "**/*.test.*"
+      - "**/*.spec.*"
+      - "**/__tests__/**"
+      - tests/**
+      - test/**
+      - src/test/**
+      - "**/test_*.py"
+      - "**/*_test.go"
+      - node_modules/**
+      - dist/**
+      - build/**
+      - target/**
+      - coverage/**
+      - "**/*.min.js"
+      - vendor/**
+      - "**/cli/**"
+      - "**/scripts/**"
+      - "**/bin/**"
+    severity: warning
+    pattern: console\.(log|debug)\s*\(|System\.out\.print
+  - id: structured-logs
+    title: Logs are structured (key/value or JSON) and carry a request or correlation id
+    type: manual

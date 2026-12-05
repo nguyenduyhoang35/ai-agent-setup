@@ -1,0 +1,41 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Implementation
+id: impl.backend.ts.structured-logger
+name: Structured JSON logger with secret redaction (TypeScript)
+description: Dependency-free JSON-lines logger with levels, child loggers for request context, and key-based redaction of passwords, tokens and cookies.
+version: 1.0.0
+category: observability
+lifecycle: experimental
+owner: maintainers
+tags: [logging, observability, redaction, security, json, backend]
+appliesTo:
+  languages: [typescript]
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup foundations/source/backend.ts.structured-logger
+  author: ai-agent-setup maintainers
+  confidence: 0.9
+  notes: Written and tested here. No code copied from other projects.
+dependencies:
+  runtime: []
+  dev:
+    - { name: vitest, version: ">=1", license: MIT }
+  foundations: [std.observability, std.security]
+security:
+  status: unreviewed
+  notes: Redaction is by key name only; secrets inside free text are not detected.
+quality:
+  status: verified
+  evidence: evidence/impl.backend.ts.structured-logger.json
+deprecation: null
+files: [logger.ts, logger.test.ts]
+docs: README.md
+example: example.ts
+test:
+  toolchain: node
+  command: npx vitest run
+target: src/shared/logging

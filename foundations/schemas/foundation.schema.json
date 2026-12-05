@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-agent-setup:foundation:v1:entry",
+  "title": "Foundation registry entry",
+  "description": "One Base Code standard, Base Source Code implementation or project template (docs/v2/20).",
+  "type": "object",
+  "required": ["apiVersion", "kind", "id", "name", "description", "version", "category", "lifecycle", "owner", "tags", "appliesTo", "license", "provenance", "dependencies", "security", "quality", "deprecation"],
+  "properties": {
+    "apiVersion": { "const": "foundation.ai-agent-setup/v1" },
+    "kind": { "enum": ["Standard", "Implementation", "Template"] },
+    "id": { "type": "string", "pattern": "^(std|impl|tpl)\\.[a-z0-9]+(?:[.-][a-z0-9]+)*$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "description": { "type": "string", "minLength": 10, "maxLength": 400 },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "category": {
+      "enum": ["architecture", "coding", "api", "database", "security", "testing", "performance", "observability", "error-handling", "documentation", "ci-cd", "accessibility", "ui-ux", "frontend", "backend", "infrastructure", "project"]
+    },
+    "lifecycle": { "enum": ["experimental", "stable", "deprecated"] },
+    "owner": { "type": "string", "minLength": 1 },
+    "tags": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" }, "uniqueItems": true },
+    "appliesTo": {
+      "type": "object",
+      "description": "Where the entry fits. An empty list means any.",
+      "required": ["languages", "frameworks", "architectures", "signals"],
+      "additionalProperties": false,
+      "properties": {
+        "languages": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "frameworks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "versions"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "versions": { "type": "string", "description": "Space-separated comparators, for example \">=17 <20\", or \"*\"." }
+            }
+          }
+        },
+        "architectures": { "type": "array", "items": { "enum": ["layered", "clean", "hexagonal", "ddd", "modular-monolith", "microservices", "monorepo", "spa", "ssr"] }, "uniqueItems": true },
+        "signals": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+      }
+    },
+    "license": { "type": "string", "minLength": 1, "description": "SPDX identifier of the entry's own content." },
+    "provenance": {
+      "type": "object",
+      "required": ["origin", "source", "author", "confidence"],
+      "additionalProperties": false,
+      "properties": {
+        "origin": { "enum": ["first-party", "adapted", "external"] },
+        "source": { "type": "string", "minLength": 1 },
+        "author": { "type": "string", "minLength": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "required": ["runtime", "dev", "foundations"],
+      "additionalProperties": false,
+      "properties": {
+        "runtime": { "$ref": "#/$defs/packages" },
+        "dev": { "$ref": "#/$defs/packages" },
+        "foundations": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+      }
+    },
+    "security": {
+      "type": "object",
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["reviewed", "unreviewed", "known-issues"] },
+        "notes": { "type": "string" },
+        "reviewedBy": { "type": "string" },
+        "reviewedAt": { "type": "string" }
+      }
+    },
+    "quality": {
+      "type": "object",
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["verified", "unverified", "failing"], "description": "Claimed status; the registry recomputes it from evidence and never trusts this alone." },
+        "evidence": { "type": "string" }
+      }
+    },
+    "deprecation": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["since", "replacedBy", "reason"],
+          "additionalProperties": false,
+          "properties": { "since": { "type": "string" }, "replacedBy": { "type": ["string", "null"] }, "reason": { "type": "string" } }
+        }
+      ]
+    },
+    "body": { "type": "string" },
+    "rules": { "type": "array", "items": { "type": "string", "pattern": "^rule\\." }, "uniqueItems": true },
+    "extends": { "type": "array", "items": { "type": "string", "pattern": "^std\\." }, "uniqueItems": true },
+    "precedence": { "enum": ["project-first", "standard-first"] },
+    "checks": { "type": "array", "items": { "$ref": "#/$defs/check" } },
+    "files": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$" }, "minItems": 1, "uniqueItems": true },
+    "docs": { "type": "string" },
+    "example": { "type": "string" },
+    "test": {
+      "type": "object",
+      "required": ["toolchain", "command"],
+      "additionalProperties": false,
+      "properties": {
+        "toolchain": { "enum": ["node", "python", "java-maven"] },
+        "command": { "type": "string", "minLength": 1 }
+      }
+    },
+    "target": { "type": "string", "description": "Default directory, relative to the project, that apply writes into." },
+    "path": { "type": "string", "description": "Template directory, relative to the package root." },
+    "create": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": { "type": { "type": "string" }, "framework": { "type": "string" } }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "Standard" } } },
+      "then": { "required": ["body", "rules", "extends", "precedence", "checks"], "properties": { "id": { "type": "string", "pattern": "^std\\." } } }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "Implementation" } } },
+      "then": { "required": ["files", "docs", "example", "test", "target"], "properties": { "id": { "type": "string", "pattern": "^impl\\." } } }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "Template" } } },
+      "then": { "required": ["path", "create", "docs"], "properties": { "id": { "type": "string", "pattern": "^tpl\\." } } }
+    }
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "version", "license"],
+        "additionalProperties": false,
+        "properties": { "name": { "type": "string" }, "version": { "type": "string" }, "license": { "type": "string" } }
+      }
+    },
+    "check": {
+      "type": "object",
+      "required": ["id", "title", "type"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+        "title": { "type": "string", "minLength": 5 },
+        "type": { "enum": ["boundary", "forbidden-pattern", "required-file", "manual"] },
+        "severity": { "enum": ["error", "warning"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "boundary" } } },
+          "then": {
+            "required": ["layers", "allow"],
+            "properties": {
+              "layers": { "type": "object", "minProperties": 2, "additionalProperties": { "type": "array", "items": { "type": "string" }, "minItems": 1 } },
+              "allow": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "forbidden-pattern" } } },
+          "then": { "required": ["files", "pattern"], "properties": { "files": { "type": "array", "items": { "type": "string" }, "minItems": 1 }, "exclude": { "type": "array", "items": { "type": "string" } }, "pattern": { "type": "string" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "required-file" } } },
+          "then": { "required": ["anyOf"], "properties": { "anyOf": { "type": "array", "items": { "type": "string" }, "minItems": 1 } } }
+        }
+      ]
+    }
+  }
+}

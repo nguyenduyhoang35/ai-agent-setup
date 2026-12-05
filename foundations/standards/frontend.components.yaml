@@ -1,0 +1,81 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.frontend.components
+name: Frontend component architecture
+description: Pages compose features, features compose shared components, shared components know nothing about pages; data fetching and state stay out of presentational components.
+version: 1.0.0
+category: frontend
+lifecycle: experimental
+owner: maintainers
+tags:
+  - frontend
+  - components
+  - react
+  - vue
+  - boundaries
+appliesTo:
+  languages:
+    - typescript
+    - javascript
+  frameworks:
+    - name: react
+      versions: "*"
+    - name: vue
+      versions: "*"
+    - name: nextjs
+      versions: "*"
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: frontend.components.md
+rules:
+  - rule.typescript-patterns
+extends:
+  - std.ui-ux.engineering
+precedence: project-first
+checks:
+  - id: component-layers
+    title: Shared components and lib code do not import pages or features
+    type: boundary
+    layers:
+      pages:
+        - src/pages/**
+        - src/app/**
+        - app/**
+        - pages/**
+      features:
+        - src/features/**
+      components:
+        - src/components/**
+        - components/**
+      lib:
+        - src/lib/**
+        - src/hooks/**
+        - src/utils/**
+        - lib/**
+    allow:
+      pages:
+        - features
+        - components
+        - lib
+      features:
+        - components
+        - lib
+      components:
+        - lib

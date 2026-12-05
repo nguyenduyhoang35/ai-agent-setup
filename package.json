@@ -44,6 +44,7 @@
     "bin",
     "dist",
     "catalog",
+    "foundations",
     "templates",
     "!templates/.claude",
     "!templates/.agents",

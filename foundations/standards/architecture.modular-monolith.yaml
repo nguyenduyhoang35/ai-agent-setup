@@ -1,0 +1,63 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.architecture.modular-monolith
+name: Modular monolith
+description: One deployable with modules that own their data and talk only through each module's public interface, so a module can later become a service.
+version: 1.0.0
+category: architecture
+lifecycle: experimental
+owner: maintainers
+tags:
+  - modular-monolith
+  - modules
+  - boundaries
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures:
+    - modular-monolith
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: architecture.modular-monolith.md
+rules:
+  - rule.system-design
+  - rule.project-structure
+extends:
+  - std.architecture.principles
+precedence: project-first
+checks:
+  - id: public-module-api
+    title: A module imports another module only through its index (public API)
+    type: forbidden-pattern
+    files:
+      - "**/modules/**"
+    exclude:
+      - "**/*.test.*"
+      - "**/*.spec.*"
+      - "**/__tests__/**"
+      - tests/**
+      - test/**
+      - src/test/**
+      - "**/test_*.py"
+      - "**/*_test.go"
+    severity: error
+    pattern: from\s+['"](\.\./)+([\w-]+/)*modules/[\w-]+/(?!index['"])[^'"]+['"]|from\s+['"](\.\./)+[\w-]+/(?!index['"])[^'"]*/[^'"]+['"]
+  - id: module-owns-data
+    title: Each module owns its tables; no module reads another module's tables directly
+    type: manual

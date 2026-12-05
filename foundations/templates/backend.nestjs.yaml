@@ -1,0 +1,170 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Template
+id: tpl.backend.nestjs
+name: NestJS API service (TypeScript)
+description: NestJS 10 REST API starter with Prisma, cache-manager on Redis, Passport JWT and Swagger.
+version: 1.0.0
+category: project
+lifecycle: experimental
+owner: maintainers
+tags:
+  - template
+  - greenfield
+  - backend
+  - nestjs
+  - prisma
+  - redis
+  - jwt
+  - swagger
+  - rest
+  - api
+appliesTo:
+  languages:
+    - typescript
+  frameworks: []
+  architectures:
+    - layered
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup templates/backend-nestjs
+  author: ai-agent-setup maintainers
+  confidence: 0.6
+  notes: Shipped since V1. Dependency ranges were written by hand and have not been re-audited for this registry.
+dependencies:
+  runtime:
+    - name: "@nestjs/common"
+      version: ^10.0.0
+      license: MIT
+    - name: "@nestjs/config"
+      version: ^3.0.0
+      license: MIT
+    - name: "@nestjs/core"
+      version: ^10.0.0
+      license: MIT
+    - name: "@nestjs/jwt"
+      version: ^10.0.0
+      license: MIT
+    - name: "@nestjs/passport"
+      version: ^10.0.0
+      license: MIT
+    - name: "@nestjs/platform-express"
+      version: ^10.0.0
+      license: MIT
+    - name: "@nestjs/swagger"
+      version: ^7.0.0
+      license: MIT
+    - name: "@nestjs/cache-manager"
+      version: ^2.0.0
+      license: MIT
+    - name: "@prisma/client"
+      version: ^5.0.0
+      license: Apache-2.0
+    - name: bcrypt
+      version: ^5.1.0
+      license: MIT
+    - name: cache-manager
+      version: ^5.0.0
+      license: MIT
+    - name: cache-manager-ioredis-yet
+      version: ^1.0.0
+      license: MIT
+    - name: class-transformer
+      version: ^0.5.1
+      license: MIT
+    - name: class-validator
+      version: ^0.14.0
+      license: MIT
+    - name: passport
+      version: ^0.7.0
+      license: MIT
+    - name: passport-jwt
+      version: ^4.0.0
+      license: MIT
+    - name: reflect-metadata
+      version: ^0.2.0
+      license: Apache-2.0
+    - name: rxjs
+      version: ^7.8.0
+      license: Apache-2.0
+  dev:
+    - name: "@nestjs/cli"
+      version: ^10.0.0
+      license: MIT
+    - name: "@nestjs/schematics"
+      version: ^10.0.0
+      license: MIT
+    - name: "@nestjs/testing"
+      version: ^10.0.0
+      license: MIT
+    - name: "@types/bcrypt"
+      version: ^5.0.0
+      license: MIT
+    - name: "@types/express"
+      version: ^4.17.0
+      license: MIT
+    - name: "@types/jest"
+      version: ^29.5.0
+      license: MIT
+    - name: "@types/node"
+      version: ^20.0.0
+      license: MIT
+    - name: "@types/passport-jwt"
+      version: ^4.0.0
+      license: MIT
+    - name: "@typescript-eslint/eslint-plugin"
+      version: ^6.0.0
+      license: MIT
+    - name: "@typescript-eslint/parser"
+      version: ^6.0.0
+      license: BSD-2-Clause
+    - name: eslint
+      version: ^8.0.0
+      license: MIT
+    - name: eslint-config-prettier
+      version: ^9.0.0
+      license: MIT
+    - name: eslint-plugin-prettier
+      version: ^5.0.0
+      license: MIT
+    - name: jest
+      version: ^29.5.0
+      license: MIT
+    - name: prettier
+      version: ^3.0.0
+      license: MIT
+    - name: prisma
+      version: ^5.0.0
+      license: Apache-2.0
+    - name: source-map-support
+      version: ^0.5.21
+      license: MIT
+    - name: ts-jest
+      version: ^29.1.0
+      license: MIT
+    - name: ts-loader
+      version: ^9.4.0
+      license: MIT
+    - name: ts-node
+      version: ^10.9.0
+      license: MIT
+    - name: tsconfig-paths
+      version: ^4.2.0
+      license: MIT
+    - name: typescript
+      version: ^5.0.0
+      license: Apache-2.0
+  foundations: []
+security:
+  status: unreviewed
+  notes: Pinned ranges are not audited for advisories; run npm audit after create.
+quality:
+  status: unverified
+  evidence: Templates are not built or tested by the registry.
+deprecation: null
+path: templates/backend-nestjs
+create:
+  type: backend
+  framework: nestjs
+docs: backend.nestjs.md

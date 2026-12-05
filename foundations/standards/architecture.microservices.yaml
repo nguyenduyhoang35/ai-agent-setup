@@ -1,0 +1,60 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.architecture.microservices
+name: Microservices
+description: Services split by business capability, each with its own data, a versioned contract, independent deployment and failure isolation.
+version: 1.0.0
+category: architecture
+lifecycle: experimental
+owner: maintainers
+tags:
+  - microservices
+  - contracts
+  - distributed
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures:
+    - microservices
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: architecture.microservices.md
+rules:
+  - rule.system-design
+  - rule.api-conventions
+extends:
+  - std.architecture.principles
+precedence: project-first
+checks:
+  - id: contract-file
+    title: Service contracts exist as files (OpenAPI, AsyncAPI, protobuf or GraphQL)
+    type: required-file
+    anyOf:
+      - "**/openapi*.yaml"
+      - "**/openapi*.yml"
+      - "**/openapi*.json"
+      - "**/asyncapi*.yaml"
+      - "**/*.proto"
+      - "**/*.graphql"
+  - id: own-data
+    title: No two services share a database schema
+    type: manual
+  - id: timeouts-retries
+    title: Every remote call has a timeout, bounded retries with backoff and an idempotency rule
+    type: manual

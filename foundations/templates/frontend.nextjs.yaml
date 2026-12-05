@@ -1,0 +1,90 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Template
+id: tpl.frontend.nextjs
+name: Next.js web app (TypeScript)
+description: Next.js 14 App Router starter with React 18 and Tailwind for public, SEO-facing sites.
+version: 1.0.0
+category: project
+lifecycle: experimental
+owner: maintainers
+tags:
+  - template
+  - greenfield
+  - frontend
+  - nextjs
+  - react
+  - tailwind
+  - ssr
+  - seo
+appliesTo:
+  languages:
+    - typescript
+  frameworks: []
+  architectures:
+    - ssr
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup templates/frontend-nextjs
+  author: ai-agent-setup maintainers
+  confidence: 0.6
+  notes: Shipped since V1. Dependency ranges were written by hand and have not been re-audited for this registry.
+dependencies:
+  runtime:
+    - name: next
+      version: ^14.2.0
+      license: MIT
+    - name: react
+      version: ^18.3.0
+      license: MIT
+    - name: react-dom
+      version: ^18.3.0
+      license: MIT
+    - name: clsx
+      version: ^2.1.0
+      license: MIT
+    - name: tailwind-merge
+      version: ^2.4.0
+      license: MIT
+  dev:
+    - name: "@types/node"
+      version: ^22.0.0
+      license: MIT
+    - name: "@types/react"
+      version: ^18.3.0
+      license: MIT
+    - name: "@types/react-dom"
+      version: ^18.3.0
+      license: MIT
+    - name: autoprefixer
+      version: ^10.4.0
+      license: MIT
+    - name: eslint
+      version: ^9.0.0
+      license: MIT
+    - name: eslint-config-next
+      version: ^14.2.0
+      license: MIT
+    - name: postcss
+      version: ^8.4.0
+      license: MIT
+    - name: tailwindcss
+      version: ^3.4.0
+      license: MIT
+    - name: typescript
+      version: ^5.5.0
+      license: Apache-2.0
+  foundations: []
+security:
+  status: unreviewed
+  notes: Pinned ranges are not audited for advisories; run npm audit after create.
+quality:
+  status: unverified
+  evidence: Templates are not built or tested by the registry.
+deprecation: null
+path: templates/frontend-nextjs
+create:
+  type: frontend
+  framework: nextjs
+docs: frontend.nextjs.md

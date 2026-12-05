@@ -1,0 +1,98 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.security
+name: Security standard
+description: Input validated at the boundary, authorization on every protected action, no secret in code or logs, no dynamic code execution.
+version: 1.0.0
+category: security
+lifecycle: experimental
+owner: maintainers
+tags:
+  - baseline
+  - security
+  - owasp
+  - secrets
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: security.md
+rules:
+  - rule.security
+extends: []
+precedence: project-first
+checks:
+  - id: no-dynamic-code
+    title: No eval or new Function
+    type: forbidden-pattern
+    files:
+      - "**/*.ts"
+      - "**/*.tsx"
+      - "**/*.js"
+      - "**/*.jsx"
+      - "**/*.mjs"
+      - "**/*.cjs"
+    exclude:
+      - "**/*.test.*"
+      - "**/*.spec.*"
+      - "**/__tests__/**"
+      - tests/**
+      - test/**
+      - src/test/**
+      - "**/test_*.py"
+      - "**/*_test.go"
+      - node_modules/**
+      - dist/**
+      - build/**
+      - target/**
+      - coverage/**
+      - "**/*.min.js"
+      - vendor/**
+    severity: error
+    pattern: (^|[^\w.])eval\s*\(|new\s+Function\s*\(
+  - id: no-raw-html
+    title: No raw HTML injection without sanitising
+    type: forbidden-pattern
+    files:
+      - "**/*.tsx"
+      - "**/*.jsx"
+      - "**/*.vue"
+    exclude:
+      - "**/*.test.*"
+      - "**/*.spec.*"
+      - "**/__tests__/**"
+      - tests/**
+      - test/**
+      - src/test/**
+      - "**/test_*.py"
+      - "**/*_test.go"
+      - node_modules/**
+      - dist/**
+      - build/**
+      - target/**
+      - coverage/**
+      - "**/*.min.js"
+      - vendor/**
+    severity: warning
+    pattern: dangerouslySetInnerHTML|v-html=
+  - id: authz-each-action
+    title: Every protected action checks the caller's permission on the resource, not only authentication
+    type: manual

@@ -103,7 +103,7 @@ describe('context assembler', () => {
   });
 
   it('should refuse shares that add up to nothing', () => {
-    expect(() => assembleContext('t', [], { shares: { task: 0, source: 0, graph: 0, decision: 0, memory: 0, session: 0, output: 0, evidence: 0 } })).toThrow('shares');
+    expect(() => assembleContext('t', [], { shares: { task: 0, source: 0, graph: 0, decision: 0, foundation: 0, memory: 0, session: 0, output: 0, evidence: 0 } })).toThrow('shares');
   });
 });
 

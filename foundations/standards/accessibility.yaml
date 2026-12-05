@@ -1,0 +1,96 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.accessibility
+name: Accessibility standard
+description: "WCAG 2.1 AA for web UI: text alternatives, keyboard access, visible focus, labels, contrast, and no meaning carried by colour alone."
+version: 1.0.0
+category: accessibility
+lifecycle: experimental
+owner: maintainers
+tags:
+  - a11y
+  - wcag
+  - ui
+appliesTo:
+  languages:
+    - typescript
+    - javascript
+    - html
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: accessibility.md
+rules: []
+extends: []
+precedence: project-first
+checks:
+  - id: img-alt
+    title: Every <img> has an alt attribute
+    type: forbidden-pattern
+    files:
+      - "**/*.tsx"
+      - "**/*.jsx"
+      - "**/*.vue"
+      - "**/*.html"
+    exclude:
+      - "**/*.test.*"
+      - "**/*.spec.*"
+      - "**/__tests__/**"
+      - tests/**
+      - test/**
+      - src/test/**
+      - "**/test_*.py"
+      - "**/*_test.go"
+      - node_modules/**
+      - dist/**
+      - build/**
+      - target/**
+      - coverage/**
+      - "**/*.min.js"
+      - vendor/**
+    severity: error
+    pattern: <img\b(?![^>]*\balt=)[^>]*>
+  - id: clickable-div
+    title: Click handlers sit on buttons or links, not on divs and spans
+    type: forbidden-pattern
+    files:
+      - "**/*.tsx"
+      - "**/*.jsx"
+    exclude:
+      - "**/*.test.*"
+      - "**/*.spec.*"
+      - "**/__tests__/**"
+      - tests/**
+      - test/**
+      - src/test/**
+      - "**/test_*.py"
+      - "**/*_test.go"
+      - node_modules/**
+      - dist/**
+      - build/**
+      - target/**
+      - coverage/**
+      - "**/*.min.js"
+      - vendor/**
+    severity: warning
+    pattern: <(div|span)\b[^>]*\bonClick=
+  - id: keyboard
+    title: Every interactive element is reachable and usable with the keyboard, with a visible focus
+    type: manual

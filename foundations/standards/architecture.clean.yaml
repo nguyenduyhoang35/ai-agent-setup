@@ -1,0 +1,76 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.architecture.clean
+name: Clean Architecture
+description: Domain at the centre, application use cases around it, infrastructure and delivery at the edge; source dependencies point only inward.
+version: 1.0.0
+category: architecture
+lifecycle: experimental
+owner: maintainers
+tags:
+  - clean-architecture
+  - layers
+  - boundaries
+  - use-case
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures:
+    - clean
+    - ddd
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: verified
+  evidence: tests/unit/foundation/standard-checks.test.ts
+deprecation: null
+body: architecture.clean.md
+rules:
+  - rule.system-design
+  - rule.project-structure
+extends:
+  - std.architecture.principles
+  - std.architecture.solid
+precedence: project-first
+checks:
+  - id: inward-dependencies
+    title: "Imports point inward: domain imports nothing outside itself; application imports only domain"
+    type: boundary
+    layers:
+      domain:
+        - "**/domain/**"
+      application:
+        - "**/application/**"
+        - "**/usecases/**"
+        - "**/use-cases/**"
+      infrastructure:
+        - "**/infrastructure/**"
+        - "**/persistence/**"
+      interface:
+        - "**/controllers/**"
+        - "**/presentation/**"
+        - "**/web/**"
+    allow:
+      application:
+        - domain
+      infrastructure:
+        - application
+        - domain
+      interface:
+        - application
+        - domain
+  - id: use-case-per-action
+    title: Each user action is one use case with an input and an output model
+    type: manual

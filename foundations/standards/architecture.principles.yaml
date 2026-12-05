@@ -1,0 +1,48 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Standard
+id: std.architecture.principles
+name: Architecture principles
+description: "Baseline architecture rules for any project: explicit boundaries, dependencies pointing inward, decisions recorded with the alternative rejected."
+version: 1.0.0
+category: architecture
+lifecycle: experimental
+owner: maintainers
+tags:
+  - baseline
+  - architecture
+  - adr
+  - boundaries
+appliesTo:
+  languages: []
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup
+  author: ai-agent-setup maintainers
+  confidence: 0.7
+  notes: Written for this toolkit; ideas compared with public sources (see docs/v2/20 §3), no text copied. Not yet reviewed by a person.
+dependencies:
+  runtime: []
+  dev: []
+  foundations: []
+security:
+  status: unreviewed
+quality:
+  status: unverified
+deprecation: null
+body: architecture.principles.md
+rules:
+  - rule.system-design
+  - rule.project-structure
+extends: []
+precedence: project-first
+checks:
+  - id: decisions-recorded
+    title: Every decision that is costly to reverse is recorded as an ADR naming the rejected alternative
+    type: manual
+  - id: one-owner-per-module
+    title: Each module has one owner and one reason to change
+    type: manual

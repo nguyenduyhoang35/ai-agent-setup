@@ -1,0 +1,165 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Template
+id: tpl.mobile.react-native-cli
+name: React Native CLI app (TypeScript)
+description: React Native 0.74 bare-workflow starter with React Navigation, NativeWind, MMKV, Keychain and TanStack Query.
+version: 1.0.0
+category: project
+lifecycle: experimental
+owner: maintainers
+tags:
+  - template
+  - greenfield
+  - mobile
+  - react-native
+  - nativewind
+  - react-navigation
+appliesTo:
+  languages:
+    - typescript
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup templates/mobile-cli
+  author: ai-agent-setup maintainers
+  confidence: 0.6
+  notes: Shipped since V1. Dependency ranges were written by hand and have not been re-audited for this registry.
+dependencies:
+  runtime:
+    - name: "@hookform/resolvers"
+      version: ^3.3.0
+      license: MIT
+    - name: "@react-navigation/bottom-tabs"
+      version: ^6.5.0
+      license: MIT
+    - name: "@react-navigation/native"
+      version: ^6.1.0
+      license: MIT
+    - name: "@react-navigation/native-stack"
+      version: ^6.9.0
+      license: MIT
+    - name: "@tanstack/react-query"
+      version: ^5.0.0
+      license: MIT
+    - name: axios
+      version: ^1.6.0
+      license: MIT
+    - name: lucide-react-native
+      version: ^0.300.0
+      license: ISC
+    - name: nativewind
+      version: ^4.0.0
+      license: MIT
+    - name: react
+      version: 18.2.0
+      license: MIT
+    - name: react-hook-form
+      version: ^7.50.0
+      license: MIT
+    - name: react-native
+      version: 0.74.0
+      license: MIT
+    - name: react-native-config
+      version: ^1.5.1
+      license: MIT
+    - name: react-native-fast-image
+      version: ^8.6.3
+      license: MIT AND Apache-2.0
+    - name: react-native-gesture-handler
+      version: ^2.16.0
+      license: MIT
+    - name: react-native-keychain
+      version: ^8.2.0
+      license: MIT
+    - name: react-native-mmkv
+      version: ^2.12.0
+      license: MIT AND BSD-3-Clause
+    - name: react-native-reanimated
+      version: ^3.10.0
+      license: MIT
+    - name: react-native-safe-area-context
+      version: ^4.10.0
+      license: MIT
+    - name: react-native-screens
+      version: ^3.31.0
+      license: MIT
+    - name: react-native-svg
+      version: ^15.2.0
+      license: MIT
+    - name: zod
+      version: ^3.22.0
+      license: MIT
+    - name: zustand
+      version: ^4.5.0
+      license: MIT
+  dev:
+    - name: "@babel/core"
+      version: ^7.24.0
+      license: MIT
+    - name: "@babel/preset-env"
+      version: ^7.24.0
+      license: MIT
+    - name: "@babel/runtime"
+      version: ^7.24.0
+      license: MIT
+    - name: "@react-native/babel-preset"
+      version: 0.74.0
+      license: MIT
+    - name: "@react-native/eslint-config"
+      version: 0.74.0
+      license: MIT
+    - name: "@react-native/metro-config"
+      version: 0.74.0
+      license: MIT
+    - name: "@react-native/typescript-config"
+      version: 0.74.0
+      license: MIT
+    - name: "@testing-library/react-native"
+      version: ^12.4.0
+      license: MIT
+    - name: "@types/jest"
+      version: ^29.5.0
+      license: MIT
+    - name: "@types/react"
+      version: ^18.2.0
+      license: MIT
+    - name: "@types/react-test-renderer"
+      version: ^18.0.0
+      license: MIT
+    - name: "@typescript-eslint/eslint-plugin"
+      version: ^7.0.0
+      license: MIT
+    - name: "@typescript-eslint/parser"
+      version: ^7.0.0
+      license: BSD-2-Clause
+    - name: eslint
+      version: ^8.57.0
+      license: MIT
+    - name: jest
+      version: ^29.7.0
+      license: MIT
+    - name: react-test-renderer
+      version: 18.2.0
+      license: MIT
+    - name: tailwindcss
+      version: ^3.4.0
+      license: MIT
+    - name: typescript
+      version: ^5.3.0
+      license: Apache-2.0
+  foundations: []
+security:
+  status: unreviewed
+  notes: Pinned ranges are not audited for advisories; run npm audit after create.
+quality:
+  status: unverified
+  evidence: Templates are not built or tested by the registry.
+deprecation: null
+path: templates/mobile-cli
+create:
+  type: mobile
+  framework: cli
+docs: mobile.react-native-cli.md

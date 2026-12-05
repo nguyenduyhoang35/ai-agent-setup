@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "foundation-evidence/v1",
+  "id": "impl.backend.ts.idempotency",
+  "version": "1.0.0",
+  "digest": "sha256:08c7daaa2cc1cd6d78b320f7f2cbdfe1f7d70a828760c026d73b841fcb4a2513",
+  "command": "npx --no-install vitest run foundations/source/backend.ts.idempotency",
+  "startedAt": "2026-12-05T16:21:53.678Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v24.21.0",
+    "toolchain": "node"
+  },
+  "status": "PASS",
+  "reason": null,
+  "exitCode": 0,
+  "durationMs": 1982,
+  "output": "\n RUN  v4.1.12 <work>\n\n\n Test Files  2 passed (2)\n      Tests  8 passed (8)\n   Start at  23:21:53\n   Duration  1.67s (transform 18ms, setup 10ms, import 24ms, tests 5ms, environment 0ms)\n\n"
+}

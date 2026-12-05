@@ -12,7 +12,7 @@ export const MIN_PACK_BUDGET = 1024;
 export const MAX_PACK_BUDGET = 1024 * 1024;
 
 /** Share of the budget each category is guaranteed before the rest is shared out by score. */
-export const DEFAULT_SHARES: Readonly<Record<ContextCategory, number>> = { task: 0.15, source: 0.2, graph: 0.15, decision: 0.15, memory: 0.1, session: 0.1, output: 0.1, evidence: 0.05 };
+export const DEFAULT_SHARES: Readonly<Record<ContextCategory, number>> = { task: 0.15, source: 0.2, graph: 0.15, decision: 0.15, foundation: 0.05, memory: 0.1, session: 0.1, output: 0.1, evidence: 0.05 };
 
 export interface PackedItem extends ContextCandidate {
   bytes: number;

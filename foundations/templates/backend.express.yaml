@@ -1,0 +1,109 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Template
+id: tpl.backend.express
+name: Express API service (TypeScript)
+description: Express 4 REST API starter with Prisma, Redis, JWT auth, Helmet, Zod validation and Pino logging.
+version: 1.0.0
+category: project
+lifecycle: experimental
+owner: maintainers
+tags:
+  - template
+  - greenfield
+  - backend
+  - express
+  - prisma
+  - redis
+  - jwt
+  - rest
+  - api
+appliesTo:
+  languages:
+    - typescript
+  frameworks: []
+  architectures:
+    - layered
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup templates/backend
+  author: ai-agent-setup maintainers
+  confidence: 0.6
+  notes: Shipped since V1. Dependency ranges were written by hand and have not been re-audited for this registry.
+dependencies:
+  runtime:
+    - name: "@prisma/client"
+      version: ^5.18.0
+      license: Apache-2.0
+    - name: bcrypt
+      version: ^5.1.1
+      license: MIT
+    - name: cors
+      version: ^2.8.5
+      license: MIT
+    - name: express
+      version: ^4.21.0
+      license: MIT
+    - name: helmet
+      version: ^7.1.0
+      license: MIT
+    - name: ioredis
+      version: ^5.4.1
+      license: MIT
+    - name: jsonwebtoken
+      version: ^9.0.2
+      license: MIT
+    - name: pino
+      version: ^9.0.0
+      license: MIT
+    - name: pino-pretty
+      version: ^11.0.0
+      license: MIT
+    - name: zod
+      version: ^3.23.0
+      license: MIT
+  dev:
+    - name: "@types/bcrypt"
+      version: ^5.0.2
+      license: MIT
+    - name: "@types/cors"
+      version: ^2.8.17
+      license: MIT
+    - name: "@types/express"
+      version: ^4.17.21
+      license: MIT
+    - name: "@types/jsonwebtoken"
+      version: ^9.0.6
+      license: MIT
+    - name: "@types/node"
+      version: ^22.0.0
+      license: MIT
+    - name: eslint
+      version: ^9.0.0
+      license: MIT
+    - name: prisma
+      version: ^5.18.0
+      license: Apache-2.0
+    - name: tsx
+      version: ^4.16.0
+      license: MIT
+    - name: typescript
+      version: ^5.5.0
+      license: Apache-2.0
+    - name: vitest
+      version: ^2.0.0
+      license: MIT
+  foundations: []
+security:
+  status: unreviewed
+  notes: Pinned ranges are not audited for advisories; run npm audit after create.
+quality:
+  status: unverified
+  evidence: Templates are not built or tested by the registry.
+deprecation: null
+path: templates/backend
+create:
+  type: backend
+  framework: express
+docs: backend.express.md

@@ -1,0 +1,41 @@
+apiVersion: foundation.ai-agent-setup/v1
+kind: Implementation
+id: impl.backend.ts.app-error
+name: AppError and error boundary (TypeScript)
+description: Typed application errors with stable codes, one HTTP error envelope, and a boundary that hides unexpected errors from clients.
+version: 1.0.0
+category: backend
+lifecycle: experimental
+owner: maintainers
+tags: [error-handling, exceptions, http, api, envelope, backend]
+appliesTo:
+  languages: [typescript]
+  frameworks: []
+  architectures: []
+  signals: []
+license: MIT
+provenance:
+  origin: first-party
+  source: ai-agent-setup foundations/source/backend.ts.app-error
+  author: ai-agent-setup maintainers
+  confidence: 0.9
+  notes: Written and tested here. No code copied from other projects.
+dependencies:
+  runtime: []
+  dev:
+    - { name: vitest, version: ">=1", license: MIT }
+  foundations: [std.error-handling, std.api.rest]
+security:
+  status: unreviewed
+  notes: Designed so unexpected errors expose no message; no independent review yet.
+quality:
+  status: verified
+  evidence: evidence/impl.backend.ts.app-error.json
+deprecation: null
+files: [app-error.ts, app-error.test.ts]
+docs: README.md
+example: example.ts
+test:
+  toolchain: node
+  command: npx vitest run
+target: src/shared/errors

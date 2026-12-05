@@ -89,8 +89,8 @@ export interface CodeGraphProvider {
 }
 
 /** Categories of the context package, in the order a budget protects them. */
-export type ContextCategory = 'task' | 'source' | 'graph' | 'decision' | 'memory' | 'session' | 'output' | 'evidence';
-export const CONTEXT_CATEGORIES: readonly ContextCategory[] = ['task', 'source', 'graph', 'decision', 'memory', 'session', 'output', 'evidence'];
+export type ContextCategory = 'task' | 'source' | 'graph' | 'decision' | 'foundation' | 'memory' | 'session' | 'output' | 'evidence';
+export const CONTEXT_CATEGORIES: readonly ContextCategory[] = ['task', 'source', 'graph', 'decision', 'foundation', 'memory', 'session', 'output', 'evidence'];
 
 /** Source reliability, best first. */
 export type Reliability = 'verified' | 'extracted' | 'recorded' | 'heuristic' | 'inferred' | 'unverified';
