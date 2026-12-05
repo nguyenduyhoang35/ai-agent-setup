@@ -124,5 +124,6 @@ first four. A host without a rule format is reported as UNSUPPORTED with its fal
 | `pack approve <id> --by "<name>"` | Approve an installed pack on this machine after a person reads its files and types the id |
 | `pack list`, `pack verify`, `pack search <registry> [words]` | Installed packs; digest and approval check (exit 1 if either fails); a registry's offer |
 | `explore [words] [--kind] [--domain] [--pack]`, `explore show <id>`, `explore profile <id>` | Search the catalog and installed packs; preview an entry; what a profile installs |
+| `repo index`, `repo status`, `repo map [--mermaid]`, `repo related <file…> [--depth n]` | Import graph (preview): store the index (the only one that writes), check it is current (exit 1 stale, 2 none), modules and cycles, files around a change. See [repo-intelligence.md](repo-intelligence.md) |
 
 See the [packs guide](packs.md).

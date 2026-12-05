@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.ai-agent-setup/packs.lock.json`. Each install is also approved on this machine with a key that is
   not in the project, so a lock and pack copied in by someone else are not used until a person runs
   `pack approve`. Every setup checks both, and `rollback` undoes pack changes. See docs/guides/packs.md.
+- Repository intelligence (preview): `repo index|status|map|related` builds the import graph of
+  JavaScript/TypeScript, Python, Go, Java and Kotlin sources. The index lives in an ignored file, and later
+  runs read only the files that changed. It shows modules, their dependencies and cycles, and the files a
+  change reaches. `impact` lists the files that import a change, and `spec context` carries the files one
+  import away from a task. See docs/guides/repo-intelligence.md.
 - `explore`: search the catalog and installed packs, preview an entry, and see what a profile installs
   before setup.
 - Host capability matrix (preview): `hosts list|show|check` gives, for Claude Code, Codex, Cursor,
@@ -147,6 +152,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registered by each workspace.
 
 ### Fixed
+- `spec context`: a package that had to drop a `memory` item to fit its budget did not match its own
+  schema (`spec-context.schema.json` listed `memory` among items but not among dropped items).
 - Browser gates: a browser that exits at start (for example Chromium whose sandbox cannot start under
   AppArmor on Ubuntu 23.10+) no longer crashes the CLI with an uncaught pipe error. The gate is
   NOT_VERIFIED and says why; the toolkit still never runs Chrome without its sandbox.

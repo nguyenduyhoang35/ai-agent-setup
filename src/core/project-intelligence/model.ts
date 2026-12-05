@@ -4,7 +4,7 @@ import type { ProjectArea, ProjectModel, ProjectModule, ProjectProfile } from '.
 import { areaRulesFor, capabilitiesOf } from './areas';
 import { CODEOWNERS_LOCATIONS, parseCodeowners } from './codeowners';
 
-const DEFAULT_MAX_FILES = 20_000;
+export const DEFAULT_MAX_FILES = 20_000;
 const MODULE_DEPTH = 3;
 const SAMPLE_SIZE = 3;
 const SKIPPED = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'vendor', 'target', 'bin', 'obj', '__pycache__']);
@@ -17,7 +17,8 @@ const LANGUAGE_BY_EXTENSION: Record<string, string> = {
   '.rs': 'rust', '.swift': 'swift', '.dart': 'dart', '.sql': 'sql', '.vue': 'vue', '.svelte': 'svelte',
 };
 
-function listFiles(root: string, maxFiles: number): { paths: string[]; truncated: boolean } {
+/** Project files, sorted, skipping build output, dependencies and hidden directories (except CI). Links are not followed. */
+export function listFiles(root: string, maxFiles = DEFAULT_MAX_FILES): { paths: string[]; truncated: boolean } {
   const paths: string[] = [];
   let truncated = false;
   const walk = (relative: string) => {

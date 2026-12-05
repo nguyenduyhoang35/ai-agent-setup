@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import type { ImpactReport, ProjectModel } from '../core/contracts';
 import { detectProject } from '../core/project-detection';
-import { analyzeImpact, buildProjectModel } from '../core/project-intelligence';
+import { analyzeImpact, buildProjectModel, type RelatedFile } from '../core/project-intelligence';
+import { indexedRelatedFiles } from './repo-index';
 
 export interface ImpactOptions {
   root: string;
@@ -55,4 +56,10 @@ export function runImpact(options: ImpactOptions): ImpactOutcome {
   const files = source === 'files' ? options.files! : changedFiles(options.root, options.since);
   const model = buildProjectModel(options.root, detectProject(options.root));
   return { source, model, impact: analyzeImpact(model, files) };
+}
+
+/** Files that import the changed files, from the repository index; null when the project has none. */
+export function impactDependents(root: string, impact: ImpactReport): RelatedFile[] | null {
+  const related = indexedRelatedFiles(root, impact.files);
+  return related && related.filter((file) => file.relation === 'dependent');
 }

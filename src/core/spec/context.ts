@@ -20,7 +20,7 @@ export interface ContextFile {
 }
 
 export interface ContextItem {
-  kind: 'task' | 'requirement' | 'scenario' | 'nfr' | 'principle' | 'decision' | 'memory' | 'assumption' | 'risk' | 'contract' | 'role' | 'file' | 'out-of-scope';
+  kind: 'task' | 'requirement' | 'scenario' | 'nfr' | 'principle' | 'decision' | 'memory' | 'assumption' | 'risk' | 'contract' | 'role' | 'file' | 'related' | 'out-of-scope';
   id: string;
   text: string;
 }
@@ -41,7 +41,7 @@ export interface ContextPackage {
 }
 
 /** Priority when the budget is tight: the task, its acceptance and the MUST principles are never dropped. */
-const DROP_ORDER: Array<ContextItem['kind']> = ['out-of-scope', 'assumption', 'file', 'contract', 'risk', 'decision', 'memory', 'nfr', 'role'];
+const DROP_ORDER: Array<ContextItem['kind']> = ['related', 'out-of-scope', 'assumption', 'file', 'contract', 'risk', 'decision', 'memory', 'nfr', 'role'];
 
 /** Approved project memory for the task's files (advice only; see core/memory). */
 export interface ContextMemory {
@@ -50,18 +50,26 @@ export interface ContextMemory {
   text: string;
 }
 
-export function contextDigest(lock: SpecLock, constitutionSha256: string | null, files: ContextFile[], memory: readonly ContextMemory[] = []): string {
+/** A project file linked to the task's files through imports (from the repository index). */
+export interface ContextRelated {
+  path: string;
+  relation: 'dependency' | 'dependent';
+}
+
+export function contextDigest(lock: SpecLock, constitutionSha256: string | null, files: ContextFile[], memory: readonly ContextMemory[] = [], related: readonly ContextRelated[] = []): string {
   const hash = createHash('sha256').update(`${lock.specSha256}\n${constitutionSha256 ?? '-'}\n`);
   for (const file of [...files].sort((a, b) => a.path.localeCompare(b.path))) hash.update(`${file.path}\0${file.sha256 ?? '-'}\n`);
   // Only when there is memory, so packages built without any keep their digest.
   for (const entry of [...memory].sort((a, b) => a.id.localeCompare(b.id))) hash.update(`memory\0${entry.id}@v${entry.version}\0${entry.text}\n`);
+  // Likewise only when the project has a repository index.
+  for (const file of [...related].sort((a, b) => a.path.localeCompare(b.path))) hash.update(`related\0${file.path}\0${file.relation}\n`);
   return hash.digest('hex');
 }
 
 const size = (items: ContextItem[]) => Buffer.byteLength(JSON.stringify(items));
 
 /** The minimal package for one task of a locked spec, trimmed to the budget. */
-export function buildContextPackage(lock: SpecLock, taskId: string, inputs: { constitution: Constitution | null; constitutionSha256: string | null; files: ContextFile[]; memory?: readonly ContextMemory[]; budgetBytes?: number }): ContextPackage {
+export function buildContextPackage(lock: SpecLock, taskId: string, inputs: { constitution: Constitution | null; constitutionSha256: string | null; files: ContextFile[]; memory?: readonly ContextMemory[]; related?: readonly ContextRelated[]; budgetBytes?: number }): ContextPackage {
   const task = lock.tasks.find((item) => item.id === taskId);
   if (!task) throw new Error(`${lock.id} has no task ${taskId} (tasks: ${lock.tasks.map((item) => item.id).join(', ')})`);
   const budgetBytes = inputs.budgetBytes ?? DEFAULT_CONTEXT_BUDGET;
@@ -83,6 +91,7 @@ export function buildContextPackage(lock: SpecLock, taskId: string, inputs: { co
   for (const contract of lock.contracts ?? []) items.push({ kind: 'contract', id: contract.id, text: `${contract.kind} ${contract.path}` });
   if (role) items.push({ kind: 'role', id: role.id, text: `${role.name}: ${role.responsibility} Review: ${role.criteria.join('; ')}` });
   for (const file of inputs.files) items.push({ kind: 'file', id: file.path, text: file.sha256 ? `${file.bytes} bytes, sha256 ${file.sha256.slice(0, 12)}` : 'new file' });
+  for (const file of inputs.related ?? []) items.push({ kind: 'related', id: file.path, text: file.relation === 'dependency' ? 'imported by a file of this task' : 'imports a file of this task' });
   for (const assumption of lock.assumptions ?? []) items.push({ kind: 'assumption', id: assumption.id, text: assumption.text });
   for (const item of lock.outOfScope) items.push({ kind: 'out-of-scope', id: 'out-of-scope', text: item });
   const dropped: ContextPackage['dropped'] = [];
@@ -94,7 +103,7 @@ export function buildContextPackage(lock: SpecLock, taskId: string, inputs: { co
       dropped.push({ kind: removed!.kind, id: removed!.id });
     }
   }
-  return { schemaVersion: 'spec-context/v1', spec: lock.id, task: task.id, inputsSha256: contextDigest(lock, inputs.constitutionSha256, inputs.files, inputs.memory), budgetBytes, bytes: size(items), items, dropped, gates: task.gates, agent: task.agent ?? role?.agent ?? null };
+  return { schemaVersion: 'spec-context/v1', spec: lock.id, task: task.id, inputsSha256: contextDigest(lock, inputs.constitutionSha256, inputs.files, inputs.memory, inputs.related), budgetBytes, bytes: size(items), items, dropped, gates: task.gates, agent: task.agent ?? role?.agent ?? null };
 }
 
 /** Task states a person or the runtime records. They never make a gate PASS; verify decides that. */

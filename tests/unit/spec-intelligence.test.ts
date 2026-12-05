@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   analyzeSpec,
@@ -30,6 +31,8 @@ import {
 } from '../../src/core/spec';
 import { agentFiles } from '../../src/adapters/common/spec-agent-files';
 import { contractProblem } from '../../src/quality';
+import { SchemaValidator } from '../../src/registry/schema-validator';
+import { REPO_ROOT } from '../helpers/v1-cli';
 
 const CONTEXT: LockContext = {
   gates: new Set(['gate.unit-tests', 'gate.build', 'gate.no-regression', 'gate.design-system', 'gate.design-render']),
@@ -395,6 +398,31 @@ describe('Spec intelligence: context packages and checkpoints', () => {
 
     expect(context.dropped.length).toBeGreaterThan(0);
     expect(context.items.map((item) => item.kind)).toEqual(expect.arrayContaining(['task', 'scenario']));
+  });
+
+  it('should carry files linked by imports, drop them first, and keep old digests when there are none', () => {
+    const lock = lockOf();
+    const related = [{ path: 'src/api/client.ts', relation: 'dependent' as const }, { path: 'src/db/invoices.ts', relation: 'dependency' as const }];
+    const context = buildContextPackage(lock, 'T-001', { constitution: null, constitutionSha256: null, files, related });
+    expect(context.items.filter((item) => item.kind === 'related')).toEqual([
+      { kind: 'related', id: 'src/api/client.ts', text: 'imports a file of this task' },
+      { kind: 'related', id: 'src/db/invoices.ts', text: 'imported by a file of this task' },
+    ]);
+    expect(context.inputsSha256).toBe(contextDigest(lock, null, files, [], related));
+    expect(contextDigest(lock, null, files, [], [])).toBe(contextDigest(lock, null, files));
+    expect(contextDigest(lock, null, files, [], related.slice(1))).not.toBe(context.inputsSha256);
+    const tight = buildContextPackage(lock, 'T-001', { constitution: null, constitutionSha256: null, files, related, budgetBytes: context.bytes - 1 });
+    expect(tight.dropped[0]).toEqual({ kind: 'related', id: 'src/db/invoices.ts' });
+  });
+
+  it('should match its schema when memory and related items were dropped', () => {
+    const memory = [{ id: 'M-001', version: 1, text: 'Keep invoice totals in minor units.' }];
+    const related = [{ path: 'src/api/client.ts', relation: 'dependent' as const }];
+    const full = buildContextPackage(lockOf(), 'T-001', { constitution: null, constitutionSha256: null, files, memory, related });
+    const tight = buildContextPackage(lockOf(), 'T-001', { constitution: null, constitutionSha256: null, files, memory, related, budgetBytes: 900 });
+    expect(tight.dropped.map((item) => item.kind)).toEqual(expect.arrayContaining(['related', 'memory']));
+    const validator = new SchemaValidator(join(REPO_ROOT, 'catalog', 'schemas'));
+    for (const context of [full, tight]) expect(validator.validate('urn:ai-agent-setup:contracts:v1:spec-context', context)).toEqual({ valid: true, errors: [] });
   });
 
   it('should resume at the next ready task and hold back tasks behind a blocked one', () => {

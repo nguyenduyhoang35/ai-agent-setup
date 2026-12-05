@@ -65,6 +65,7 @@
               "contract",
               "role",
               "file",
+              "related",
               "out-of-scope"
             ]
           },
@@ -100,6 +101,8 @@
               "contract",
               "role",
               "file",
+              "memory",
+              "related",
               "out-of-scope"
             ]
           },
