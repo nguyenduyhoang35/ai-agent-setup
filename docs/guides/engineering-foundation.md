@@ -73,7 +73,11 @@ npx ai-agent-setup gates run --gate gate.foundation-standards --gate gate.founda
 |---|---|
 | `gate.foundation-standards` | Adopted standards' checks |
 | `gate.foundation-provenance` | Applied code is in the registry, with an allowed license and passing tests on the version you applied |
-| `gate.license-compliance` | Production npm dependencies' licenses |
+| `gate.license-compliance` | Licenses of shipped dependencies, read from the npm lockfile, a CycloneDX SBOM (`bom.json`) or the project's `.venv` |
+
+For Maven, Gradle, Go or Cargo, generate a CycloneDX JSON SBOM in the build (for Maven:
+`mvn org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom`), then run the gate. The gate does not run
+build tools itself.
 
 A gate that cannot decide reports NOT_VERIFIED, with the reason. It never reports PASS in that case.
 

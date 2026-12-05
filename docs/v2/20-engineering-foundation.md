@@ -130,7 +130,24 @@ evidence.
 |---|---|---|---|
 | `gate.foundation-standards` | Every machine check of the adopted standards passes | A check with severity error fails | No standard adopted |
 | `gate.foundation-provenance` | Every applied implementation is in the registry, with an allowed license and passing evidence on the applied digest | A denied license, or failing evidence | A license under review, an entry not in the registry, no or stale evidence, or a missing file |
-| `gate.license-compliance` | Every production package in `package-lock.json` / `npm-shrinkwrap.json` (v2/v3) has an allowed license | A denied license | A license under review, a v1 or unreadable lockfile, or another ecosystem's manifest (not read) |
+| `gate.license-compliance` | Every shipped package of every manifest's ecosystem has an allowed license | A denied license | A license under review, an unreadable or stale source, a declared dependency that is not installed, or a manifest no source covers |
+
+`gate.license-compliance` reads one source per ecosystem, in this order (ADR-028):
+
+1. An npm lockfile (`package-lock.json` / `npm-shrinkwrap.json`, v2/v3): production packages.
+2. A CycloneDX JSON SBOM at `bom.json`, `sbom.json`, `bom.cdx.json`, `sbom.cdx.json`, `target/bom.json`,
+   `target/classes/META-INF/sbom/application.cdx.json`, `build/reports/bom.json` or
+   `build/reports/cyclonedx/bom.json`. Components are grouped by purl type, so one SBOM can cover Maven,
+   PyPI, Go and others. `scope: excluded` components are skipped. An SBOM older than a manifest it covers
+   is stale and read as a gap.
+3. A Python virtualenv (`.venv` or `venv`): the `METADATA` of installed packages, walked from the runtime
+   dependencies in `pyproject.toml` (PEP 621 or Poetry) or `requirements.txt` through `Requires-Dist`.
+   Extras are not followed. With no declared dependencies, every installed package is read, and the
+   reason says so.
+
+The gate runs no tool, reaches no network and reads nothing outside the project (not `~/.m2`). A
+manifest that no source covers (`pom.xml`, `build.gradle`, `go.mod`, `Cargo.toml` …) is NOT_VERIFIED,
+and the reason names the command that produces a source, for example the CycloneDX Maven plugin.
 
 Applied files edited later are listed by the provenance gate but do not fail it. Editing reused code is
 allowed, as long as the review explains the edit.
@@ -302,7 +319,13 @@ an agent writes with this context. These need runs of a model or of people, and 
 
 - Templates are unverified: their projects are not built in CI from the registry.
 - No entry is security-reviewed. Windows is not verified for `foundation verify`.
-- There is no Go and no Gradle toolchain here. Only npm lockfiles are read by the license gate.
+- There is no Go and no Gradle toolchain here.
+- License gate (§6):
+  - SBOM freshness is judged by file time. A copied or checked-out SBOM can look fresh.
+  - A virtualenv can differ from what ships. Prefer an SBOM from the build when both exist.
+  - The TOML reading is minimal: inline tables and multi-line strings in dependency lists are not parsed.
+  - Packages that only declare the classifier "BSD License" go to review: the variant is unknown.
+  - Go, Cargo, Composer, Ruby and Gradle projects need an SBOM.
 - `detectProject` still finds Django and Flask by substring. The foundation's own facts reader matches
   whole names.
 - Selection lists broad standards for most tasks. The topic test applies to code only.
@@ -356,3 +379,24 @@ an agent writes with this context. These need runs of a model or of people, and 
   - Remove the `foundations` entry from `package.json`, the `foundation` and `team` commands, the three
     gates and the context category.
   - Projects keep their lock file; nothing else reads it.
+
+## 13. ADR-028: License inventory from files the build already produces (proposed)
+
+- **Status:** proposed. A person decides; this document does not approve it.
+- **Context:** `gate.license-compliance` read only npm lockfiles. Python and Java projects always got
+  NOT_VERIFIED, so the gate said nothing for most backends.
+- **Options:**
+  1. Run each ecosystem's tool (`mvn`, `pip-licenses`, `go-licenses`) inside the gate.
+  2. Read the local caches (`~/.m2`, the pip cache).
+  3. Read files in the project: a CycloneDX SBOM, which every ecosystem's build can produce, and the
+     project's own virtualenv.
+- **Decision:** option 3. One SBOM reader covers every ecosystem with a purl. The virtualenv covers
+  Python projects that have no SBOM yet.
+- **Why not 1:** running build tools from a gate executes project code and plugins, needs the network,
+  and makes the result depend on the machine.
+- **Why not 2:** caches outside the project hold versions the project does not use, and reading them
+  leaves the project boundary.
+- **Consequences:**
+  - A project without an SBOM or virtualenv stays NOT_VERIFIED, with the command to produce one.
+  - Freshness is a heuristic (file time). The limits are listed in §11.
+

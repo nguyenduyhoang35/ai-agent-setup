@@ -1,5 +1,22 @@
-import { licenseDecision, type CheckResult, type CheckStatus, type EvidenceState } from '../core/foundation';
-import { readProjectFile } from '../shared/project-fs';
+import { statSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  cyclonedxInventories,
+  licenseDecision,
+  MANIFEST_ECOSYSTEMS,
+  npmInventory,
+  pythonInventory,
+  pythonMetadata,
+  pythonRuntimeRoots,
+  SBOM_PATHS,
+  type CheckResult,
+  type CheckStatus,
+  type Ecosystem,
+  type EvidenceState,
+  type Inventory,
+  type PythonMetadata,
+} from '../core/foundation';
+import { listProjectDirectory, readProjectFile } from '../shared/project-fs';
 import type { EvidenceSink, GateOutcome } from './engine';
 import type { GateDefinition } from './gates';
 
@@ -26,16 +43,33 @@ export interface FoundationGatesContext {
 const LISTED = 10;
 const list = (items: string[]) => `${items.slice(0, LISTED).join('; ')}${items.length > LISTED ? `; … ${items.length - LISTED} more` : ''}`;
 
-/** npm lockfiles (v2/v3) carry each package's license; other ecosystems need a network or a tool. */
 const NPM_LOCKS = ['package-lock.json', 'npm-shrinkwrap.json'];
-const OTHER_MANIFESTS = ['pnpm-lock.yaml', 'yarn.lock', 'requirements.txt', 'pyproject.toml', 'poetry.lock', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'go.mod', 'Cargo.toml', 'composer.json', 'Gemfile'];
+const VIRTUALENVS = ['.venv', 'venv'];
 
-interface LockPackage {
-  license?: unknown;
-  dev?: boolean;
-  devOptional?: boolean;
-  link?: boolean;
-}
+/** How to get a readable license source for an ecosystem the gate could not read. */
+const REMEDY: Partial<Record<Ecosystem, string>> = {
+  npm: 'commit package-lock.json (npm 7 or later), or generate a CycloneDX SBOM',
+  pypi: 'install the dependencies in .venv or venv, or generate a CycloneDX SBOM (cyclonedx-py) as bom.json',
+  maven: 'generate a CycloneDX SBOM (cyclonedx-maven-plugin writes target/bom.json; the Gradle plugin writes build/reports/bom.json)',
+};
+const remedyFor = (ecosystem: Ecosystem) => REMEDY[ecosystem] ?? 'generate a CycloneDX JSON SBOM as bom.json';
+
+const readText = (root: string, path: string): string | null => readProjectFile(root, path)?.toString('utf8') ?? null;
+
+/** The metadata file of an installed Python distribution directory, if it is one. */
+const metadataFile = (name: string): string | null => {
+  if (name.endsWith('.dist-info')) return `${name}/METADATA`;
+  if (name.endsWith('.egg-info')) return `${name}/PKG-INFO`;
+  return null;
+};
+
+const modified = (root: string, path: string): number | null => {
+  try {
+    return statSync(join(root, path)).mtimeMs;
+  } catch {
+    return null;
+  }
+};
 
 export class FoundationGates {
   constructor(private readonly ctx: FoundationGatesContext) {}
@@ -92,33 +126,94 @@ export class FoundationGates {
     return this.outcome(definition, 'PASS', `${applied.length} applied implementation(s): license allowed and tests passing at the registry version${changed}`, summary);
   }
 
-  private licenses(definition: GateDefinition): GateOutcome {
-    const lockName = NPM_LOCKS.find((name) => readProjectFile(this.ctx.root, name) !== null);
-    const others = OTHER_MANIFESTS.filter((name) => readProjectFile(this.ctx.root, name) !== null);
-    if (!lockName) return this.outcome(definition, 'NOT_VERIFIED', others.length ? `licenses are read offline from npm lockfiles only; ${others.join(', ')} need a license tool` : 'no lockfile to read licenses from', { others });
-    let packages: Record<string, LockPackage>;
-    try {
-      const lock = JSON.parse(readProjectFile(this.ctx.root, lockName)!.toString('utf8')) as { packages?: Record<string, LockPackage> };
-      if (!lock.packages) return this.outcome(definition, 'NOT_VERIFIED', `${lockName} is lockfile v1, which records no license; regenerate it with npm 7 or later`, {});
-      packages = lock.packages;
-    } catch {
-      return this.outcome(definition, 'NOT_VERIFIED', `${lockName} does not parse`, {});
+  /** Python packages installed in the project's virtualenv: METADATA (or PKG-INFO) of each distribution. */
+  private virtualenv(): { source: string; installed: PythonMetadata[] } | null {
+    const { root } = this.ctx;
+    for (const venv of VIRTUALENVS) {
+      const libs = [...listProjectDirectory(root, `${venv}/lib`).filter((name) => name.startsWith('python')).map((name) => `${venv}/lib/${name}/site-packages`), `${venv}/Lib/site-packages`];
+      for (const site of libs) {
+        const entries = listProjectDirectory(root, site);
+        if (!entries.length) continue;
+        const installed = entries
+          .flatMap((name) => {
+            const file = metadataFile(name);
+            const text = file === null ? null : readText(root, `${site}/${file}`);
+            return text ? [text] : [];
+          })
+          .map(pythonMetadata)
+          .filter((meta) => meta.name);
+        return { source: site, installed };
+      }
     }
-    // Only what ships: dev-only packages are not distributed with the product.
-    const shipped = Object.entries(packages).filter(([path, pkg]) => path.startsWith('node_modules/') && !pkg.dev && !pkg.devOptional && !pkg.link);
+    return null;
+  }
+
+  /** One readable inventory per ecosystem: npm lockfile, then a CycloneDX SBOM, then a Python virtualenv. */
+  private inventories(): { inventories: Inventory[]; unreadable: string[] } {
+    const { root } = this.ctx;
+    const byEcosystem = new Map<Ecosystem, Inventory>();
+    const unreadable: string[] = [];
+    const lockName = NPM_LOCKS.find((name) => readProjectFile(root, name) !== null);
+    if (lockName) {
+      const read = npmInventory(readText(root, lockName)!, lockName);
+      if ('unreadable' in read) unreadable.push(read.unreadable);
+      else byEcosystem.set('npm', read);
+    }
+    for (const path of SBOM_PATHS) {
+      const text = readText(root, path);
+      if (text === null) continue;
+      const read = cyclonedxInventories(text, path);
+      if ('unreadable' in read) {
+        unreadable.push(read.unreadable);
+        continue;
+      }
+      // An SBOM older than the manifests it describes may miss what was added since.
+      const sbomTime = modified(root, path);
+      for (const inventory of read) {
+        if (byEcosystem.has(inventory.ecosystem)) continue;
+        const newer = Object.entries(MANIFEST_ECOSYSTEMS).filter(([manifest, ecosystem]) => ecosystem === inventory.ecosystem && sbomTime !== null && (modified(root, manifest) ?? 0) > sbomTime).map(([manifest]) => manifest);
+        if (newer.length) inventory.gaps.push(`${path} is older than ${newer.join(', ')}: regenerate it`);
+        byEcosystem.set(inventory.ecosystem, inventory);
+      }
+    }
+    if (!byEcosystem.has('pypi')) {
+      const venv = this.virtualenv();
+      if (venv) {
+        const roots = pythonRuntimeRoots({ pyproject: readText(root, 'pyproject.toml'), requirements: readText(root, 'requirements.txt') });
+        byEcosystem.set('pypi', pythonInventory(roots, venv.installed, venv.source));
+      }
+    }
+    return { inventories: [...byEcosystem.values()], unreadable };
+  }
+
+  private licenses(definition: GateDefinition): GateOutcome {
+    const { root } = this.ctx;
+    const manifests = Object.keys(MANIFEST_ECOSYSTEMS).filter((name) => readProjectFile(root, name) !== null);
+    const { inventories, unreadable } = this.inventories();
+    const covered = new Set(inventories.map((inventory) => inventory.ecosystem));
+    const uncovered = manifests.filter((name) => !covered.has(MANIFEST_ECOSYSTEMS[name]!));
     const denied: string[] = [];
     const review: string[] = [];
-    for (const [path, pkg] of shipped) {
-      const name = path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length);
-      const license = typeof pkg.license === 'string' ? pkg.license : null;
-      const decision = licenseDecision(license);
-      if (decision.decision === 'deny') denied.push(`${name} (${license})`);
-      else if (decision.decision === 'review') review.push(`${name} (${license ?? 'no license field'})`);
+    for (const inventory of inventories) {
+      for (const pkg of inventory.packages) {
+        const decision = licenseDecision(pkg.license);
+        const label = `${inventory.ecosystem === 'npm' ? '' : `${inventory.ecosystem} `}${pkg.name} (${pkg.license ?? 'no license field'})`;
+        if (decision.decision === 'deny') denied.push(label);
+        else if (decision.decision === 'review') review.push(label);
+      }
     }
-    const summary = { lockfile: lockName, shipped: shipped.length, denied, review, notRead: others };
-    const unread = others.length ? `; not read: ${others.join(', ')}` : '';
-    if (denied.length) return this.outcome(definition, 'FAIL', `${denied.length} shipped package(s) under a license the policy denies: ${list(denied)}${unread}`, summary);
-    if (review.length || others.length) return this.outcome(definition, 'NOT_VERIFIED', `${review.length ? `${review.length} package(s) need a person to read the license: ${list(review)}` : `${shipped.length} npm package(s) allowed`}${unread}`, summary);
-    return this.outcome(definition, 'PASS', `${shipped.length} shipped npm package(s), every license allowed by the policy`, summary);
+    const uncoveredByEcosystem = new Map<Ecosystem, string[]>();
+    for (const name of uncovered) uncoveredByEcosystem.set(MANIFEST_ECOSYSTEMS[name]!, [...(uncoveredByEcosystem.get(MANIFEST_ECOSYSTEMS[name]!) ?? []), name]);
+    const notRead = [...uncoveredByEcosystem].map(([ecosystem, names]) => `${names.join(', ')} not read: ${remedyFor(ecosystem)}`);
+    const gaps = [...unreadable, ...inventories.flatMap((inventory) => inventory.gaps), ...notRead];
+    const shipped = inventories.reduce((sum, inventory) => sum + inventory.packages.length, 0);
+    const counts = inventories.map((inventory) => `${inventory.ecosystem} ${inventory.packages.length} from ${inventory.source}${inventory.notes?.length ? `; ${inventory.notes.join('; ')}` : ''}`).join(', ');
+    const summary = { sources: inventories.map(({ ecosystem, source, packages, notes }) => ({ ecosystem, source, packages: packages.length, notes: notes ?? [] })), shipped, denied, review, gaps };
+    if (!inventories.length && !gaps.length) return this.outcome(definition, 'NOT_VERIFIED', 'no lockfile, SBOM or virtualenv to read licenses from', summary);
+    const open = gaps.length ? `; ${list(gaps)}` : '';
+    if (denied.length) return this.outcome(definition, 'FAIL', `${denied.length} shipped package(s) under a license the policy denies: ${list(denied)}${open}`, summary);
+    if (review.length) return this.outcome(definition, 'NOT_VERIFIED', `${review.length} package(s) need a person to read the license: ${list(review)}${open}`, summary);
+    if (gaps.length) return this.outcome(definition, 'NOT_VERIFIED', `${shipped ? `${shipped} package(s) allowed (${counts})` : 'nothing read'}${open}`, summary);
+    return this.outcome(definition, 'PASS', `${shipped} shipped package(s) (${counts}), every license allowed by the policy`, summary);
   }
 }
