@@ -48,7 +48,8 @@ export function sha256(content: string | Buffer): string {
   return `sha256:${createHash('sha256').update(content).digest('hex')}`;
 }
 
-function git(root: string, args: string[]): string | null {
+/** A git command's trimmed output in the project, or null when it fails. */
+export function git(root: string, args: string[]): string | null {
   const result = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
   return result.error || result.status !== 0 ? null : result.stdout.trim();
 }

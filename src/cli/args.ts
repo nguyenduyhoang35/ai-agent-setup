@@ -1,4 +1,4 @@
-export const COMMANDS = ['create', 'setup', 'update', 'diff', 'doctor', 'rollback', 'catalog', 'plan', 'explain', 'impact', 'gates', 'run', 'isolation', 'report', 'spec', 'design', 'memory', 'handoff', 'hosts', 'pack', 'explore', 'repo'] as const;
+export const COMMANDS = ['create', 'setup', 'update', 'diff', 'doctor', 'rollback', 'catalog', 'plan', 'explain', 'impact', 'gates', 'run', 'isolation', 'report', 'spec', 'design', 'memory', 'handoff', 'hosts', 'pack', 'explore', 'repo', 'context'] as const;
 export type Command = (typeof COMMANDS)[number] | 'help' | 'version';
 
 const INFO_WORDS: readonly string[] = ['help', 'version'];
@@ -66,7 +66,19 @@ const VALUE_FLAGS: Record<string, string> = {
   '--from': 'from',
   '--pack': 'pack',
   '--depth': 'depth',
+  '--task': 'task',
+  '--query': 'query',
+  '--intent': 'intent',
+  '--lines': 'lines',
+  '--older-than': 'older-than',
+  '--spec': 'spec',
+  '--alternative': 'alternative',
+  '--tradeoff': 'tradeoff',
+  '--supersedes': 'supersedes',
 };
+
+/** Options whose value is free text: kept whole, never split on commas. */
+const TEXT_FLAGS = new Set(['task', 'query', 'intent', 'alternative', 'tradeoff']);
 
 const SWITCHES: Record<string, string> = {
   '--mermaid': 'mermaid',
@@ -88,6 +100,9 @@ const SWITCHES: Record<string, string> = {
   '--kpi': 'kpi',
   '--all': 'all',
   '--from-existing': 'from-existing',
+  '--include-stale': 'include-stale',
+  '--full': 'full',
+  '--blocker': 'blocker',
 };
 
 export interface ParsedArgs {
@@ -95,6 +110,8 @@ export interface ParsedArgs {
   positionals: string[];
   values: Map<string, string[]>;
   switches: Set<string>;
+  /** Arguments after a lone `--`, kept as given (a command for `context run`). */
+  rest?: string[];
 }
 
 /**
@@ -106,17 +123,21 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   const values = new Map<string, string[]>();
   const switches = new Set<string>();
   const positionals: string[] = [];
+  const separator = argv.indexOf('--');
+  const rest = separator >= 0 ? argv.slice(separator + 1) : undefined;
+  const options = separator >= 0 ? argv.slice(0, separator) : argv;
 
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index]!;
+  for (let index = 0; index < options.length; index += 1) {
+    const arg = options[index]!;
     const [flag, inline] = arg.startsWith('--') && arg.includes('=') ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg, undefined];
     if (SWITCHES[flag]) {
       switches.add(SWITCHES[flag]);
     } else if (VALUE_FLAGS[flag]) {
-      const value = inline ?? argv[(index += 1)];
+      const value = inline ?? options[(index += 1)];
       if (value === undefined || value.startsWith('-')) throw new UsageError(`Option ${flag} needs a value`);
       const name = VALUE_FLAGS[flag];
-      values.set(name, [...(values.get(name) ?? []), ...value.split(',').map((part) => part.trim()).filter(Boolean)]);
+      const parts = TEXT_FLAGS.has(name) ? [value.trim()].filter(Boolean) : value.split(',').map((part) => part.trim()).filter(Boolean);
+      values.set(name, [...(values.get(name) ?? []), ...parts]);
     } else if (arg.startsWith('-')) {
       throw new UsageError(`Unknown option ${arg}`);
     } else {
@@ -128,9 +149,11 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   const explicit = first !== undefined && ((COMMANDS as readonly string[]).includes(first) || INFO_WORDS.includes(first));
   if (first === 'help') switches.add('help');
   if (switches.has('all') && !switches.has('help')) throw new UsageError('Option --all goes with --help');
-  if (switches.has('help')) return { command: 'help', positionals: first === 'help' ? positionals.slice(1) : positionals, values, switches };
+  if (rest && first !== 'context') throw new UsageError('A lone -- is only used by context run');
+  const extra = rest ? { rest } : {};
+  if (switches.has('help')) return { command: 'help', positionals: first === 'help' ? positionals.slice(1) : positionals, values, switches, ...extra };
   const command: Command = switches.has('version') ? 'version' : explicit ? (first as Command) : 'create';
-  return { command, positionals: explicit ? positionals.slice(1) : positionals, values, switches };
+  return { command, positionals: explicit ? positionals.slice(1) : positionals, values, switches, ...extra };
 }
 
 export function single(args: ParsedArgs, name: string): string | undefined {

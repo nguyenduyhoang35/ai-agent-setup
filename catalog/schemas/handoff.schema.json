@@ -100,7 +100,33 @@
         }
       }
     },
-    "next": { "type": "array", "items": { "type": "string" } }
+    "next": { "type": "array", "items": { "type": "string" } },
+    "session": {
+      "type": "object",
+      "required": ["since", "commands", "failed", "notes", "blockers", "omitted"],
+      "additionalProperties": false,
+      "properties": {
+        "since": { "type": ["string", "null"] },
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["at", "command", "exitCode", "output"],
+            "additionalProperties": false,
+            "properties": {
+              "at": { "type": "string" },
+              "command": { "type": "string" },
+              "exitCode": { "type": ["integer", "null"] },
+              "output": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "failed": { "type": "integer", "minimum": 0 },
+        "notes": { "type": "array", "items": { "type": "string" } },
+        "blockers": { "type": "array", "items": { "type": "string" } },
+        "omitted": { "type": "integer", "minimum": 0 }
+      }
+    }
   },
   "$defs": {
     "ids": { "type": "array", "items": { "type": "string" } },

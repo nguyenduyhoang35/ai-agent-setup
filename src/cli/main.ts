@@ -15,6 +15,7 @@ import { runCatalogValidate } from './catalog-validate';
 import { commandGates, commandIsolation, commandReport, commandRun } from './run-commands';
 import { commandExplore } from './explore-commands';
 import { commandRepo } from './repo-commands';
+import { commandContext } from './context-commands';
 import { commandHosts } from './hosts-commands';
 import { commandPack } from './pack-commands';
 import { commandHandoff, commandMemory } from './memory-commands';
@@ -113,6 +114,10 @@ Advanced commands:
   ${BIN} explore [words] | show <id> | profile <id>   Search the catalog and installed packs (read-only)
   ${BIN} repo index|status|map|related <file…>   Import graph of the project (preview): architecture
                                          map, module cycles, files related to a change (--depth, --mermaid)
+  ${BIN} context status|index|impact|symbols|pack|run|search|show|list|purge|note|journal   Context
+                                         Intelligence (preview): impact with tests and decisions, a context
+                                         pack within a byte budget, large command output kept out of the
+                                         conversation (context run -- <cmd>). See context --help
 
 Plan options:
       --project <dir>      Project to plan for (default: current directory)
@@ -138,7 +143,7 @@ Run options:
       --decline            approve-step: decline instead of approve
 `;
 
-const ADVANCED_COMMANDS = ['plan', 'explain', 'impact', 'run', 'report', 'isolation', 'catalog', 'spec', 'design', 'memory', 'handoff', 'hosts', 'pack', 'explore', 'repo'];
+const ADVANCED_COMMANDS = ['plan', 'explain', 'impact', 'run', 'report', 'isolation', 'catalog', 'spec', 'design', 'memory', 'handoff', 'hosts', 'pack', 'explore', 'repo', 'context'];
 
 /** Everyday help, plus the advanced commands with --all or when asking about one of them. */
 function helpText(args: ParsedArgs): string {
@@ -348,6 +353,8 @@ export async function main(argv: readonly string[], terminal: CliIO): Promise<nu
         return commandExplore(args, io);
       case 'repo':
         return commandRepo(args, io);
+      case 'context':
+        return await commandContext(args, io);
       case 'catalog':
         if (args.positionals[0] !== 'validate') throw new UsageError('Usage: catalog validate [catalog-dir]');
         return runCatalogValidate(resolve(io.cwd, args.positionals[1] ?? join(PACKAGE_ROOT, 'catalog')), (line) => io.write(`${line}\n`));
