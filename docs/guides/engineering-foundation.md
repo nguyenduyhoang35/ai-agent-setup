@@ -112,5 +112,6 @@ Everything here is a preview:
 
 - No entry is security-reviewed.
 - Templates are unverified.
-- Selection still offers the closest implementations for a task that nothing fits. Read the reasons
-  before you apply.
+- Code is offered only when your task names its topic, and the reasons list the matching words.
+  Matching is by words, so a task written in other words can miss reusable code: search with
+  `foundation search` as well.

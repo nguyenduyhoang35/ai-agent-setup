@@ -8,6 +8,8 @@ import {
   FoundationRegistry,
   licenseDecision,
   selectFoundations,
+  TopicIndex,
+  topicStem,
   upgradeAdvice,
   type EvidenceState,
   type FoundationEntry,
@@ -261,6 +263,19 @@ describe('selectFoundations', () => {
     expect(failed.recommended).toEqual([]);
   });
 
+  it('should offer no code for a task that does not name its topic, however close the text match', () => {
+    const selection = selectFoundations(registry, 'change the footer text of the invoice PDF', facts(), { evidence: evidence({ 'impl.rbac': 'pass' }) });
+    expect(selection.recommended).toEqual([]);
+    expect(selection.rejected).toEqual([]);
+    expect(selection.standards.map((candidate) => candidate.id)).toContain('std.docs');
+  });
+
+  it('should say which topic words chose the code', () => {
+    const selection = selectFoundations(registry, 'add role based authorization', facts(), { evidence: evidence({ 'impl.rbac': 'pass' }) });
+    expect(selection.recommended[0]?.reasons.join()).toMatch(/names its topic \(role, based, author/);
+    expect(selectFoundations(registry, 'add role based authorization', facts(), { evidence: evidence({ 'impl.rbac': 'pass' }), minTopicMatches: 4 }).recommended).toEqual([]);
+  });
+
   it('should keep only the kinds asked for', () => {
     const selection = selectFoundations(registry, 'role based authorization', facts(), { evidence: evidence({ 'impl.rbac': 'pass' }), kinds: ['Standard'] });
     expect(selection.recommended).toEqual([]);
@@ -274,5 +289,23 @@ describe('upgradeAdvice', () => {
     const advice = upgradeAdvice(registry, [{ id: 'impl.a', version: '1.0.0' }, { id: 'impl.b', version: '1.0.0' }, { id: 'impl.gone', version: '1.0.0' }, { id: 'impl.c', version: '1.0.0' }], compareVersions);
     expect(advice.map((item) => item.action)).toEqual(['upgrade', 'replace', 'remove', 'none']);
     expect(advice[1]?.reason).toMatch(/replacement impl\.a/);
+  });
+});
+
+describe('TopicIndex', () => {
+  const logger = implementation('impl.logger', { name: 'Structured JSON logger (TypeScript)', description: 'JSON-lines logger for the API backend with redaction of passwords', tags: ['logging', 'redaction'], appliesTo: { ...base.appliesTo, languages: ['typescript'] } });
+  const index = new TopicIndex([logger]);
+
+  it('should fold plurals and long word forms to one stem', () => {
+    expect(topicStem('errors')).toBe(topicStem('error'));
+    expect(topicStem('paginate')).toBe(topicStem('pagination'));
+    expect(topicStem('access')).toBe('access');
+  });
+
+  it('should match topic words and ignore function, layer and stack words', () => {
+    expect(index.matches('impl.logger', 'hide passwords in the logs')).toEqual(['passwords']);
+    expect(index.isAbout('impl.logger', 'redact passwords')).toBe(true);
+    expect(index.isAbout('impl.logger', 'add the API backend for TypeScript')).toBe(false);
+    expect(index.isAbout('impl.unknown', 'logging')).toBe(false);
   });
 });

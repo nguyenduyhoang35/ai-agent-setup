@@ -3,6 +3,7 @@ import { licenseDecision } from './license';
 import type { FoundationEntry, FoundationKind } from './model';
 import type { FoundationProjectFacts } from './project-facts';
 import type { FoundationRegistry } from './registry';
+import { MIN_TOPIC_MATCHES, TopicIndex } from './topic';
 
 /** Evidence state of an entry, computed by the app layer from `foundation verify` records. */
 export type EvidenceState = 'pass' | 'fail' | 'stale' | 'missing' | 'not-verified' | 'not-applicable';
@@ -42,6 +43,8 @@ export interface SelectOptions {
   limit?: number;
   /** Accept implementations whose tests were not run here (still flagged). Default false. */
   allowUnverified?: boolean;
+  /** Topic words a task must contain for code (implementations, templates) to be offered; see topic.ts. */
+  minTopicMatches?: number;
 }
 
 /** Minimum share of the best text match for an entry to count as relevant to the task. */
@@ -95,6 +98,10 @@ export function selectFoundations(registry: FoundationRegistry, task: string, fa
   const top = hits[0]?.score ?? 0;
   const relevance = new Map(hits.map((hit) => [hit.id, top > 0 ? hit.score / top : 0]));
 
+  const isCode = (entry: FoundationEntry) => entry.kind !== 'Standard';
+  const topics = new TopicIndex(registry.list().filter(isCode));
+  const minTopicMatches = options.minTopicMatches ?? MIN_TOPIC_MATCHES;
+
   const recommended: Candidate[] = [];
   const standards: Candidate[] = [];
   const rejected: Candidate[] = [];
@@ -103,8 +110,12 @@ export function selectFoundations(registry: FoundationRegistry, task: string, fa
     const textMatch = relevance.get(entry.id) ?? 0;
     const baseline = entry.kind === 'Standard' && entry.tags.includes(BASELINE_TAG);
     if (textMatch < RELEVANCE_FLOOR && !baseline) continue;
+    // Relevance is relative to the best hit; code is offered only when the task names its topic.
+    const named = isCode(entry) ? topics.matches(entry.id, task) : [];
+    if (isCode(entry) && named.length < minTopicMatches) continue;
     // A baseline standard applies to every task on its stack; its text match only orders it.
     const candidate = judge(entry, Math.max(textMatch, baseline ? RELEVANCE_FLOOR : 0), facts, options.evidence(entry.id), options);
+    if (named.length) candidate.reasons.splice(1, 0, `the task names its topic (${named.join(', ')})`);
     if (candidate.rejections.length) {
       if (textMatch >= RELEVANCE_FLOOR) rejected.push(candidate);
     } else (entry.kind === 'Standard' ? standards : recommended).push(candidate);

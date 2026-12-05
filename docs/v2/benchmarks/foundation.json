@@ -1,5 +1,6 @@
 {
   "schemaVersion": "foundation-benchmark/v1",
+  "set": "held-out",
   "node": "v24.21.0",
   "platform": "darwin 25.2.0",
   "scenarios": 10,
@@ -229,55 +230,49 @@
       "arm": "select",
       "implementations": {
         "tp": 8,
-        "fp": 15,
+        "fp": 6,
         "fn": 0,
-        "precision": 0.348,
+        "precision": 0.571,
         "recall": 1
       },
       "standardsRecall": 0.667,
       "reuseRate": 1,
       "wrongStack": 0,
-      "falseReuse": 2,
+      "falseReuse": 0,
       "licenseNotAllowed": 0,
-      "medianTokens": 388,
+      "medianTokens": 296,
       "scenarios": [
         {
           "id": "S01-rbac",
           "implementations": [
             "impl.backend.ts.rbac",
             "impl.frontend.ts.request-control",
-            "impl.backend.ts.structured-logger",
-            "impl.backend.ts.app-error"
+            "impl.backend.ts.structured-logger"
           ],
           "standardsFound": [],
-          "tokens": 388
+          "tokens": 368
         },
         {
           "id": "S02-errors",
           "implementations": [
             "impl.backend.ts.app-error",
-            "impl.backend.ts.structured-logger",
-            "impl.backend.ts.pagination",
-            "impl.frontend.ts.request-control",
-            "impl.backend.ts.rbac"
+            "impl.frontend.ts.request-control"
           ],
           "standardsFound": [
             "std.error-handling",
             "std.api.rest"
           ],
-          "tokens": 568
+          "tokens": 427
         },
         {
           "id": "S03-pagination",
           "implementations": [
-            "impl.backend.ts.pagination",
-            "impl.backend.ts.structured-logger",
-            "impl.backend.ts.app-error"
+            "impl.backend.ts.pagination"
           ],
           "standardsFound": [
             "std.api.rest"
           ],
-          "tokens": 460
+          "tokens": 253
         },
         {
           "id": "S04-idempotency",
@@ -288,13 +283,12 @@
           "standardsFound": [
             "std.api.rest"
           ],
-          "tokens": 269
+          "tokens": 296
         },
         {
           "id": "S05-logging",
           "implementations": [
             "impl.backend.ts.structured-logger",
-            "impl.backend.ts.app-error",
             "impl.frontend.ts.request-control",
             "impl.backend.ts.idempotency"
           ],
@@ -302,7 +296,7 @@
             "std.observability",
             "std.security"
           ],
-          "tokens": 482
+          "tokens": 437
         },
         {
           "id": "S06-stale-search",
@@ -310,7 +304,7 @@
             "impl.frontend.ts.request-control"
           ],
           "standardsFound": [],
-          "tokens": 245
+          "tokens": 265
         },
         {
           "id": "S07-python-errors",
@@ -318,7 +312,7 @@
             "impl.backend.py.problem-details"
           ],
           "standardsFound": [],
-          "tokens": 237
+          "tokens": 256
         },
         {
           "id": "S08-java-errors",
@@ -329,22 +323,19 @@
             "std.error-handling",
             "std.api.rest"
           ],
-          "tokens": 668
+          "tokens": 537
         },
         {
           "id": "S09-no-fit",
-          "implementations": [
-            "impl.backend.ts.rbac",
-            "impl.backend.ts.structured-logger"
-          ],
+          "implementations": [],
           "standardsFound": [],
-          "tokens": 265
+          "tokens": 174
         },
         {
           "id": "S10-no-go-impl",
           "implementations": [],
           "standardsFound": [],
-          "tokens": 476
+          "tokens": 345
         }
       ]
     },
@@ -352,55 +343,49 @@
       "arm": "role-pack",
       "implementations": {
         "tp": 8,
-        "fp": 12,
+        "fp": 3,
         "fn": 0,
-        "precision": 0.4,
+        "precision": 0.727,
         "recall": 1
       },
       "standardsRecall": 1,
       "reuseRate": 1,
       "wrongStack": 0,
-      "falseReuse": 2,
+      "falseReuse": 0,
       "licenseNotAllowed": 0,
-      "medianTokens": 189,
+      "medianTokens": 142,
       "scenarios": [
         {
           "id": "S01-rbac",
           "implementations": [
             "impl.backend.ts.rbac",
-            "impl.backend.ts.structured-logger",
-            "impl.backend.ts.app-error"
+            "impl.backend.ts.structured-logger"
           ],
           "standardsFound": [
             "std.security"
           ],
-          "tokens": 260
+          "tokens": 203
         },
         {
           "id": "S02-errors",
           "implementations": [
-            "impl.backend.ts.app-error",
-            "impl.backend.ts.structured-logger",
-            "impl.backend.ts.pagination",
-            "impl.backend.ts.rbac"
+            "impl.backend.ts.app-error"
           ],
           "standardsFound": [
             "std.error-handling",
             "std.api.rest"
           ],
-          "tokens": 319
+          "tokens": 141
         },
         {
           "id": "S03-pagination",
           "implementations": [
-            "impl.backend.ts.pagination",
-            "impl.backend.ts.structured-logger",
-            "impl.backend.ts.app-error"
+            "impl.backend.ts.pagination"
           ],
           "standardsFound": [
             "std.api.rest"
           ],
-          "tokens": 258
+          "tokens": 137
         },
         {
           "id": "S04-idempotency",
@@ -417,14 +402,13 @@
           "id": "S05-logging",
           "implementations": [
             "impl.backend.ts.structured-logger",
-            "impl.backend.ts.app-error",
             "impl.backend.ts.idempotency"
           ],
           "standardsFound": [
             "std.observability",
             "std.security"
           ],
-          "tokens": 260
+          "tokens": 204
         },
         {
           "id": "S06-stale-search",
@@ -459,12 +443,9 @@
         },
         {
           "id": "S09-no-fit",
-          "implementations": [
-            "impl.backend.ts.rbac",
-            "impl.backend.ts.structured-logger"
-          ],
+          "implementations": [],
           "standardsFound": [],
-          "tokens": 189
+          "tokens": 71
         },
         {
           "id": "S10-no-go-impl",

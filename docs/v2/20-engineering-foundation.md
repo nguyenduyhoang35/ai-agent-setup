@@ -89,6 +89,14 @@ not fetch or run code, and it never pulls code from the Internet.
 - **Fit:** language, framework version range, architecture and signals against the project facts.
 - **Evidence:** pass 1, stale or none lower.
 - **Score:** 0.45·relevance + 0.35·fit + 0.2·evidence.
+- **Topic test, for code:** relevance is relative, so it always finds something. An implementation or
+  template is offered only when the task names its topic, an absolute test (`core/foundation/topic.ts`):
+  - its topic words come from its name, description and tags;
+  - function words, generic task verbs, layer words (api, backend, server…) and its own language and
+    framework names do not count, because stack fit is judged apart;
+  - words are folded to a crude stem: plurals are dropped and words are cut to 6 letters, so "errors"
+    meets "error" and "paginate" meets "pagination";
+  - the reasons name the matching words. `minTopicMatches` (default 1) sets how many are needed.
 
 An entry is rejected, with the reason, when:
 
@@ -203,9 +211,16 @@ still shared out by score.
 
 ## 10. Benchmark
 
-`tests/benchmark/foundation/` runs 10 scenarios through 4 arms. It is deterministic and calls no model.
-Three runs gave identical results; they are in [benchmarks/foundation.json](benchmarks/foundation.json).
-Run it with `npx tsx tests/benchmark/foundation/run.ts`.
+`tests/benchmark/foundation/` runs scenarios through 4 arms. It is deterministic and calls no model.
+There are two sets:
+
+- **Held out:** 10 scenarios (`scenarios.ts`). They judge selection and are never used to tune it.
+  Results: [benchmarks/foundation.json](benchmarks/foundation.json); three runs gave identical results.
+- **Tuning:** 14 other scenarios (`tuning-scenarios.ts`), 6 of them with nothing that fits. The topic
+  test was chosen and tuned on these only. Results:
+  [benchmarks/foundation-tuning.json](benchmarks/foundation-tuning.json).
+
+Run them with `npx tsx tests/benchmark/foundation/run.ts [--set tuning]`.
 
 **Arms:**
 
@@ -225,16 +240,43 @@ Run it with `npx tsx tests/benchmark/foundation/run.ts`.
 - one task with no fitting implementation;
 - one Go task, where no Go implementation exists.
 
-The ground truth was written before any arm ran: the implementations to reuse, the standards required,
-and the implementations that would be wrong for the stack. It was written by the toolkit's author, so
-it carries that bias. An independent set is still needed.
+The ground truth of each set was written before any arm ran on it: the implementations to reuse, the
+standards required, and the implementations that would be wrong for the stack. The toolkit's author
+wrote both sets, so they carry that bias. An independent set is still needed.
+
+**Held-out set, with the topic test:**
 
 | Arm | Impl. precision | Impl. recall | Reuse rate | Required standards found | Wrong-stack code | Code handed over when none fits | Median tokens |
 |---|---|---|---|---|---|---|---|
 | baseline | – | 0 | 0 | 0 | 0 | 0 | 0 |
 | keyword | 0.2 | 1 | 1 | 0.667 | 8 | 5 | 307 |
-| select | 0.348 | 1 | 1 | 0.667 | 0 | 2 | 388 |
-| role-pack | 0.4 | 1 | 1 | 1 | 0 | 2 | 189 |
+| select | 0.571 | 1 | 1 | 0.667 | 0 | 0 | 296 |
+| role-pack | 0.727 | 1 | 1 | 1 | 0 | 0 | 142 |
+
+Before the topic test, on the same set: select had precision 0.348, handed code over twice when none
+fitted, and used a median of 388 tokens; role-pack had 0.4, also twice, and 189 tokens.
+
+**Tuning set:**
+
+| Arm | Impl. precision | Impl. recall | Code handed over when none fits | Median tokens |
+|---|---|---|---|---|
+| keyword | 0.182 | 1 | 17 | 300 |
+| select, before → after | 0.276 → 0.7 | 1 → 0.875 | 10 → 0 | 421 → 250 |
+| role-pack, before → after | 0.381 → 0.875 | 1 → 0.875 | 7 → 0 | 148 → 92 |
+
+How the rule was chosen:
+
+- **Criterion, fixed before tuning:** offer no code when nothing fits, then keep the highest recall,
+  then the highest precision.
+- **Values tried, on the tuning set only:** 1 or 2 topic words. Two words gave higher precision
+  (0.857) but recall 0.75; one word was kept.
+- **A first version** also dropped words found in the topics of more than 20 % of the entries. A unit
+  test showed that this removes the topic itself when several entries share it, for example RBAC for
+  TypeScript and for Java. It was replaced by the fixed list of layer words. On the tuning set the
+  replacement raised select precision from 0.636 to 0.7, at the same recall.
+- **The held-out set was run twice:** once after the first version, and once after the replacement and
+  a fix that stops "TypeScript" from leaving the words "type" and "script". Both runs gave the numbers
+  above. Nothing was changed because of the held-out numbers.
 
 Tokens are estimated as bytes / 4. No arm handed over an implementation whose license is not allowed.
 
@@ -246,10 +288,12 @@ What the numbers support:
 
 What they do not support:
 
-- Precision is low in every arm. Relevance is relative to the best hit, so a task that nothing fits
-  (S09) still gets the two closest implementations.
-- Fixing this needs an absolute threshold, tuned on scenarios other than these ten, to avoid fitting
-  the benchmark.
+- Matching is lexical. A task phrased in other words is missed: T01 says "owner" and "admins", while
+  the RBAC entry says "own" and "roles". The crude stem also links unrelated words, so "access control"
+  meets the request helper's "abort-controller". This is why `select` still offers it in backend tasks.
+  Words that are common in compound terms also link: "role-based" meets the logger's "key-based
+  redaction".
+- With 8 implementations, both sets are small. One more hit or miss moves precision by about 0.1.
 
 **NOT_VERIFIED:** development time, rework, coordination between agents, and the quality of the code
 an agent writes with this context. These need runs of a model or of people, and none was made.
@@ -261,7 +305,9 @@ an agent writes with this context. These need runs of a model or of people, and 
 - There is no Go and no Gradle toolchain here. Only npm lockfiles are read by the license gate.
 - `detectProject` still finds Django and Flask by substring. The foundation's own facts reader matches
   whole names.
-- Selection lists broad standards for most tasks. Precision is discussed in §10.
+- Selection lists broad standards for most tasks. The topic test applies to code only.
+- Code selection is lexical (§10): synonyms are missed, and the crude stem can link unrelated words.
+
 ## 12. ADR-027: An engineering foundation registry beside the catalog, roles over existing agents (proposed)
 
 - **Status:** proposed. A person decides; this document does not approve it.
@@ -304,8 +350,8 @@ an agent writes with this context. These need runs of a model or of people, and 
 - **Consequences:**
   - The package ships `foundations/` (117 files).
   - Context pack shares change slightly when foundation items exist.
-  - Selection precision is low (§10), and an absolute relevance threshold is needed. That threshold
-    must be tuned on scenarios other than the benchmark's.
+  - Code is offered only when the task names its topic (§4). This rule was tuned on a separate set,
+    and the benchmark's scenarios stay held out (§10).
 - **Reversal:**
   - Remove the `foundations` entry from `package.json`, the `foundation` and `team` commands, the three
     gates and the context category.
