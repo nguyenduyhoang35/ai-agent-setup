@@ -85,8 +85,8 @@ Rules kept from earlier decisions:
   7. Per-output files instead of a shared database: no lock, Node 20 support, and a corrupt file affects
      only itself.
 - **Alternatives considered:**
-  - Bundle or fork context-mode: rejected for its license (§9) and because its MCP tool runs code that the
-    policy hook does not see.
+  - Bundle or fork context-mode: rejected for its license (§9), and because it runs code through its own
+    tool rather than through the host's shell commands that this toolkit's policies are written for.
   - Depend on Graphify: rejected because it needs Python 3.11+ and sends documents to a model unless run
     code-only. It stays optional, as a file the user generates.
   - SQLite FTS5: rejected because `node:sqlite` needs Node ≥ 24 and the package supports Node 20.
@@ -172,10 +172,6 @@ Other rules:
 | Disk use | 64 MB of outputs, oldest removed first and reported; journal kept under 1 MB |
 | Cross-project leakage | Every store is inside the project. The only read outside it is the context-mode check of the user's host configuration files, by name only; nothing from them is printed |
 | Untrusted memory | Packs use only active, signed or committed entries, the same rule as `memory relevant`; superseded entries are excluded |
-
-**Not changed:** the Claude Code hook matcher (`Bash|Write|Edit|MultiEdit|Read|Grep|Glob`) does not match
-MCP tools. That gap is older than this work. It matters for tools like context-mode's `ctx_execute` and is
-recorded as an open finding. Closing it changes the frozen security baseline, so it needs the owner's decision.
 
 ## 6. Benchmark
 

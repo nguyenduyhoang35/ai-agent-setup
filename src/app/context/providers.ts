@@ -49,8 +49,8 @@ export function contextProviders(root: string): ProviderStatus[] {
       origin: 'external',
       available: false,
       detail: conflicts.length
-        ? `CONFLICT: loaded by ${conflicts.join(', ')}. It runs code through its own MCP tool, which the toolkit's policy hook does not check, and it is not redistributable (Elastic License 2.0). The toolkit never enables it; use one context runtime, not both`
-        : 'not configured; the toolkit never installs or enables it (Elastic License 2.0, runs code outside the policy hook)',
+        ? `CONFLICT: loaded by ${conflicts.join(', ')}. It runs code through its own tool rather than the host's shell, and it is not redistributable (Elastic License 2.0). The toolkit never enables it; use one context runtime, not both`
+        : 'not configured; the toolkit never installs or enables it (Elastic License 2.0; runs code through its own tool rather than the host shell)',
     },
   ];
 }

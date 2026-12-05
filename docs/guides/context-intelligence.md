@@ -160,8 +160,8 @@ Graphify's own ids are not kept.
 
 ### context-mode
 
-context-mode (Elastic License 2.0) runs code through its own MCP tool. The toolkit's policy hook does
-not check that tool, so the toolkit does not integrate, bundle or enable it.
+context-mode (Elastic License 2.0) runs code through its own tool rather than the host's shell. The
+toolkit does not integrate, bundle or enable it.
 
 If a project or user configuration loads it (`.mcp.json`, `.claude/settings.json`, `.codex/config.toml`,
 or the Claude Code plugin list), `context status` reports a conflict. Use one context runtime, not both.
