@@ -1,0 +1,739 @@
+{
+  "schema": "context-benchmark-evidence/v1",
+  "note": "Three runs on one machine. Precision/recall and byte counts were identical in all three runs (non-timing fields compared); timings are listed per run with the median. Run 1 is kept whole as runs[0].",
+  "runCount": 3,
+  "nonTimingFieldsIdentical": true,
+  "timings": {
+    "small": {
+      "oracleMs": {
+        "runs": [
+          19,
+          16,
+          16
+        ],
+        "median": 16
+      },
+      "callersMedianMs": {
+        "runs": [
+          12,
+          12,
+          12
+        ],
+        "median": 12
+      },
+      "impactMedianMs": {
+        "runs": [
+          10,
+          9,
+          10
+        ],
+        "median": 10
+      },
+      "fullIndexMs": {
+        "runs": [
+          1,
+          1,
+          1
+        ],
+        "median": 1
+      },
+      "unchangedIndexMs": {
+        "runs": [
+          1,
+          1,
+          1
+        ],
+        "median": 1
+      },
+      "changedIndexMs": {
+        "runs": [
+          2,
+          2,
+          2
+        ],
+        "median": 2
+      },
+      "engineRssMb": {
+        "runs": [
+          84,
+          85,
+          85
+        ],
+        "median": 85
+      },
+      "engineHeapMb": {
+        "runs": [
+          17,
+          17,
+          17
+        ],
+        "median": 17
+      },
+      "engineMs": {
+        "runs": [
+          86,
+          83,
+          86
+        ],
+        "median": 86
+      }
+    },
+    "monorepo": {
+      "oracleMs": {
+        "runs": [
+          55,
+          53,
+          52
+        ],
+        "median": 53
+      },
+      "callersMedianMs": {
+        "runs": [
+          193,
+          186,
+          190
+        ],
+        "median": 190
+      },
+      "impactMedianMs": {
+        "runs": [
+          193,
+          185,
+          185
+        ],
+        "median": 185
+      },
+      "fullIndexMs": {
+        "runs": [
+          86,
+          82,
+          85
+        ],
+        "median": 85
+      },
+      "unchangedIndexMs": {
+        "runs": [
+          7,
+          7,
+          7
+        ],
+        "median": 7
+      },
+      "changedIndexMs": {
+        "runs": [
+          9,
+          8,
+          8
+        ],
+        "median": 8
+      },
+      "engineRssMb": {
+        "runs": [
+          91,
+          91,
+          91
+        ],
+        "median": 91
+      },
+      "engineHeapMb": {
+        "runs": [
+          21,
+          21,
+          21
+        ],
+        "median": 21
+      },
+      "engineMs": {
+        "runs": [
+          127,
+          121,
+          120
+        ],
+        "median": 121
+      }
+    },
+    "self": {
+      "oracleMs": {
+        "runs": [
+          93,
+          89,
+          108
+        ],
+        "median": 93
+      },
+      "callersMedianMs": {
+        "runs": [
+          175,
+          171,
+          170
+        ],
+        "median": 171
+      },
+      "impactMedianMs": {
+        "runs": [
+          168,
+          169,
+          173
+        ],
+        "median": 169
+      },
+      "fullIndexMs": {
+        "runs": [
+          86,
+          90,
+          101
+        ],
+        "median": 90
+      },
+      "unchangedIndexMs": {
+        "runs": [
+          9,
+          10,
+          13
+        ],
+        "median": 10
+      },
+      "changedIndexMs": {
+        "runs": [
+          11,
+          13,
+          15
+        ],
+        "median": 13
+      },
+      "engineRssMb": {
+        "runs": [
+          91,
+          91,
+          91
+        ],
+        "median": 91
+      },
+      "engineHeapMb": {
+        "runs": [
+          21,
+          21,
+          21
+        ],
+        "median": 21
+      },
+      "engineMs": {
+        "runs": [
+          127,
+          123,
+          177
+        ],
+        "median": 127
+      }
+    }
+  },
+  "peakRssMb": [
+    829,
+    830,
+    754
+  ],
+  "knownJudgingArtifacts": [
+    "self s1 graph FP 1: src/core/design/catalog.ts -> src/core/design/data/uupm.json; the edge is a real JSON import, but the oracle only judges TS/JS files"
+  ],
+  "runs": [
+    {
+      "measuredAt": "2026-12-05T10:17:10.552Z",
+      "environment": {
+        "node": "v24.21.0",
+        "platform": "darwin",
+        "release": "25.2.0",
+        "arch": "arm64"
+      },
+      "repositoryCommit": "c006cdaef6f573b793519b56570d7008cb503f88",
+      "tokenNote": "tokens are estimated as bytes / 4, for comparison between arms only",
+      "arms": {
+        "baseline": "what an agent does without the engine: grep, read the file, git status, every decision, the raw output",
+        "codeGraph": "the built-in Code Graph Provider only (imports, symbols, impact)",
+        "contextRuntime": "the built-in Context Runtime only (stored outputs, search, journal, handoff session)",
+        "full": "the context pack: graph, runtime, memory and session together, within a byte budget"
+      },
+      "codeIntelligence": {
+        "small": {
+          "project": "small",
+          "files": 13,
+          "oracleMs": 19,
+          "s1Dependencies": {
+            "targets": 10,
+            "baseline": {
+              "tp": 11,
+              "fp": 0,
+              "fn": 0,
+              "precision": 1,
+              "recall": 1,
+              "bytes": 946,
+              "tokens": 237
+            },
+            "graph": {
+              "tp": 11,
+              "fp": 0,
+              "fn": 0,
+              "precision": 1,
+              "recall": 1,
+              "bytes": 143,
+              "tokens": 36
+            }
+          },
+          "s2Callers": {
+            "functions": 8,
+            "baseline": {
+              "tp": 10,
+              "fp": 0,
+              "fn": 0,
+              "precision": 1,
+              "recall": 1,
+              "bytes": 1043,
+              "tokens": 261
+            },
+            "graph": {
+              "tp": 9,
+              "fp": 0,
+              "fn": 1,
+              "precision": 1,
+              "recall": 0.9,
+              "bytes": 179,
+              "tokens": 45,
+              "medianMs": 12
+            }
+          },
+          "s3s4ImpactAndTests": {
+            "targets": 2,
+            "impact": {
+              "baseline": {
+                "tp": 6,
+                "fp": 0,
+                "fn": 8,
+                "precision": 1,
+                "recall": 0.429,
+                "bytes": 329,
+                "tokens": 82,
+                "note": "one grep for the module name in import statements: direct importers only"
+              },
+              "graph": {
+                "tp": 14,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1,
+                "recall": 1,
+                "bytes": 933,
+                "tokens": 233,
+                "medianMs": 10
+              }
+            },
+            "tests": {
+              "baseline": {
+                "tp": 2,
+                "fp": 0,
+                "fn": 3,
+                "precision": 1,
+                "recall": 0.4,
+                "note": "test files named after the module"
+              },
+              "graphImports": {
+                "tp": 5,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1,
+                "recall": 1
+              },
+              "graphAll": {
+                "tp": 5,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1,
+                "recall": 1,
+                "note": "imports plus tests named after the module"
+              }
+            }
+          },
+          "s10Incremental": {
+            "runs": 5,
+            "files": 13,
+            "touchedPerRun": 9,
+            "fullMedianMs": 1,
+            "unchangedMedianMs": 1,
+            "changedMedianMs": 2,
+            "consistent": true
+          },
+          "engineMemory": {
+            "rssMb": 84,
+            "heapMb": 17,
+            "ms": 86
+          }
+        },
+        "monorepo": {
+          "project": "monorepo",
+          "files": 1040,
+          "oracleMs": 55,
+          "s1Dependencies": {
+            "targets": 40,
+            "baseline": {
+              "tp": 1020,
+              "fp": 0,
+              "fn": 0,
+              "precision": 1,
+              "recall": 1,
+              "bytes": 32990,
+              "tokens": 8248
+            },
+            "graph": {
+              "tp": 1020,
+              "fp": 0,
+              "fn": 0,
+              "precision": 1,
+              "recall": 1,
+              "bytes": 23730,
+              "tokens": 5933
+            }
+          },
+          "s2Callers": {
+            "functions": 30,
+            "baseline": {
+              "tp": 80,
+              "fp": 0,
+              "fn": 0,
+              "precision": 1,
+              "recall": 1,
+              "bytes": 7173,
+              "tokens": 1793
+            },
+            "graph": {
+              "tp": 70,
+              "fp": 0,
+              "fn": 10,
+              "precision": 1,
+              "recall": 0.875,
+              "bytes": 1955,
+              "tokens": 489,
+              "medianMs": 193
+            }
+          },
+          "s3s4ImpactAndTests": {
+            "targets": 30,
+            "impact": {
+              "baseline": {
+                "tp": 506,
+                "fp": 494,
+                "fn": 15855,
+                "precision": 0.506,
+                "recall": 0.031,
+                "bytes": 58100,
+                "tokens": 14525,
+                "note": "one grep for the module name in import statements: direct importers only"
+              },
+              "graph": {
+                "tp": 16361,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1,
+                "recall": 1,
+                "bytes": 49493,
+                "tokens": 12373,
+                "medianMs": 193
+              }
+            },
+            "tests": {
+              "baseline": {
+                "tp": 0,
+                "fp": 0,
+                "fn": 303,
+                "precision": null,
+                "recall": 0,
+                "note": "test files named after the module"
+              },
+              "graphImports": {
+                "tp": 303,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1,
+                "recall": 1
+              },
+              "graphAll": {
+                "tp": 303,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1,
+                "recall": 1,
+                "note": "imports plus tests named after the module"
+              }
+            }
+          },
+          "s10Incremental": {
+            "runs": 5,
+            "files": 1040,
+            "touchedPerRun": 10,
+            "fullMedianMs": 86,
+            "unchangedMedianMs": 7,
+            "changedMedianMs": 9,
+            "consistent": true
+          },
+          "engineMemory": {
+            "rssMb": 91,
+            "heapMb": 21,
+            "ms": 127
+          }
+        },
+        "self": {
+          "project": "self@c006cdaef6f5",
+          "files": 436,
+          "oracleMs": 93,
+          "s1Dependencies": {
+            "targets": 40,
+            "baseline": {
+              "tp": 174,
+              "fp": 0,
+              "fn": 0,
+              "precision": 1,
+              "recall": 1,
+              "bytes": 303621,
+              "tokens": 75905
+            },
+            "graph": {
+              "tp": 174,
+              "fp": 1,
+              "fn": 0,
+              "precision": 0.994,
+              "recall": 1,
+              "bytes": 4561,
+              "tokens": 1140
+            }
+          },
+          "s2Callers": {
+            "functions": 30,
+            "baseline": {
+              "tp": 74,
+              "fp": 23,
+              "fn": 0,
+              "precision": 0.763,
+              "recall": 1,
+              "bytes": 39927,
+              "tokens": 9982
+            },
+            "graph": {
+              "tp": 61,
+              "fp": 0,
+              "fn": 13,
+              "precision": 1,
+              "recall": 0.824,
+              "bytes": 2235,
+              "tokens": 559,
+              "medianMs": 175
+            }
+          },
+          "s3s4ImpactAndTests": {
+            "targets": 30,
+            "impact": {
+              "baseline": {
+                "tp": 125,
+                "fp": 54,
+                "fn": 1773,
+                "precision": 0.698,
+                "recall": 0.066,
+                "bytes": 18168,
+                "tokens": 4542,
+                "note": "one grep for the module name in import statements: direct importers only"
+              },
+              "graph": {
+                "tp": 1898,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1,
+                "recall": 1,
+                "bytes": 94501,
+                "tokens": 23625,
+                "medianMs": 168
+              }
+            },
+            "tests": {
+              "baseline": {
+                "tp": 7,
+                "fp": 2,
+                "fn": 1190,
+                "precision": 0.778,
+                "recall": 0.006,
+                "note": "test files named after the module"
+              },
+              "graphImports": {
+                "tp": 1197,
+                "fp": 0,
+                "fn": 0,
+                "precision": 1,
+                "recall": 1
+              },
+              "graphAll": {
+                "tp": 1197,
+                "fp": 2,
+                "fn": 0,
+                "precision": 0.998,
+                "recall": 1,
+                "note": "imports plus tests named after the module"
+              }
+            }
+          },
+          "s10Incremental": {
+            "runs": 5,
+            "files": 547,
+            "touchedPerRun": 10,
+            "fullMedianMs": 86,
+            "unchangedMedianMs": 9,
+            "changedMedianMs": 11,
+            "consistent": true
+          },
+          "engineMemory": {
+            "rssMb": 91,
+            "heapMb": 21,
+            "ms": 127
+          }
+        }
+      },
+      "s5DecisionRetrieval": {
+        "queries": 5,
+        "baseline": {
+          "tp": 10,
+          "fp": 20,
+          "fn": 0,
+          "precision": 0.333,
+          "recall": 1,
+          "bytes": 1970,
+          "note": "every decision of the project"
+        },
+        "graph": {
+          "tp": 9,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1,
+          "recall": 0.9,
+          "bytes": 702,
+          "note": "approved memory whose scope matches the files"
+        },
+        "full": {
+          "tp": 10,
+          "fp": 8,
+          "fn": 0,
+          "precision": 0.556,
+          "recall": 1,
+          "bytes": 1816,
+          "note": "scope match plus task words, in a pack"
+        }
+      },
+      "s6Resume": {
+        "facts": 6,
+        "baseline": {
+          "recovered": 1,
+          "bytes": 179,
+          "note": "git status only"
+        },
+        "graph": {
+          "recovered": 1,
+          "bytes": 1256,
+          "note": "handoff without the session journal (the format before this change)"
+        },
+        "full": {
+          "recovered": 6,
+          "bytes": 1748,
+          "note": "handoff with the session section"
+        },
+        "journalEvents": 10
+      },
+      "s7LargeOutput": [
+        {
+          "label": "synthetic test log, 20,000 lines, one failure",
+          "rawBytes": 566851,
+          "rawTokens": 141713,
+          "summaryBytes": 788,
+          "summaryTokens": 197,
+          "reduction": 0.999,
+          "needleInSummary": true,
+          "needleFoundBySearch": true,
+          "needleRank": 1
+        },
+        {
+          "label": "git log --stat -n 300 of this repository",
+          "rawBytes": 276417,
+          "rawTokens": 69104,
+          "summaryBytes": 2049,
+          "summaryTokens": 512,
+          "reduction": 0.993,
+          "needleInSummary": false,
+          "needleFoundBySearch": true,
+          "needleRank": 1
+        }
+      ],
+      "s8Staleness": {
+        "cases": [
+          {
+            "id": "external graph, nothing changed",
+            "stale": false,
+            "detected": false
+          },
+          {
+            "id": "external graph, a covered file changed",
+            "stale": true,
+            "detected": true
+          },
+          {
+            "id": "external graph, a new file the graph does not hold",
+            "stale": true,
+            "detected": true
+          },
+          {
+            "id": "external graph, unknown commit",
+            "stale": true,
+            "detected": true
+          },
+          {
+            "id": "handoff written before the last commit",
+            "stale": true,
+            "detected": true
+          },
+          {
+            "id": "handoff written at HEAD",
+            "stale": false,
+            "detected": false
+          },
+          {
+            "id": "built-in graph after an edit (recomputed on use)",
+            "stale": false,
+            "detected": false
+          }
+        ],
+        "truePositive": 4,
+        "falsePositive": 0,
+        "falseNegative": 0
+      },
+      "s9Contradictions": {
+        "results": [
+          {
+            "note": "same subject, different statement",
+            "contradicts": true,
+            "detected": true
+          },
+          {
+            "note": "same subject under different titles: structural detection cannot see it",
+            "contradicts": true,
+            "detected": false
+          },
+          {
+            "note": "unrelated",
+            "contradicts": false,
+            "detected": false
+          },
+          {
+            "note": "a decision replaced by an approved one (supersedes): not a contradiction, the old one is left out",
+            "contradicts": false,
+            "detected": false
+          }
+        ],
+        "truePositive": 1,
+        "falsePositive": 0,
+        "falseNegative": 1
+      },
+      "benchmarkProcessPeakRssMb": 829,
+      "memoryNote": "benchmarkProcessPeakRssMb includes the TypeScript oracle; engineMemory per project is the engine alone in a fresh process"
+    }
+  ]
+}
