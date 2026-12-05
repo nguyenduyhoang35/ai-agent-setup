@@ -30,7 +30,7 @@ import { ensureIgnoredDir } from './run-files';
 export const REPO_INDEX_DIR = `${STATE_DIR}/index`;
 export const REPO_INDEX = `${REPO_INDEX_DIR}/repo-index.json`;
 /** Raised when extraction or resolution changes, so an index from an older toolkit is read again. */
-const PARSER_VERSION = 1;
+const PARSER_VERSION = 2;
 const MAX_SOURCE_BYTES = 1024 * 1024;
 const CONFIG_FILES = ['tsconfig.json', 'jsconfig.json', 'go.mod'];
 /** A file written this close to a scan may change again without its size or time changing ("racy" in git). */

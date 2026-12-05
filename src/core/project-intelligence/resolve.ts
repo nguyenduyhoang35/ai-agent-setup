@@ -157,13 +157,12 @@ function resolveJava(specifier: string, files: ProjectFiles, out: ResolvedImport
   if (specifier.endsWith('.*')) {
     const targets = files.inDirectoriesEndingWith(parts.join('/')).filter((path) => /\.(java|kt)$/.test(path));
     if (targets.length > 0) return void out.files.push(...targets);
-  } else {
-    // A static import names a member: try the class, then its enclosing class.
-    for (let length = parts.length; length >= 2; length -= 1) {
-      const base = parts.slice(0, length).join('/');
-      const targets = [`${base}.java`, `${base}.kt`].flatMap((suffix) => files.endingWith(suffix));
-      if (targets.length > 0) return void out.files.push(...targets);
-    }
+  }
+  // A static import names a member, and `Class.*` the members of a class: try the class, then its enclosing class.
+  for (let length = parts.length; length >= 2; length -= 1) {
+    const base = parts.slice(0, length).join('/');
+    const targets = [`${base}.java`, `${base}.kt`].flatMap((suffix) => files.endingWith(suffix));
+    if (targets.length > 0) return void out.files.push(...targets);
   }
   out.external.push(parts.slice(0, Math.min(2, parts.length)).join('.'));
 }

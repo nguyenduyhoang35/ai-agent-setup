@@ -263,6 +263,8 @@ export class SpecDesignGates {
     prepareReportDir(this.ctx.root);
     makeProjectDirectories(this.ctx.root, `${REPORT_DIR}/design`);
     const profile = mkdtempSync(join(tmpdir(), 'aas-browser-'));
+    // The gate's timeout bounds the whole gate, not each browser launch (six launches per page).
+    const deadline = resolved.timeoutMs > 0 ? Date.now() + resolved.timeoutMs : Infinity;
     try {
       for (const page of pages) {
         const html = readProjectFile(this.ctx.root, page);
@@ -272,7 +274,11 @@ export class SpecDesignGates {
         }
         const baseUrl = `${pathToFileURL(dirname(join(this.ctx.root, page))).href}/`;
         for (const width of RENDER_WIDTHS) {
-          const outcome = await this.renderAt(definition, { browser, profile, page, width, html: probePage(html.toString('utf8'), baseUrl), timeoutMs: resolved.timeoutMs });
+          if (Date.now() >= deadline) {
+            unmeasured.push(`${page} at ${width}px: not rendered, the gate used up its ${Math.round(resolved.timeoutMs / 1000)} s`);
+            continue;
+          }
+          const outcome = await this.renderAt(definition, { browser, profile, page, width, html: probePage(html.toString('utf8'), baseUrl), deadline });
           evidence.push(...outcome.evidence);
           for (const finding of outcome.findings) found.set(`${finding.rule} ${finding.where} ${finding.detail}`, finding);
           if (outcome.unmeasured) unmeasured.push(outcome.unmeasured);
@@ -293,19 +299,21 @@ export class SpecDesignGates {
     return result('PASS', `${pages.join(', ')}: no horizontal overflow, contrast, label, alt or size problem at ${RENDER_WIDTHS.join(', ')} px; screenshots stored${compared ? `; ${compared} screenshot(s) match the baseline` : ''}${advisory}`, command, evidence);
   }
 
-  private async renderAt(definition: GateDefinition, job: { browser: string; profile: string; page: string; width: number; html: string; timeoutMs: number }) {
+  private async renderAt(definition: GateDefinition, job: { browser: string; profile: string; page: string; width: number; html: string; deadline: number }) {
+    // Time left before the gate's deadline; 0 means no limit, as for any command.
+    const timeLeft = () => (job.deadline === Infinity ? 0 : Math.max(1, job.deadline - Date.now()));
     const name = screenshotName(job.page, job.width);
     const wrapper = `${REPORT_DIR}/design/${name}.html`;
     writeProjectFile(this.ctx.root, `${REPORT_DIR}/design/${name}.page.html`, job.html, 'design-render');
     writeProjectFile(this.ctx.root, wrapper, probeFrame(`${name}.page.html`, job.width), 'design-render');
     const url = pathToFileURL(join(this.ctx.root, wrapper)).href;
     const flags = `--headless=new --disable-gpu --no-first-run --no-default-browser-check --hide-scrollbars --allow-file-access-from-files --user-data-dir=${quote(job.profile)} --window-size=${Math.max(job.width, 500)},900 --virtual-time-budget=3000`;
-    const dump = await this.logged(definition, `${name}.dom`, `${quote(job.browser)} ${flags} --dump-dom ${quote(url)}`, job.timeoutMs);
+    const dump = await this.logged(definition, `${name}.dom`, `${quote(job.browser)} ${flags} --dump-dom ${quote(url)}`, timeLeft());
     const evidence: GateEvidenceItem[] = [dump.item];
     const probe = dump.run.exitCode === 0 ? readProbe(dump.run.output) : null;
     if (!probe) return { evidence, findings: [], compared: false, unmeasured: `${job.page} at ${job.width}px: the browser did not run the page (exit code ${dump.run.exitCode ?? 'none'})${dump.run.exitCode === 0 ? '' : explainExit(dump.run.output)}` };
     const png = `${REPORT_DIR}/design/${name}.png`;
-    const shot = await this.ctx.exec(`${quote(job.browser)} ${flags} --screenshot=${quote(join(this.ctx.root, png))} ${quote(url)}`, { cwd: this.ctx.root, timeoutMs: job.timeoutMs, ...(this.ctx.signal ? { signal: this.ctx.signal } : {}) });
+    const shot = await this.ctx.exec(`${quote(job.browser)} ${flags} --screenshot=${quote(join(this.ctx.root, png))} ${quote(url)}`, { cwd: this.ctx.root, timeoutMs: timeLeft(), ...(this.ctx.signal ? { signal: this.ctx.signal } : {}) });
     const bytes = shot.exitCode === 0 ? readProjectFile(this.ctx.root, png) : null;
     const summary = { page: job.page, width: probe.width, overflow: probe.overflow, small: probe.small, issues: probe.issues ?? {} };
     if (bytes) evidence.push({ type: 'artifact', artifact: png, checksum: sha256(bytes), summary });

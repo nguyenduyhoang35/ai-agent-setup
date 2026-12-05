@@ -79,10 +79,10 @@ function javascriptImports(text: string): ImportSpecifier[] {
 function pythonImports(text: string): ImportSpecifier[] {
   const code = withoutComments(text, '#', null);
   const found: ImportSpecifier[] = [];
-  for (const match of code.matchAll(/^[ \t]*import[ \t]+([\w. \t,]+)$/gm)) {
+  for (const match of code.matchAll(/(?:^|[:;])[ \t]*import[ \t]+([\w. \t,]+)$/gm)) {
     for (const part of match[1]!.split(',')) found.push({ specifier: part.trim().split(/\s+/)[0]! });
   }
-  for (const match of code.matchAll(/^[ \t]*from[ \t]+(\.*[\w.]*)[ \t]+import[ \t]+(\([^)]*\)|[^\n]+)/gm)) {
+  for (const match of code.matchAll(/(?:^|[:;])[ \t]*from[ \t]+(\.*[\w.]*)[ \t]+import[ \t]+(\([^)]*\)|[^\n]+)/gm)) {
     const module = match[1]!;
     found.push({ specifier: module });
     const names = match[2]!.replace(/[()\\]/g, ' ').split(',').map((name) => name.trim().split(/\s+/)[0]!).filter((name) => /^\w+$/.test(name));
@@ -104,7 +104,9 @@ function goImports(text: string): ImportSpecifier[] {
 
 function javaImports(text: string): ImportSpecifier[] {
   const code = withoutComments(text, '//', ['/*', '*/']);
-  return [...code.matchAll(/^[ \t]*import[ \t]+(?:static[ \t]+)?(\w+(?:\.\w+)*(?:\.\*)?)[ \t]*;?/gm)].map((match) => ({ specifier: match[1]! }));
+  // Java allows blanks around the dots of a name: `import a .b. C;`.
+  const pattern = /^[ \t]*import[ \t]+(?:static[ \t]+)?(\w+(?:[ \t]*\.[ \t]*\w+)*(?:[ \t]*\.[ \t]*\*)?)[ \t]*;?/gm;
+  return [...code.matchAll(pattern)].map((match) => ({ specifier: match[1]!.replace(/[ \t]/g, '') }));
 }
 
 const EXTRACTORS: Record<SourceLanguage, (text: string) => ImportSpecifier[]> = { javascript: javascriptImports, python: pythonImports, go: goImports, java: javaImports };

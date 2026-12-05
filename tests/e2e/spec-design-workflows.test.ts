@@ -318,6 +318,22 @@ describe('workflow 3: UI brief → design validation', () => {
     else expect(records['gate.design-render']!.status).toBe('NOT_VERIFIED');
   }, 120000);
 
+  it.skipIf(process.platform === 'win32')('should stop the render gate at its own timeout when the browser hangs, and say what was not rendered', async () => {
+    const root = designedProject(PAGE_OK);
+    write(root, 'hung-browser.sh', '#!/bin/sh\nexec sleep 30\n');
+    chmodSync(join(root, 'hung-browser.sh'), 0o755);
+    gateConfig(root, { 'gate.design-render': { command: join(root, 'hung-browser.sh'), artifact: 'design/preview.html, src/page.html', timeoutMs: 3000 } });
+    const started = Date.now();
+    const outcome = await checkDesign(root);
+    const elapsed = Date.now() - started;
+    const render = outcome.gates.report.records.find((record) => record.gate === 'gate.design-render')!;
+    expect(render.status).toBe('NOT_VERIFIED');
+    expect(render.reason).toMatch(/design\/preview\.html at 320px: the browser did not run the page/);
+    expect(render.reason).toMatch(/src\/page\.html at 1280px: not rendered, the gate used up its 3 s/);
+    // Two pages at three widths, two launches each: 12 × 3 s with a per-launch limit; the gate's limit is 3 s in all.
+    expect(elapsed).toBeLessThan(9000);
+  }, 60000);
+
   it('should PASS a page built on the tokens, with a checksummed screenshot per width, or be NOT_VERIFIED without a browser', async () => {
     const root = designedProject(PAGE_OK);
     const outcome = await checkDesign(root);

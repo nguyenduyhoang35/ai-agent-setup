@@ -49,8 +49,17 @@ Only `repo index` writes.
 
 Comments are removed first; string contents are kept.
 
-Checked against the TypeScript compiler: for each `.ts` file under `src/` of this repository, the project
-files the graph lists are exactly those that `ts.resolveModuleName` returns. A test keeps it that way.
+Checked against each language's own tools:
+- TypeScript: for each `.ts` file under `src/` of this repository, the project files the graph lists are
+  exactly those that `ts.resolveModuleName` returns. A test keeps it that way.
+- Python: Python's `ast` and import finder on its standard library, 1,441 files: no difference.
+- Java: the `javac` parser (package, types and imports of each file) on a Spring service of 9,550 files:
+  no difference.
+- Go: `go/parser` and `go list` on the Go toolchain's `cmd` module, 1,205 files. The only differences come
+  from the skipped directory names below (117 files import `cmd/internal/obj`), and from one package that
+  only builds on macOS, which the graph links on purpose.
+
+These three runs are kept with the audit, not in this repository's tests.
 
 ## Modules on the map
 
@@ -68,8 +77,11 @@ module is:
 - Java and Kotlin: classes of the same package need no import, so those links are missing. A wildcard import
   links to every class of the package, so it can count links that the code does not use.
 - tsconfig `extends` is not followed. Python `sys.path` changes are not followed.
+- Go: a package links to all its non-test files, whatever their build constraints (`//go:build`,
+  `_linux.go`). On the `cmd` module that is 1,157 links more than a Linux build uses, out of 22,391.
 - Generated, vendored and build directories (`node_modules`, `dist`, `build`, `target`…) and hidden
-  directories are skipped. A file over 1 MiB is in the graph without its imports. The scan stops at 20,000
+  directories are skipped. The list goes by name, as in `impact`, so a source directory with one of those
+  names is skipped too: Go's `cmd/internal/obj` and `cmd/dist` are not in the graph. A file over 1 MiB is in the graph without its imports. The scan stops at 20,000
   files and says so.
 
 ## Measured (macOS, Apple silicon)

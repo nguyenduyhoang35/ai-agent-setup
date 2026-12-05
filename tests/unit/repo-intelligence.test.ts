@@ -39,8 +39,9 @@ describe('import extraction (P1 repo intelligence)', () => {
 
   it('should read Python, Go and Java imports', () => {
     expect(specifiers('python', 'import os, json as j\nfrom . import util\nfrom ..pkg.mod import (a,\n  b)\n"""import not_this"""\n# import nor_this\n')).toEqual(['os', 'json', '.', '.util', '..pkg.mod', '..pkg.mod.a', '..pkg.mod.b']);
+    expect(specifiers('python', 'if not re: import re\ntry: from json import loads\nexcept ImportError: pass\nx = 1; import os\n')).toEqual(['re', 'os', 'json', 'json.loads']);
     expect(specifiers('go', 'package main\nimport "fmt"\nimport (\n  "example.com/app/internal/db"\n  log "github.com/sirupsen/logrus"\n)\n// import "commented"\n')).toEqual(['fmt', 'example.com/app/internal/db', 'github.com/sirupsen/logrus']);
-    expect(specifiers('java', 'package a;\nimport com.acme.Order;\nimport static com.acme.Util.max;\nimport com.acme.model.*;\n// import com.acme.Hidden;\n')).toEqual(['com.acme.Order', 'com.acme.Util.max', 'com.acme.model.*']);
+    expect(specifiers('java', 'package a;\nimport com.acme.Order;\nimport static com.acme.Util.max;\nimport com.acme.model.*;\n// import com.acme.Hidden;\nimport com.acme .Spaced. Name;\n')).toEqual(['com.acme.Order', 'com.acme.Util.max', 'com.acme.model.*', 'com.acme.Spaced.Name']);
   });
 
   it('should know which files are sources', () => {
@@ -70,8 +71,10 @@ describe('import resolution (P1 repo intelligence)', () => {
     expect(python.external).toEqual(['requests']);
     const go = resolveImports('cmd/main.go', 'go', [{ specifier: 'example.com/app/internal/db' }, { specifier: 'example.com/app/missing' }, { specifier: 'fmt' }], files, { ...NO_CONFIG, goModule: 'example.com/app' });
     expect(go).toEqual({ files: ['internal/db/db.go'], external: ['fmt'], unresolved: ['example.com/app/missing'] });
-    const java = resolveImports('java/com/acme/Order.java', 'java', extractImports('java', 'import com.acme.Util;\nimport static com.acme.Util.max;\nimport com.acme.model.*;\nimport org.slf4j.Logger;\n'), files, NO_CONFIG);
+    const java = resolveImports('java/com/acme/Order.java', 'java', extractImports('java', 'import com.acme.Util;\nimport static com.acme.Util.max;\nimport com.acme.model.*;\nimport static com.acme.Order.*;\nimport org.slf4j.Logger;\n'), files, NO_CONFIG);
     expect(java.files).toEqual(['java/com/acme/Util.java', 'java/com/acme/model/Item.java']);
+    const statics = resolveImports('java/com/acme/Util.java', 'java', extractImports('java', 'import static com.acme.Order.*;\n'), files, NO_CONFIG);
+    expect(statics).toEqual({ files: ['java/com/acme/Order.java'], external: [], unresolved: [] });
     expect(java.external).toEqual(['org.slf4j']);
   });
 });
@@ -165,6 +168,10 @@ describe('repository index (P1 repo intelligence)', () => {
     for (const path of ['src/a.ts', 'src/b.ts', 'src/c.ts']) old(root, path);
     writeRepoIndex(root);
     writeFileSync(join(root, 'tsconfig.json'), '{ "compilerOptions": { "paths": { "~/*": ["src/*"] } } }\n');
+    expect(refreshRepoIndex(root).changes).toMatchObject({ rebuilt: true, parsed: 3 });
+    writeRepoIndex(root);
+    const stored = JSON.parse(readFileSync(join(root, REPO_INDEX), 'utf8')) as { parser: number };
+    writeFileSync(join(root, REPO_INDEX), JSON.stringify({ ...stored, parser: stored.parser - 1 }));
     expect(refreshRepoIndex(root).changes).toMatchObject({ rebuilt: true, parsed: 3 });
     writeFileSync(join(root, REPO_INDEX), '{ not json');
     expect(readRepoIndex(root)).toBeNull();
