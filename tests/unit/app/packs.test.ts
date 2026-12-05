@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CatalogExplorer } from '../../../src/app/explore';
 import { approvePack, indexEntry, installPack, lockEntryApproved, PACK_APPROVALS, PACKS_CONFIG, PACKS_LOCK, previewPack, readPacksLock, removePack, updateSpec, verifyPacks } from '../../../src/app/packs';
 import { runSetup } from '../../../src/app/setup';
@@ -105,7 +105,8 @@ describe('pack content rules (P4)', () => {
     const inspection = inspectPack(dir);
     const problems = inspection.problems.join('\n');
     expect(problems).toContain('skills/run.js: only text files are allowed');
-    expect(problems).toContain('skills/notes.md: executable files are not allowed');
+    // Windows has no executable bit to set.
+    if (process.platform !== 'win32') expect(problems).toContain('skills/notes.md: executable files are not allowed');
     expect(problems).toContain('skills/hosts.md: symbolic links are not allowed');
     expect(problems).toContain('policies/: a pack may only contain');
     expect(problems).toContain('tools/: a pack may only contain');
@@ -258,6 +259,21 @@ describe('pack install, setup and rollback (P4)', () => {
     await expect(previewPack(root, 'far:acme-mobile')).rejects.toThrow(/must be served over https/);
     await expect(previewPack(root, 'official:acme-mobile')).rejects.toThrow(/No official pack registry is published yet/);
     await expect(previewPack(root, 'acme:acme-mobile@9.9.9')).rejects.toThrow(/has no pack acme-mobile@9\.9\.9/);
+  });
+
+  it('should fetch the committed bytes whatever line endings the git configuration asks for', async () => {
+    const root = project();
+    const repo = gitRepo(packFiles());
+    const entry = indexEntry(repo.dir, { url: `file://${repo.dir}`, commit: repo.commit() });
+    writeFileSync(join(root, 'index.json'), JSON.stringify({ schemaVersion: 'pack-index/v1', packs: [entry] }));
+    writeFileSync(join(root, PACKS_CONFIG), JSON.stringify({ registries: { acme: 'index.json' } }));
+    // Git for Windows turns autocrlf on by default: the pack must not depend on that.
+    vi.stubEnv('GIT_CONFIG_GLOBAL', join(writeTree({ gitconfig: '[core]\n\tautocrlf = true\n\teol = crlf\n' }, 'git-config-'), 'gitconfig'));
+    try {
+      expect((await previewPack(root, 'acme:acme-mobile')).problems).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('should read a registry index over http on this machine', async () => {
@@ -486,7 +502,8 @@ describe('pack review at fff2b14 (second independent review)', () => {
     expect(setup.diagnostics).toContainEqual(expect.objectContaining({ code: 'W_PACK_AGENT_SKIPPED', entryId: 'agent.acme-helper' }));
   });
 
-  it('F11: should read <registry>:<id> as a registry, even when a directory has that name', async () => {
+  // Windows refuses ":" in a file name, so the planted directory cannot exist there.
+  it.skipIf(process.platform === 'win32')('F11: should read <registry>:<id> as a registry, even when a directory has that name', async () => {
     const root = project();
     const planted = join(root, 'acme:acme-mobile');
     cpSync(writeTree(packFiles(), 'pack-planted-'), planted, { recursive: true });

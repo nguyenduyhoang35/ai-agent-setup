@@ -118,7 +118,8 @@ describe('providers and platform matrix', () => {
 });
 
 describe('bwrapArguments', () => {
-  it('should empty the confined roots before mounting the workspace back, and hide protected paths last', () => {
+  // bwrap runs on Linux only; Windows paths have no meaning to it.
+  it.skipIf(process.platform === 'win32')('should empty the confined roots before mounting the workspace back, and hide protected paths last', () => {
     const home = writeTree({ '.ssh/id_rsa': 'FAKE', 'work/app.js': 'x', 'tmp/x': 'x' }, 'bwrap-args-');
     const keys = writeTree({ 'key.bin': 'FAKE' }, 'bwrap-keys-');
     const args = bwrapArguments(

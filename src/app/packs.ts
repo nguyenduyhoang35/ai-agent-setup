@@ -187,7 +187,8 @@ export function projectCatalog(root: string, catalogDir: string): { report: Vali
 }
 
 function git(args: string[], cwd?: string): string {
-  const result = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'protocol.ext.allow=never', '-c', 'http.followRedirects=false', ...args], {
+  // A pack is the committed bytes: the user's line-ending settings must not change its digest.
+  const result = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'protocol.ext.allow=never', '-c', 'http.followRedirects=false', '-c', 'core.autocrlf=false', '-c', 'core.eol=lf', ...args], {
     cwd,
     encoding: 'utf8',
     timeout: GIT_TIMEOUT_MS,
