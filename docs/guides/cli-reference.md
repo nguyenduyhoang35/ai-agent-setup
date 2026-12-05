@@ -93,10 +93,10 @@ with a key kept in your configuration directory.
 
 | Command | What it does |
 |---|---|
-| `memory propose --kind anti-pattern\|decision\|convention --title … --statement … --scope globs --evidence …` | Propose an entry with evidence (`run:`, `commit:`, `file:`, `url:`, `note:`) |
+| `memory propose --kind anti-pattern\|decision\|convention --title … --statement … --scope globs --evidence …` | Propose an entry with evidence (`run:`, `commit:`, `file:`, `url:`, `note:`); a decision can add `--alternative …`, `--tradeoff …` (repeatable) and `--supersedes <ids>` |
 | `memory approve\|reject\|retire <id> --by "<name>"`, `memory rollback <id> --to <v> --by "<name>"` | A person's decision (interactive terminal; you type the id back) |
 | `memory revise`, `list`, `show`, `relevant --files`, `check` | New version, listing, history, what an agent receives, evidence check (exit 1 when broken) |
-| `handoff write [--message …]`, `handoff show` | Where work stands for the next session |
+| `handoff write [--message …]`, `handoff show` | Where work stands for the next session; includes the session journal since the previous handoff |
 
 Memory is advice only: approved, trusted entries go into `spec context` packages. See the
 [project memory guide](project-memory.md).
@@ -127,3 +127,18 @@ first four. A host without a rule format is reported as UNSUPPORTED with its fal
 | `repo index`, `repo status`, `repo map [--mermaid]`, `repo related <file…> [--depth n]` | Import graph (preview): store the index (the only one that writes), check it is current (exit 1 stale, 2 none), modules and cycles, files around a change. See [repo-intelligence.md](repo-intelligence.md) |
 
 See the [packs guide](packs.md).
+
+## Context intelligence (preview)
+
+| Command | What it does |
+|---|---|
+| `context status` | Context providers available here (built-in graph and runtime, Graphify file, context-mode conflict), stored outputs, journal size |
+| `context index [--full]` | Store the import and symbol indexes, reading only changed files; `--full` compares with a rebuild (exit 1 if they differ) |
+| `context impact <files…> \| --since <ref>` | Dependencies, dependents with distance, tests (imports, then by name), symbol users, decisions, risk, what the graph cannot see |
+| `context symbols <name>` | Top-level declarations matching a name |
+| `context pack --task "…" [--files] [--query] [--spec <id> <task>] [--budget bytes] [--include-stale]` | A context pack within a byte budget, with quality, left-out items and how to fetch them |
+| `context run [--intent words] [--timeout s] -- <command>` | Run a command, keep its output (redacted), print a summary; exit code passed through |
+| `context search <words>`, `context show <id> [--lines a-b]`, `context list`, `context purge --id\|--older-than <days>\|--all` | Search, read, list and remove stored outputs |
+| `context note "<text>" [--blocker]`, `context journal [--limit n]` | Record a note or blocker in the session journal; show the last events |
+
+See the [context intelligence guide](context-intelligence.md).

@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Context intelligence (preview): `context impact|pack|run|search|show|list|purge|note|journal|index|status|symbols`.
+  `context impact` lists every dependent of a change with its distance, the tests that reach it through
+  imports (then by name), the files that use its exported names, and the approved decisions for those
+  files. It also says what the graph cannot see. `context pack` gathers task, source, graph, decision,
+  memory, session and output items within a byte budget. Each item has a quality score and its
+  provenance; stale items are left out, contradictions are marked, and each left-out item comes with the
+  command that fetches it. `context run -- <command>` keeps large output in an ignored directory, redacted
+  and searchable, prints a summary and passes the exit code through. A session journal feeds a new
+  `session` section of `handoff write`. Decisions can record `--alternative`, `--tradeoff` and
+  `--supersedes`; a superseded entry no longer reaches agents, and entries without these fields sign as
+  before. An optional read-only adapter reads `graphify-out/graph.json` (never runs Graphify);
+  context-mode is reported as a conflict, not integrated. See docs/guides/context-intelligence.md and
+  docs/v2/19-context-intelligence.md (ADR-026, benchmark).
 - Catalog packs (preview): `pack add|update|remove|list|verify|search` installs agents, skills, rules,
   workflows, capabilities and domains from a directory, a git repository (exact commit recorded) or a
   registry index (digest checked). The preview names the entries every session will read. A person
@@ -61,6 +74,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its count and what it is out of. Not measured shows as `n/a`, not 0.
 
 ### Security
+- The policy hook now also checks the command run by `create-ai-agent-setup context run -- <command>`
+  (with `npx`, `npx -y` or `node`), so offloading output does not hide a command from a policy. Generated
+  hook files change accordingly.
 - `setup`, `update` and `rollback` refuse, before any write, paths and links that lead outside the project
   or into `.git`; run, gate and report artifacts follow the same rule. A rollback journal is checked as a
   whole before it is used. Links that stay inside the project keep working.
