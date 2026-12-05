@@ -162,6 +162,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registered by each workspace.
 
 ### Fixed
+- Packs from git or a registry: the fetched files no longer depend on the user's git line-ending settings
+  (`core.autocrlf`, on by default in Git for Windows). Such a setting turned LF into CRLF, so a correct
+  pack failed the digest its registry published.
 - `spec context`: a package that had to drop a `memory` item to fit its budget did not match its own
   schema (`spec-context.schema.json` listed `memory` among items but not among dropped items).
 - Browser gates: a browser that exits at start (for example Chromium whose sandbox cannot start under
