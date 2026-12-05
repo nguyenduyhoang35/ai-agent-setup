@@ -312,7 +312,7 @@ of the oracle; that is not the engine's cost.
 | Dimension | Combination | Result | Evidence |
 |---|---|---|---|
 | Platform | macOS 25.2 arm64, Node 24.21 | **PASS**: full suite 1,676 passed, 1 skipped (99 files); `tsc --noEmit`, ESLint (0 warnings) and build clean | local run at `981eb00` |
-| Platform | Linux 6.8 aarch64 (Debian 12 container, unprivileged user), Node 20.20 / 22.23 / 24.23 | **PASS** at `981eb00`: build, `tsc --noEmit`, 12 test files with 258 tests (context, policy, golden, memory, handoff end to end, benchmark fixtures) on each version | `ai-agent-setup-audit/nen-tang/linux-suite/run-context-node{20,22,24}-981eb00.log` |
+| Platform | Linux 6.8 aarch64 (Debian 12 container, unprivileged user), Node 20.20 / 22.23 / 24.23 | **PASS** at `981eb00`: build, `tsc --noEmit`, 12 test files with 258 tests (context, policy, golden, memory, handoff end to end, benchmark fixtures) on each version | local container logs (`node:{20,22,24}-bookworm` images, a git bundle of the branch) |
 | Platform | Linux, full suite | **NOT_VERIFIED** for this branch: only the files above were run on Linux | — |
 | Platform | Windows | **BLOCKED**: no Windows machine, and CI needs a push, which was not allowed. `cmd.exe` quoting of `context run` is unit-tested only | — |
 | Host | Claude Code session using `context` | **NOT_VERIFIED**: the hook unwrap is covered by policy tests and the golden hook files, but no session was recorded | `policy-engine.test.ts` |
