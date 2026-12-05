@@ -3,10 +3,13 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { createProject } from '../app/create';
 import { impactDependents, runImpact } from '../app/impact';
+import { keepApprovalsFrom, PACK_APPROVALS } from '../app/packs';
 import { readPlan, runPlan } from '../app/plan';
 import { runSetup, type SetupOutcome } from '../app/setup';
 import { doctor, MANIFEST_PATH, readManifest, rollback, type ConflictStrategy, type PlannedChange } from '../installer';
 import { ADAPTER_IDS, type AdapterId } from '../registry';
+import { printable } from '../shared/printable';
+import { readProjectFile } from '../shared/project-fs';
 import { oneOf, parseArgs, single, UsageError, type ParsedArgs } from './args';
 import { runCatalogValidate } from './catalog-validate';
 import { commandGates, commandIsolation, commandReport, commandRun } from './run-commands';
@@ -280,12 +283,20 @@ function commandDoctor(args: ParsedArgs, io: CliIO): number {
 }
 
 function commandRollback(args: ParsedArgs, io: CliIO): number {
-  const result = rollback(resolve(io.cwd, args.positionals[0] ?? '.'), { force: args.switches.has('force') });
+  const root = resolve(io.cwd, args.positionals[0] ?? '.');
+  const approvals = readProjectFile(root, PACK_APPROVALS)?.toString('utf8') ?? null;
+  const result = rollback(root, { force: args.switches.has('force') });
+  // A pack approval is a person's decision: rollback may withdraw one, never restore one.
+  const withdrawn = keepApprovalsFrom(root, approvals);
   io.write(`Rolled back ${result.transactionId}: restored ${result.restored.length} file(s), removed ${result.removed.length} file(s).\n`);
+  if (withdrawn.length) io.write(`Pack approval(s) not restored: ${withdrawn.join(', ')}. Read the pack, then run pack approve.\n`);
   return 0;
 }
 
-export async function main(argv: readonly string[], io: CliIO): Promise<number> {
+export async function main(argv: readonly string[], terminal: CliIO): Promise<number> {
+  // Output can quote text from outside the toolkit (packs, registries, diffs): no control character
+  // other than tab and newline reaches the terminal, whichever command prints it.
+  const io: CliIO = { ...terminal, write: (text) => terminal.write(printable(text)), error: (text) => terminal.error(printable(text)) };
   try {
     const args = parseArgs(argv);
     switch (args.command) {

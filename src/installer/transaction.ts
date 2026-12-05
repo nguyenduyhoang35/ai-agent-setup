@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { listProjectDirectory, makeProjectDirectories, readProjectEntry, readProjectFile, removeEmptyProjectDirectory, removeProjectFile, writeProjectFile } from '../shared/project-fs';
+import { compareCodeUnits } from '../shared/compare';
 import { safeProjectPath } from '../shared/project-path';
 import { sha256, STATE_DIR } from './manifest';
 
@@ -64,12 +65,19 @@ export function saveJournal(root: string, journal: Journal): void {
   writeProjectFile(root, file, `${JSON.stringify(journal, null, 2)}\n`, journal.id, { createParents: true });
 }
 
+/** Sort key of a journal name: its time, then its counter (`txn-<time>-1` comes after `txn-<time>`). */
+const journalOrder = (name: string): [string, number] => {
+  const match = /^(.*?Z)(?:-(\d+))?\.json$/.exec(name);
+  return match ? [match[1]!, Number(match[2] ?? 0)] : [name, 0];
+};
+
 /** Journal file names, newest first. */
 export function journalNames(root: string): string[] {
   return listProjectDirectory(root, TRANSACTIONS_DIR)
     .filter((name) => name.endsWith('.json'))
-    .sort()
-    .reverse();
+    .map((name) => ({ name, order: journalOrder(name) }))
+    .sort((a, b) => compareCodeUnits(b.order[0], a.order[0]) || b.order[1] - a.order[1])
+    .map(({ name }) => name);
 }
 
 function isEntry(value: unknown): value is JournalEntry {

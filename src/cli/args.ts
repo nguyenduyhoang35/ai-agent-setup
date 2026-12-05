@@ -63,6 +63,7 @@ const VALUE_FLAGS: Record<string, string> = {
   '--status': 'status',
   '--grant': 'grant',
   '--digest': 'digest',
+  '--from': 'from',
   '--pack': 'pack',
   '--depth': 'depth',
 };

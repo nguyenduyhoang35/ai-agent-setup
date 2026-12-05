@@ -45,7 +45,7 @@
   },
   {
     "path": ".claude/CLAUDE.md",
-    "sha256": "ca0c0ee8140b92c5415eacf4bd1a5c7998b05ac42e4ceda6e4ed6f95647b17d1"
+    "sha256": "7a4d5e0d7b9f609ab3455e78112801f062a5602a4bb0121cd8f05d8eb9276263"
   },
   {
     "path": ".claude/commands/build.md",
@@ -85,7 +85,7 @@
   },
   {
     "path": ".claude/hooks/ai-agent-setup/policies.json",
-    "sha256": "a3ae8045633f0b67af1cd1d740b86b83531e64e13e89237450d3e815058cd560"
+    "sha256": "a41fef4dbef6c6e231c5b3397c5643be287bdd5cfa4bcf09102bb0d1dddedafb"
   },
   {
     "path": ".claude/hooks/ai-agent-setup/policy-check.cjs",

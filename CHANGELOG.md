@@ -13,12 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registry index (digest checked). A person confirms each install and removal at a terminal, and
   agents are asked before they run `pack add|update|approve|remove`. The pack is copied without
   following links before it is checked. Packs may not contain code, links, special files, `.git`,
-  control characters, `` !`command` `` lines, tools, profiles or policies. They may not ask for more
-  than `fs.read`/`fs.write` without a grant, and their agents must list their tools. An entry that
-  would write a file another entry writes is refused (`E_OUTPUT_COLLISION`). The digest is locked in
-  `.ai-agent-setup/packs.lock.json`. Each install is also approved on this machine with a key that is
-  not in the project, so a lock and pack copied in by someone else are not used until a person runs
-  `pack approve`. Every setup checks both, and `rollback` undoes pack changes. See docs/guides/packs.md.
+  control characters (also written as YAML escapes), invisible or direction-changing characters,
+  `` !`command` `` or ```` ```! ```` blocks, the toolkit's section marker, tools, profiles or policies.
+  They may not ask for more than `fs.read`/`fs.write` without a grant, and their agents must list their
+  tools; pack agents are not written for Codex, whose agent files cannot limit tools. An entry that
+  would write a file another entry writes is refused (`E_OUTPUT_COLLISION`), and so is one that takes a
+  toolkit name (`E_PACK_NAME_TAKEN`). The digest is locked in `.ai-agent-setup/packs.lock.json`. Each
+  install is also approved on this machine with a key that is not in the project, so a lock and pack
+  copied in by someone else are not used until a person runs `pack approve`, and `pack update` does not
+  take the source or grants of an unapproved lock. Every setup checks both. `rollback` undoes pack
+  changes but never restores an approval. See docs/guides/packs.md.
 - Repository intelligence (preview): `repo index|status|map|related` builds the import graph of
   JavaScript/TypeScript, Python, Go, Java and Kotlin sources. The index lives in an ignored file, and later
   runs read only the files that changed. It shows modules, their dependencies and cycles, and the files a
@@ -66,6 +70,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A file the toolkit replaces keeps its permissions, so a private file merged by `setup` stays private,
   and a file with more than one hard link (its other name may be outside the project) is refused
   instead of being read and copied.
+- The bundled policy asks before an agent runs `rollback` or writes host configuration
+  (`.claude/settings*.json`, `.claude/hooks/`, `.codex/config.toml`, `.codex/hooks*`, `.mcp.json`,
+  `.git/hooks/`, `.git/config`), so an agent cannot change the hooks or settings that check it.
+- CLI output and errors replace control characters with `?`, and the schema validator quotes unknown
+  property names, so a crafted lock, index or argument cannot send terminal escapes.
 - V1 `settings.json` (downloaded by 1.x into every new project) no longer pre-approves every `rm`, `curl`,
   `git`, `node`, `docker`, file change, page fetch or MCP tool, and no longer contains paths of the
   maintainer's machine. Read-only, test and bookkeeping commands stay allowed; deleting, pushing and
@@ -165,6 +174,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   credentials, the base64 of `user:password`, are still reported).
 - Gates recognise `bun.lock` (and `npm-shrinkwrap.json`) like project detection does, so Bun projects are
   tested with `bun run`, not `npm run`.
+- `update` deletes the host files of a catalog entry that no longer exists (a removed pack, for
+  example). A file someone edited since install is kept and reported as a conflict.
+- `rollback` undid the wrong transaction when two were made in the same second; journals are now ordered
+  by time and then by their counter.
+- The instructions file (`CLAUDE.md`, `AGENTS.md`) lists each workflow and agent description on one
+  line, so a multi-line description cannot start new Markdown in it.
 - `doctor` reports a broken transaction journal (`INVALID_TRANSACTION`) instead of crashing, and
   `rollback` restores the permissions a file had.
 - MCP servers: nine entries named npm packages that were never published (Playwright, Vercel, Linear,

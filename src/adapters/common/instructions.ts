@@ -1,16 +1,19 @@
 import { slugOf, type GenerationContext } from './generation-context';
 
+/** A description on one line, so no entry can add headings or list items of its own. */
+const inline = (text: string) => text.replace(/\s+/g, ' ').trim();
+
 /**
  * Managed, always-loaded instruction preamble (T0, docs/v2/05 §8): workflows, agents, required
  * gates with evidence rules, and the safety rules enforced by the policy hook.
  */
 export function instructionPreamble(context: GenerationContext, invokePrefix: string, workflowName: (id: string) => string): string {
   const { profile, toolkitVersion, policies } = context.input;
-  const workflows = context.list('Workflow').map((workflow) => `- \`${invokePrefix}${workflowName(workflow.id)}\`: ${workflow.description}`);
+  const workflows = context.list('Workflow').map((workflow) => `- \`${invokePrefix}${workflowName(workflow.id)}\`: ${inline(workflow.description)}`);
   const agents = context
     .list('Agent')
     .filter((agent) => context.body(agent) !== null)
-    .map((agent) => `- \`${slugOf(agent)}\`: ${agent.aliasOf ? agent.purpose : agent.description}`);
+    .map((agent) => `- \`${slugOf(agent)}\`: ${inline(agent.aliasOf ? agent.purpose : agent.description)}`);
   const safety = policies.flatMap((policy) =>
     policy.rules.filter((rule) => rule.effect !== 'allow').map((rule) => `- ${rule.effect === 'deny' ? 'Blocked' : 'Needs approval'}: ${rule.description}`),
   );

@@ -317,7 +317,7 @@
   },
   {
     "path": ".codex/hooks/ai-agent-setup/policies.json",
-    "sha256": "a3ae8045633f0b67af1cd1d740b86b83531e64e13e89237450d3e815058cd560"
+    "sha256": "a41fef4dbef6c6e231c5b3397c5643be287bdd5cfa4bcf09102bb0d1dddedafb"
   },
   {
     "path": ".codex/hooks/ai-agent-setup/policy-check.cjs",
@@ -345,6 +345,6 @@
   },
   {
     "path": "AGENTS.md",
-    "sha256": "6d6d1ab659ae64f95a49a081b156c87a8fb9744fe1a51cff2be4451ca74ae57c"
+    "sha256": "b92121ceb0b9265f88b3564bb3fa79e455acebf948c0101d28fd7c2983556cf1"
   }
 ]

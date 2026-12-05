@@ -14,11 +14,18 @@ npx create-ai-agent-setup update                                                
 
 `pack add` fetches the pack, copies it to a temporary directory without following links, checks the copy
 and prints what it would install. Then a person at the terminal types the pack id to confirm.
-`--dry-run` stops after the checks.
+`--dry-run` stops after the checks. A source written `<registry>:<id>` always names a registry, even when
+a directory has that name; write `./acme:acme-mobile` for the directory.
+
+If the pack's files change while they are being copied, the command stops and asks you to try again.
 
 A script without a terminal cannot install, approve or remove a pack: the command refuses. An agent
 can open a pseudo-terminal, so the bundled policy also asks you before an agent runs
-`pack add|update|approve|remove` (rule `project.pack-change`). Answer that prompt yourself.
+`pack add|update|approve|remove` (rule `project.pack-change`), whether it calls the CLI by its package
+name, `bin/cli.js` or `dist/cli/main.js`, and before it runs `rollback` (rule `project.rollback`).
+Answer those prompts yourself. The policy also asks before an agent writes host configuration
+(`.claude/settings*.json`, `.claude/hooks/`, `.codex/config.toml`, `.codex/hooks*`, `.mcp.json`,
+`.git/hooks/`, `.git/config`; rule `safety.host-config-write`).
 
 The pack is copied to `.ai-agent-setup/packs/<id>/`, and `.ai-agent-setup/packs.lock.json` records:
 - its version and licence;
@@ -45,11 +52,15 @@ Read the pack's files, then approve it:
 npx create-ai-agent-setup pack approve acme-mobile --by "Your Name"
 ```
 
-The command lists the files, and you type the pack id to confirm. `rollback` undoes an approval.
+The command lists the files and the grants, and you type the pack id to confirm. If the lock changes
+while you decide, nothing is approved: run the command again and read what it shows.
+
+`rollback` can withdraw an approval, never restore one. After you roll back a `pack remove`, the pack is
+back but unapproved: the command names it, and you read it and run `pack approve` again.
 
 | Command | What it does |
 |---|---|
-| `pack update <id> --by "<name>"` | Fetches the pack again from its source, shows files added, changed and removed, and asks again |
+| `pack update <id> --by "<name>" [--from <source>]` | Fetches the pack again from its source, shows files added, changed and removed, and asks again. The source and grants recorded in the lock are used only when the pack is approved on this machine; otherwise give `--from <source>`, and grant permissions again |
 | `pack approve <id> --by "<name>"` | Approves an installed pack on this machine after a person reads it (see above) |
 | `pack remove <id>` | After a person types the pack id, removes it, unless another installed pack depends on it |
 | `pack list`, `pack verify` | What is installed; whether each pack matches its digest and is approved here (exit 1 if not) |
@@ -87,8 +98,14 @@ A pack is refused when it:
   above;
 - has a file or directory name outside letters, digits, `.`, `_` and `-`, or one that starts with `.`
   (`.git` included; a git source's own `.git` is dropped when the pack is copied);
-- has text that is not UTF-8, has control characters (terminal escapes, NUL), or has a `` !`command` ``
-  line, which Claude Code runs before the model reads a command or skill;
+- has text that is not UTF-8, or has control characters (terminal escapes, NUL, a carriage return
+  that is not part of a Windows line ending). Parsed YAML values are checked too, keys included, since
+  an escape such as `"\e[2K"` produces a control character the file does not show;
+- has a `` !`command` `` anywhere (also split over lines) or a fenced block opened with ```` ```! ```` or
+  `~~~!`: Claude Code runs both before the model reads a command or skill;
+- has invisible or direction-changing characters (Unicode format characters, tag characters, variation
+  selectors), except a byte-order mark at the start of a file;
+- has the text `ai-agent-setup:`, which the toolkit uses to mark its own sections in host files;
 - adds tools, profiles, policies, schemas or hooks. A pack can therefore not run anything, change the
   permission policy, or choose what a profile installs;
 - has a body or resource path that is not one of the pack's own files;
@@ -106,7 +123,14 @@ still instructions an agent reads: review it as you would any other change. `exp
 When `setup` or `update` runs, an installed pack stops the run when its files no longer match their
 digest, when it has no approval on this machine, or when the content rules would now refuse it. A pack
 entry that would write the same host file as another entry (for example a workflow named `debug` next
-to the toolkit's `/debug` command) stops generation with `E_OUTPUT_COLLISION`.
+to the toolkit's `/debug` command) stops generation with `E_OUTPUT_COLLISION`. A pack entry that takes
+the name of a toolkit skill, workflow, agent or rule, on any host, stops it with `E_PACK_NAME_TAKEN`.
+
+Codex agent files cannot limit an agent's tools, so pack agents are not written for Codex
+(`W_PACK_AGENT_SKIPPED`); they are written for Claude Code with their tool list.
+
+When a pack is removed, the next `update` deletes the host files written from its entries. A file
+someone edited since install is kept and reported as a conflict.
 
 ## Registries
 
@@ -149,7 +173,21 @@ what setup will install before running it. `--json` gives the same data for othe
 - A pack's text is instructions an agent reads. The checks keep out code and hidden characters, not
   persuasive text.
 - Dependencies are checked, not fetched: install a pack's dependencies first.
+- The preview counts the entries a pack adds, but does not say which of them every session will load
+  (always-on rules, the instructions file).
+- A pack workflow may tell the agent to hand work to a toolkit agent, and some toolkit agents have a
+  shell. The policy hook still checks each command.
+- `--grant cmd` becomes an unrestricted shell for that agent on the host; a pattern such as
+  `cmd.pattern` is not enforced.
+- The terminal check stops scripts, not an agent that drives a pseudo-terminal. Against an agent, the
+  guard is the policy hook, which asks before pack commands and `rollback`. An agent running without the
+  hook is not stopped.
+- `safety.host-config-write` covers the files listed above. Other files a host reads, such as
+  `package.json` scripts, are not covered.
+- The copy compares each directory before and after reading it. A swap made and undone between those
+  two checks is not seen.
 - The explorer is a command, not an interactive screen or a web page.
 - Verified on macOS and on Linux (Debian, Node 24) with local directories, `file://` git repositories and
-  a registry index read from a file and from a local http server. A real company git server and an
-  https registry have not been tried.
+  a registry index read from a file and from a local http server. A real company git server, an https
+  registry, Windows, and a real Claude Code or Codex session reading the generated files have not been
+  tried.

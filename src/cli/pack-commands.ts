@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { approvePack, installedPackFiles, installPack, previewPack, readPacksLock, removePack, searchRegistry, updateSpec, verifyPacks, type PackPreview } from '../app/packs';
+import { approvePack, installedPackFiles, installPack, lockEntryApproved, previewPack, readPacksLock, removePack, searchRegistry, updateSpec, verifyPacks, type PackPreview } from '../app/packs';
 import { oneLine, printable } from '../shared/printable';
 import { single, UsageError, type ParsedArgs } from './args';
 import type { Ask } from './create-config';
@@ -13,7 +13,7 @@ interface IO {
 
 export const PACK_USAGE = [
   'pack add <dir | git+<url>[#ref] | <registry>:<id>[@version]> --by "<your name>" [--grant p,…] [--digest sha256:…] [--dry-run]',
-  'pack update <id> --by "<your name>" [--grant p,…] [--dry-run] | pack approve <id> --by "<your name>" | pack remove <id>',
+  'pack update <id> --by "<your name>" [--from <source>] [--grant p,…] [--dry-run] | pack approve <id> --by "<your name>" | pack remove <id>',
   'pack list | verify | search <registry> [words]   (--json, --project dir)',
 ].join('\n  ');
 
@@ -68,7 +68,10 @@ export async function commandPack(args: ParsedArgs, terminal: IO): Promise<numbe
     case 'update': {
       const locked = readPacksLock(root).packs.find((pack) => pack.id === target);
       if (!locked) throw new UsageError(`Pack ${target ?? ''} is not installed`);
-      return install(io, root, args, await previewPack(root, updateSpec(locked), { grants, update: locked.id }));
+      // An edited lock could name any source: fetch again only from an entry a person approved here.
+      const from = single(args, 'from');
+      if (!from && !lockEntryApproved(root, locked)) throw new UsageError(`The lock entry of ${locked.id} (source ${JSON.stringify(locked.source)}) is not approved on this machine, so its source is not used. Read it, then pack approve ${locked.id}, or give the source yourself: pack update ${locked.id} --from <source>`);
+      return install(io, root, args, await previewPack(root, from ?? updateSpec(locked), { grants, update: locked.id }));
     }
     case 'approve': {
       if (!target) throw new UsageError(`Usage: ${PACK_USAGE}`);
@@ -77,7 +80,7 @@ export async function commandPack(args: ParsedArgs, terminal: IO): Promise<numbe
       if (!locked) throw new UsageError(`Pack ${target} is not installed`);
       io.write(`${locked.id} ${locked.version} from ${JSON.stringify(locked.source)}\n  digest: ${locked.digest}\n  grants: ${locked.grants.join(', ') || 'none'}\n  read these files before approving, in .ai-agent-setup/packs/${locked.id}/:\n${installedPackFiles(root, locked.id).map((path) => `    ${path}\n`).join('')}`);
       await confirmByPerson(io, `Approve pack ${locked.id} ${locked.version} on this machine`, locked.id);
-      const { transactionId } = approvePack(root, target, by);
+      const { transactionId } = approvePack(root, target, by, { digest: locked.digest, grants: locked.grants });
       io.write(`Approved ${target} on this machine (transaction ${transactionId}; rollback undoes it).\n`);
       return 0;
     }

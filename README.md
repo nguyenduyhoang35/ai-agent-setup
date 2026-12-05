@@ -127,7 +127,7 @@ All configuration comes from `catalog/`: YAML entries checked against JSON Schem
 | Workflows | 9 |
 | Profiles | 3 |
 | Tools | 16 MCP servers (opt-in) + 1 other |
-| Policies | 2 (13 rules) |
+| Policies | 2 (15 rules) |
 | Adapters | claude-code, codex |
 <!-- catalog-summary:end -->
 

@@ -118,6 +118,7 @@ export function runSetup(options: SetupOptions): SetupOutcome {
       policies: report.policies,
       hookFiles,
       toolkitVersion,
+      packEntries: new Set(report.loaded.filter((item) => item.pack).map((item) => item.entry.id)),
       enabledTools: options.enabledTools ?? [],
       projectStacks: projectStacks(project),
     }),
@@ -135,7 +136,7 @@ export function runSetup(options: SetupOptions): SetupOutcome {
     profile: profileId,
   };
   const plan = resolveConflicts(
-    planInstall({ root: options.root, operations: generation.flatMap((result) => result.operations), meta }),
+    planInstall({ root: options.root, operations: generation.flatMap((result) => result.operations), meta, catalogIds: new Set(report.entries.map((entry) => entry.id)) }),
     options.conflictStrategy ?? 'write-new',
   );
   const upToDate = plan.changes.every((change) => change.action === 'unchanged' || change.action === 'skip');

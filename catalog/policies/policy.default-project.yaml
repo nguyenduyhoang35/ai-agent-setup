@@ -24,8 +24,15 @@ rules:
       commandRegex:
         - "\\bai-agent-setup\\b.*\\brun\\b.*\\b(approve|approve-step|cancel)\\b"
   - id: project.pack-change
-    description: Adding, updating, approving or removing a catalog pack changes what every agent is told; the user decides.
+    description: Any pack command other than a plain list, verify or search changes what every agent is told; the user decides.
     effect: ask
     match:
       commandRegex:
-        - "\\b(ai-agent-setup|create-ai-agent-setup|cli\\.js)\\b.*\\bpack\\s+(add|update|approve|remove)\\b"
+        # Options, variables or a second command after "pack" count as a change: only the plain read-only forms pass.
+        - "\\b(ai-agent-setup|create-ai-agent-setup|cli\\.js|main\\.js)\\b.*\\bpack\\b(?!\\s+(list|verify|search)\\b[^;&|$`()<>\\n]*$)"
+  - id: project.rollback
+    description: Rolling back a toolkit transaction can restore files a person removed; the user decides.
+    effect: ask
+    match:
+      commandRegex:
+        - "\\b(ai-agent-setup|create-ai-agent-setup|cli\\.js|main\\.js)\\b.*\\brollback\\b"

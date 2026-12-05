@@ -7,7 +7,8 @@ import { DEFAULT_RULE_HOSTS, renderRules, type UnsupportedHost } from './host-ru
  * The design instructions in each coding agent's own rule format (see host-rules.ts). Every file
  * carries the same body and its sha256.
  */
-const NAME = 'design-engineering';
+export const DESIGN_SKILL_NAME = 'design-engineering';
+const NAME = DESIGN_SKILL_NAME;
 const DESCRIPTION = 'Design and build user interfaces with the project design system: tokens, components, states, accessibility and the design gates. Use for any UI, page, component, theme or styling work.';
 const GLOBS = '**/*.{css,scss,html,tsx,jsx,vue,svelte,astro}';
 

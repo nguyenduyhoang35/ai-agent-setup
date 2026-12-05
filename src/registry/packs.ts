@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, writeFileSync, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { compareCodeUnits } from '../shared/compare';
@@ -29,8 +29,24 @@ const TOP_FILES = new Set([PACK_MANIFEST, 'README.md', 'LICENSE', 'LICENSE.md', 
 const KIND_DIRS = new Set(PACK_KINDS.map((kind) => KIND_DIRECTORIES[kind]));
 /** Names of files and directories: plain characters only, so no name can carry a separator, NUL or escape. */
 const SAFE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
-/** Claude Code runs !`command` in commands and skills before the model reads them. */
-const SHELL_PREPROCESSING = /!`[^`\n]+`/;
+/**
+ * Claude Code runs shell commands in commands and skills before the model reads them: !`command`
+ * (inline, may span lines) and a fenced block opened with ```!. Any `!` before a backtick, and any
+ * fence whose info string starts with `!`, is refused.
+ */
+const SHELL_PREPROCESSING = /!`|(?:`{3,}|~{3,})[ \t]*!/;
+/** Control characters; a carriage return only as part of CRLF in a raw file. */
+// eslint-disable-next-line no-control-regex -- finding control characters is the point
+const CONTROL_IN_FILE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]|\r(?!\n)/;
+// eslint-disable-next-line no-control-regex -- finding control characters is the point
+const CONTROL_IN_VALUE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
+/**
+ * Characters a reader does not see: format characters (bidi controls, zero-width, tags U+E0000–E007F)
+ * and the supplementary variation selectors. A byte order mark is accepted at the start of a file only.
+ */
+const HIDDEN = /[\p{Cf}\u{E0100}-\u{E01EF}]/u;
+/** The toolkit's managed-section markers; pack text may not forge them. */
+const SECTION_MARKER = /ai-agent-setup:/i;
 export const PACK_LIMITS = { files: 2000, fileBytes: 1024 * 1024, totalBytes: 20 * 1024 * 1024 };
 
 export interface PackDependency {
@@ -97,10 +113,26 @@ function textProblem(path: string, content: Buffer): string | null {
   } catch {
     return `${path}: not UTF-8 text`;
   }
-  // eslint-disable-next-line no-control-regex -- finding control characters is the point
-  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/.test(text)) return `${path}: control characters are not allowed`;
-  if (SHELL_PREPROCESSING.test(text)) return `${path}: !\`command\` lines are not allowed (hosts run them before the model reads the file)`;
+  if (CONTROL_IN_FILE.test(text)) return `${path}: control characters are not allowed`;
+  return contentProblem(path, text.replace(/^\uFEFF/, ''));
+}
+
+/** Rules every piece of pack text follows, as written in the file and as parsed from YAML. */
+function contentProblem(where: string, text: string): string | null {
+  if (HIDDEN.test(text)) return `${where}: invisible or direction-changing characters are not allowed`;
+  if (SHELL_PREPROCESSING.test(text)) return `${where}: !\`command\` and \`\`\`! blocks are not allowed (hosts run them before the model reads the file)`;
+  if (SECTION_MARKER.test(text)) return `${where}: the text "ai-agent-setup:" is reserved for the toolkit's section markers`;
   return null;
+}
+
+/** The same rules on every string of a parsed entry, where YAML escapes can produce what the file does not show. */
+export function packValueProblems(where: string, value: unknown, found: string[] = []): string[] {
+  if (typeof value === 'string') {
+    const problem = CONTROL_IN_VALUE.test(value) ? `${where}: control characters are not allowed (also written as escapes)` : contentProblem(where, value);
+    if (problem && !found.includes(problem)) found.push(problem);
+  } else if (Array.isArray(value)) for (const item of value) packValueProblems(where, item, found);
+  else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) packValueProblems(where, [key, item], found);
+  return found;
 }
 
 const unsafeName = (path: string) => `${JSON.stringify(path)}: names may use letters, digits, ".", "_" and "-" only`;
@@ -162,8 +194,16 @@ export function snapshotPack(source: string): { dir: string; problems: string[];
   }
 }
 
-function walkCopy(source: string, target: string, path: string, out: Walked) {
-  for (const name of readdirSync(join(source, path)).sort()) {
+/** Same directory as when it was first seen: not replaced (for example by a link) while being copied. */
+function assertSameDirectory(path: string, directory: string, seen: Stats): void {
+  const now = lstatSync(directory);
+  if (!now.isDirectory() || now.dev !== seen.dev || now.ino !== seen.ino) throw new Error(`${path || '.'}: the pack changed while it was being copied; try again`);
+}
+
+function walkCopy(source: string, target: string, path: string, out: Walked, seen: Stats = lstatSync(source)) {
+  const directory = join(source, path);
+  assertSameDirectory(path, directory, seen);
+  for (const name of readdirSync(directory).sort()) {
     if (path === '' && name === '.git') continue;
     const child = path ? `${path}/${name}` : name;
     if (!SAFE_NAME.test(name)) {
@@ -174,7 +214,7 @@ function walkCopy(source: string, target: string, path: string, out: Walked) {
     if (stat.isSymbolicLink()) out.problems.push(`${child}: symbolic links are not allowed`);
     else if (stat.isDirectory()) {
       mkdirSync(join(target, child), { recursive: true, mode: 0o700 });
-      walkCopy(source, target, child, out);
+      walkCopy(source, target, child, out, stat);
     } else if (!stat.isFile()) out.problems.push(`${child}: not a regular file`);
     else if (stat.size > PACK_LIMITS.fileBytes) out.problems.push(`${child}: larger than ${PACK_LIMITS.fileBytes} bytes`);
     else {
@@ -188,6 +228,8 @@ function walkCopy(source: string, target: string, path: string, out: Walked) {
       return;
     }
   }
+  // Checked again after reading: a directory swapped for a link during the copy fails the snapshot.
+  assertSameDirectory(path, directory, seen);
 }
 
 const within = (root: string, path: string) => {
@@ -236,7 +278,8 @@ export function inspectPack(root: string, grants: readonly string[] = []): PackI
   const entries: PackInspection['entries'] = [];
   for (const { value, file, directoryKind } of raw) {
     const id = String(value.id);
-    found.problems.push(...entryProblems(root, files, value, toPosix(relative(root, file)), directoryKind));
+    const where = toPosix(relative(root, file));
+    found.problems.push(...packValueProblems(where, value), ...entryProblems(root, files, value, where, directoryKind));
     entries.push({ id, kind: String(value.kind), status: String(value.status) });
     const tools = value.tools as { allow?: unknown } | undefined;
     const permissions = [...list(value.requiredPermissions), ...list(tools?.allow)].map((intent) => basePermission(String(intent)));

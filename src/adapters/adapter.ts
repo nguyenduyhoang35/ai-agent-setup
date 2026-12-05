@@ -13,6 +13,8 @@ export interface GenerationInput {
   /** Self-contained policy hook runtime (path inside the hook directory → content). */
   hookFiles: Record<string, string>;
   toolkitVersion: string;
+  /** Ids of entries that come from installed packs (outside the toolkit). */
+  packEntries?: ReadonlySet<string>;
   /** Tool entries (MCP servers) are opt-in per server (docs/v2/05 §10.3). */
   enabledTools: string[];
   /**

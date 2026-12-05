@@ -6,8 +6,8 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { STATE_DIR } from '../installer/manifest';
 import { newTransactionId, runTransaction, type FileChange } from '../installer/transaction';
-import { catalogDigest, compareVersions, inspectPack, packDigest, readRegularFile, satisfies, SchemaValidator, snapshotPack, validateCatalog, type CatalogOverlay, type PackInspection, type PackManifest, type ValidationReport } from '../registry';
-import { readProjectFile } from '../shared/project-fs';
+import { catalogDigest, compareVersions, inspectPack, packDigest, packValueProblems, readRegularFile, satisfies, SchemaValidator, snapshotPack, validateCatalog, type CatalogOverlay, type PackInspection, type PackManifest, type ValidationReport } from '../registry';
+import { readProjectFile, writeProjectFile } from '../shared/project-fs';
 import { mac, macMatches, projectKey, readProjectKey } from './integrity';
 import { ensureIgnoredDir } from './run-files';
 
@@ -104,19 +104,41 @@ interface PackApproval {
 const grantKey = (grants: readonly string[]) => [...grants].sort().join(',');
 const approvalPayload = (approval: Omit<PackApproval, 'mac'>) => ['pack-approval/v1', approval.id, approval.digest, grantKey(approval.grants), approval.by, approval.at].join('\0');
 
-function readApprovals(root: string): PackApproval[] {
+function readApprovalsText(text: string): PackApproval[] {
   try {
-    const value = JSON.parse(readProjectFile(root, PACK_APPROVALS)?.toString('utf8') ?? '{}') as { approvals?: unknown };
+    const value = JSON.parse(text) as { approvals?: unknown };
     return Array.isArray(value.approvals) ? (value.approvals as PackApproval[]) : [];
   } catch {
     return [];
   }
 }
 
+const readApprovals = (root: string): PackApproval[] => readApprovalsText(readProjectFile(root, PACK_APPROVALS)?.toString('utf8') ?? '{}');
+
 /** True when a person approved exactly this lock entry (digest and grants) on this machine. */
 function approved(root: string, key: Buffer | null, pack: LockedPack): boolean {
   if (!key) return false;
   return readApprovals(root).some((approval) => approval.id === pack.id && approval.digest === pack.digest && grantKey(approval.grants) === grantKey(pack.grants) && macMatches(key, approvalPayload(approval), approval.mac));
+}
+
+/** True when a person approved this lock entry (source, digest, grants as signed) on this machine, whatever its files hold now. */
+export function lockEntryApproved(root: string, pack: LockedPack): boolean {
+  return approved(root, readProjectKey(root)?.key ?? null, pack);
+}
+
+/**
+ * Keeps only the approvals that were there before: `rollback` may take an approval back, never give one.
+ * Returns the ids whose approval rollback would have restored.
+ */
+export function keepApprovalsFrom(root: string, before: string | null): string[] {
+  const now = readProjectFile(root, PACK_APPROVALS)?.toString('utf8') ?? null;
+  if (now === null || now === before) return [];
+  const known = new Set(before === null ? [] : readApprovalsText(before).map((approval) => approval.mac));
+  const current = readApprovalsText(now);
+  const kept = current.filter((approval) => known.has(approval.mac));
+  if (kept.length === current.length) return [];
+  writeProjectFile(root, PACK_APPROVALS, `${JSON.stringify({ schemaVersion: 'pack-approvals/v1', approvals: kept }, null, 2)}\n`, 'pack-approvals');
+  return current.filter((approval) => !known.has(approval.mac)).map((approval) => approval.id);
 }
 
 /** The approvals file with this pack's approval replaced (or removed when `by` is null). */
@@ -165,7 +187,7 @@ export function projectCatalog(root: string, catalogDir: string): { report: Vali
 }
 
 function git(args: string[], cwd?: string): string {
-  const result = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'protocol.ext.allow=never', ...args], {
+  const result = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'protocol.ext.allow=never', '-c', 'http.followRedirects=false', ...args], {
     cwd,
     encoding: 'utf8',
     timeout: GIT_TIMEOUT_MS,
@@ -293,7 +315,8 @@ async function fetchSource(root: string, spec: string): Promise<Omit<Fetched, 'p
     return { dir: clone.dir, source: { type: 'git', url, ref, commit: clone.commit }, cleanup: clone.cleanup };
   }
   const registry = REGISTRY_SPEC.exec(spec);
-  if (registry && !existsSync(resolve(root, spec))) {
+  // The form decides the source: a local directory with a registry-like name must be written ./name.
+  if (registry) {
     const [, name = '', id = '', version] = registry;
     const index = registryLocation(root, name);
     const offered = (await readIndex(root, index)).filter((entry) => entry.id === id && (!version || entry.version === version));
@@ -334,6 +357,11 @@ function readManifest(dir: string, problems: string[]): PackManifest | null {
     problems.push(`pack.yaml: ${(error as Error).message.split('\n')[0]}`);
     return null;
   }
+  const text = packValueProblems('pack.yaml', value);
+  if (text.length) {
+    problems.push(...text);
+    return null;
+  }
   const check = SCHEMAS().validate('urn:ai-agent-setup:contracts:v1:pack', value);
   if (!check.valid) {
     problems.push(...check.errors.map((message) => `pack.yaml ${message}`));
@@ -354,7 +382,10 @@ export async function previewPack(root: string, spec: string, options: { grants?
     const problems: string[] = [];
     const notes: string[] = [];
     const replaces = options.update ? (lock.packs.find((pack) => pack.id === options.update) ?? null) : null;
-    const grants = [...new Set([...(replaces?.grants ?? []), ...(options.grants ?? [])])];
+    // Grants carry over only from a lock entry a person approved here; an edited lock grants nothing.
+    const inherited = replaces && lockEntryApproved(root, replaces) ? replaces.grants : [];
+    if (replaces && replaces.grants.length && !inherited.length) notes.push(`the lock entry of ${replaces.id} is not approved on this machine, so its grants (${replaces.grants.join(', ')}) were not kept; give --grant again if the pack needs them`);
+    const grants = [...new Set([...inherited, ...(options.grants ?? [])])];
     const inspection = inspectPack(fetched.dir, grants);
     problems.push(...fetched.problems, ...inspection.problems);
     const manifest = problems.length ? null : readManifest(fetched.dir, problems);
@@ -376,7 +407,9 @@ export async function previewPack(root: string, spec: string, options: { grants?
       }
       if (replaces && compareVersions(manifest.version, replaces.version) < 0) notes.push(`${manifest.version} is older than the installed ${replaces.version}`);
       if (!inspection.problems.length) {
-        const others = lock.packs.filter((pack) => pack.id !== manifest.id).map((pack) => ({ pack: pack.id, dir: join(root, packDir(pack.id)) }));
+        // Only installed packs that pass verify are read: an unverified one may hold links or special files.
+        const verified = new Set(verifyPacks(root).filter((check) => check.status === 'ok').map((check) => check.id));
+        const others = lock.packs.filter((pack) => pack.id !== manifest.id && verified.has(pack.id)).map((pack) => ({ pack: pack.id, dir: join(root, packDir(pack.id)) }));
         const report = validateCatalog(catalogDir, [...others, { pack: manifest.id, dir: fetched.dir }]);
         const mine = report.diagnostics.filter((diagnostic) => diagnostic.severity === 'error' && diagnostic.file?.startsWith(fetched.dir));
         problems.push(...mine.map((diagnostic) => `${diagnostic.code} ${diagnostic.entryId ?? ''} ${diagnostic.message.split('\n')[0]}`.replace(/\s+/g, ' ')));
@@ -444,9 +477,10 @@ export function removePack(root: string, id: string, now = new Date()): { transa
  * Records that a person approved an installed pack on this machine (for a lock that came from version
  * control or another machine). The files must match the lock and pass the content rules first.
  */
-export function approvePack(root: string, id: string, by: string, now = new Date()): { transactionId: string; pack: LockedPack } {
+export function approvePack(root: string, id: string, by: string, shown: { digest: string; grants: readonly string[] }, now = new Date()): { transactionId: string; pack: LockedPack } {
   const pack = readPacksLock(root).packs.find((item) => item.id === id);
   if (!pack) throw new Error(`Pack ${id} is not installed`);
+  if (pack.digest !== shown.digest || grantKey(pack.grants) !== grantKey(shown.grants)) throw new Error(`Pack ${id} changed while you were deciding (now ${pack.digest}, grants ${pack.grants.join(', ') || 'none'}); nothing was approved. Run pack approve again`);
   const check = verifyPacks(root).find((item) => item.id === id)!;
   if (check.status !== 'ok' && check.status !== 'unapproved') throw new Error(`Pack ${id} cannot be approved: ${checkReason(check)}`);
   ensureIgnoredDir(root, PACK_APPROVALS_DIR);

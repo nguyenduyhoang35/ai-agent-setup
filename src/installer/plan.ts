@@ -5,7 +5,7 @@ import { applyInMemory } from './apply-in-memory';
 import { unifiedDiff } from './diff';
 import { MANIFEST_PATH, readManifest, readText, sha256, type Manifest, type ManifestMeta } from './manifest';
 
-export type ChangeAction = 'create' | 'update' | 'merge' | 'unchanged' | 'conflict' | 'skip';
+export type ChangeAction = 'create' | 'update' | 'merge' | 'delete' | 'unchanged' | 'conflict' | 'skip';
 /** Ownership classes from docs/v2/05 §11.2. */
 export type Ownership = 'new' | 'managed' | 'managed-modified' | 'unmanaged' | 'shared';
 export type ConflictStrategy = 'skip' | 'write-new' | 'backup-overwrite';
@@ -36,6 +36,11 @@ export interface PlanInput {
   root: string;
   operations: readonly FileOperation[];
   meta: ManifestMeta;
+  /**
+   * Ids of the catalog entries that exist now. A managed file written for an entry that is gone (a
+   * removed pack, or an entry dropped from the catalog) is deleted when unchanged since install.
+   */
+  catalogIds?: ReadonlySet<string>;
 }
 
 /** Inner text of a managed section in either marker style, or null when absent. */
@@ -93,26 +98,43 @@ function classify(path: string, operations: FileOperation[], before: string | nu
  * computes its new content and diff. Never writes to disk, so it is the dry-run. Refuses a project
  * where a touched path leads outside it, before reading anything there.
  */
-export function planInstall({ root, operations, meta }: PlanInput): InstallPlan {
+export function planInstall({ root, operations, meta, catalogIds }: PlanInput): InstallPlan {
   for (const path of [MANIFEST_PATH, ...operations.map((op) => op.path)]) safeProjectPath(root, path);
   const manifest = readManifest(root);
   const byPath = new Map<string, FileOperation[]>();
   for (const op of operations) byPath.set(op.path, [...(byPath.get(op.path) ?? []), op]);
 
   const changes = [...byPath.entries()]
-    .sort(([a], [b]) => compareCodeUnits(a, b))
     .map(([path, pathOperations]): PlannedChange => {
       const before = readText(root, path);
       const { action, ownership, after, reason } = classify(path, pathOperations, before, manifest);
       return { path, target: path, action, ownership, before, after, reason, diff: unifiedDiff(path, before, after), operations: pathOperations };
-    });
+    })
+    .concat(catalogIds ? retiredFiles(root, manifest, byPath, catalogIds) : [])
+    .sort((a, b) => compareCodeUnits(a.path, b.path));
   return { root, meta, manifest, changes };
+}
+
+/** Managed files whose entry is no longer in the catalog: deleted when unchanged, a conflict when edited. */
+function retiredFiles(root: string, manifest: Manifest | null, written: ReadonlyMap<string, unknown>, catalogIds: ReadonlySet<string>): PlannedChange[] {
+  return (manifest?.files ?? [])
+    .filter((file) => file.class === 'managed' && file.source !== null && !written.has(file.path) && !catalogIds.has(file.source.replace(/@[^@]*$/, '')))
+    .flatMap((file): PlannedChange[] => {
+      safeProjectPath(root, file.path);
+      const before = readText(root, file.path);
+      if (before === null) return [];
+      const edited = sha256(before) !== file.sha256;
+      const reason = `${file.source} is no longer in the catalog${edited ? '; the file was edited since install, so it is kept: review it and delete it yourself' : ''}`;
+      return [{ path: file.path, target: file.path, action: edited ? 'conflict' : 'delete', ownership: edited ? 'managed-modified' : 'managed', before, after: '', reason, diff: unifiedDiff(file.path, before, ''), operations: [] }];
+    });
 }
 
 /** Applies one strategy to every conflict; nothing is overwritten without one (safety.no-silent-overwrite). */
 export function resolveConflicts(plan: InstallPlan, strategy: ConflictStrategy): InstallPlan {
   const changes = plan.changes.map((change): PlannedChange => {
     if (change.action !== 'conflict') return change;
+    // An edited file of a removed entry is never deleted or rewritten by a strategy: the person decides.
+    if (change.operations.length === 0) return { ...change, action: 'skip', reason: `${change.reason}; skipped` };
     switch (strategy) {
       case 'skip':
         return { ...change, action: 'skip', reason: `${change.reason}; skipped` };

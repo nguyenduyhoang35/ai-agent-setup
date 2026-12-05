@@ -27,7 +27,7 @@ export interface ApplyResult {
   skipped: string[];
 }
 
-const WRITING_ACTIONS = new Set(['create', 'update', 'merge']);
+const WRITING_ACTIONS = new Set(['create', 'update', 'merge', 'delete']);
 
 function recordsOwnPath(change: PlannedChange): boolean {
   return change.target === change.path && change.action !== 'skip';
@@ -38,6 +38,7 @@ function nextManifest(plan: InstallPlan, transaction: ManifestTransaction): Mani
   const files = new Map<string, ManifestFile>((plan.manifest?.files ?? []).map((file) => [file.path, file]));
   const sections = new Map<string, ManifestSection>((plan.manifest?.sections ?? []).map((section) => [`${section.path}#${section.marker}`, section]));
 
+  for (const change of plan.changes.filter((item) => item.action === 'delete')) files.delete(change.path);
   for (const change of plan.changes.filter(recordsOwnPath)) {
     for (const op of change.operations) {
       if (op.kind === 'write') files.set(change.path, { path: change.path, sha256: sha256(change.after), source: op.source, class: 'managed' });
@@ -80,7 +81,7 @@ export function applyPlan(plan: InstallPlan, { op, now = () => new Date() }: App
   const transaction: ManifestTransaction = { id: transactionId, op, backup: `backups/${transactionId}` };
   const writes = plan.changes
     .filter((change) => WRITING_ACTIONS.has(change.action))
-    .map((change) => ({ path: change.target, content: change.after }));
+    .map((change) => ({ path: change.target, content: change.action === 'delete' ? null : change.after }));
   writes.push({ path: MANIFEST_PATH, content: serializeManifest(nextManifest(plan, transaction)) });
   if (readText(root, STATE_GITIGNORE_PATH) !== STATE_GITIGNORE) writes.push({ path: STATE_GITIGNORE_PATH, content: STATE_GITIGNORE });
 
