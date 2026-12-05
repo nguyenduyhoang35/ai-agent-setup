@@ -154,7 +154,7 @@ Other rules:
 
 | Capability | How | Limits |
 |---|---|---|
-| Impact analysis | Dependents to any depth with distance, dependencies, tests via imports then by name, symbol users, approved decisions, areas, risk, owners; external call/inheritance edges when a Graphify graph exists | Static imports only in the built-in graph; symbol users are files that import the file and use the name (a re-export or a renamed import is missed) |
+| Impact analysis | Dependents to any depth with distance, dependencies, tests via imports then by name (JS/TS tests by the vitest/jest default naming), symbol users, approved decisions, areas, risk, owners; external call/inheritance edges when a Graphify graph exists | Static imports only in the built-in graph; symbol users are files that import the file and use the name (a re-export or a renamed import is missed) |
 | Context quality scoring | §3 | Contradictions are structural: same title, different statement |
 | Session handoff | Journal → `session` section (commands, exit codes, output ids, notes, blockers) → next steps | Claims of the session, not verification |
 | Incremental indexing | Imports by size/mtime/sha (existing), symbols by sha; `context index --full` compares with a rebuild | — |
@@ -206,14 +206,18 @@ tool with the package would need a legal review first.
 
 ## 10. Benchmark results
 
-**How it was run.** `npm run build`, then `npx tsx tests/benchmark/context-intelligence/run.ts --out <file>`,
-three times on one machine (macOS 25.2, arm64, Node 24.21). Evidence: [benchmarks/context-intelligence.json](benchmarks/context-intelligence.json)
+**How it was run.** `npm run build`, then
+`npx tsx tests/benchmark/context-intelligence/run.ts --commit c006cda --out <file>`, three times on one
+machine (macOS 25.2, arm64, Node 24.21), engine at `dcf4dae`. `--commit` pins the `self` project and the
+`git log` of S7, so adding commits does not move the numbers. Evidence: [benchmarks/context-intelligence.json](benchmarks/context-intelligence.json)
 (run 1 whole, timings of all three runs). The precision, recall and byte figures were identical in the three
 runs; timings below are the median of three. No number here comes from Graphify or context-mode.
 
 **Ground truth.** The TypeScript compiler, not the toolkit's parser:
 - module resolution as tsc does it, for dependencies and dependents;
-- `findReferences` of the language service, for callers.
+- `findReferences` of the language service, for callers;
+- for "a test to run", what vitest and jest collect by default (`*.test.*`, `*.spec.*`, `__tests__/`),
+  not the toolkit's own `tests` area rule.
 
 Only TypeScript and JavaScript files are judged. Decisions (S5) and session facts (S6) are labelled by hand
 in `measure.ts`.
@@ -243,7 +247,7 @@ in `measure.ts`.
 | | self | 0.763 / 1, 9,982 | 1 / 0.824, 559 |
 | S3 impact: every dependent (30 targets) | small | 1 / 0.429, 82 | 1 / 1, 233 |
 | | monorepo | 0.506 / 0.031, 14,525 | 1 / 1, 12,373 |
-| | self | 0.698 / 0.066, 4,542 | 1 / 1, 23,625 |
+| | self | 0.698 / 0.066, 4,542 | 1 / 1, 23,211 |
 | S4 related tests | small | 1 / 0.4 | 1 / 1 (imports) |
 | | monorepo | – / 0 | 1 / 1 |
 | | self | 0.778 / 0.006 | 1 / 1 (imports); 0.998 / 1 with name matches |
@@ -260,6 +264,9 @@ Reading the table:
   The graph walks every depth. It costs more tokens than the baseline on `self` because it returns
   1,898 dependents where the baseline returns 179 lines.
 - **S4.** Tests found by name are a heuristic. Two of them on `self` do not import the target.
+  An earlier run judged tests with the toolkit's own `tests` area rule. Under the runner's rule, it
+  showed 104 false positives at the head of this branch: helpers under `tests/` listed as tests to run.
+  Since `b3d4b7c`, a JS/TS file is a test only by the runner's rule, and helpers stay dependents.
 
 ### Retrieval, session and output (S5–S9)
 
@@ -269,6 +276,10 @@ Reading the table:
 | S6 resume after a session (6 facts) | `git status`: 1 / 6, 179 B | handoff without session (format before this change): 1 / 6, 1,256 B | handoff with session section: 6 / 6, 1,748 B | same as runtime |
 | S7 large output, 20,000-line test log | raw: 566,851 B (est. 141,713 tokens) | n/a | summary 788 B (0.1 %); the failing line is in the summary and ranks 1st in search | same |
 | S7 `git log --stat -n 300` of this repository | raw: 276,417 B | n/a | summary 2,049 B (0.7 %); the chosen commit subject is **not** in the summary, ranks 1st in search | same |
+
+S7 found a bug on the way. While the run was not yet pinned, the needle once fell on a commit titled
+`1.6.1`. Search returned nothing, because terms under two characters were dropped. Fixed in `dcf4dae`:
+dotted numbers are kept whole, with a unit test.
 | S8 stale context (7 cases, 4 stale) | n/a | external graph: 3 of 3 stale cases found, 0 false alarms; built-in graph recomputed on use | stale handoff found, fresh handoff not flagged | 4 found, 0 FP, 0 FN |
 | S9 contradictions (4 cases, 2 real) | n/a | n/a | n/a | 1 found, 0 FP, **1 missed** (same subject under a different title) |
 
@@ -281,13 +292,13 @@ Known misses, kept in the regression test (`tests/benchmark/context-intelligence
 
 | Project | Full rebuild | Re-index, nothing changed | Re-index, ~10 files changed | Rebuild equals incremental | Impact query | Engine alone (fresh process) |
 |---|---|---|---|---|---|---|
-| small | 1 ms | 1 ms | 2 ms | yes (5 runs) | 10 ms | 85 MB RSS, 17 MB heap |
-| monorepo | 85 ms | 7 ms | 8 ms | yes (5 runs) | 185 ms | 91 MB RSS, 21 MB heap |
-| self | 90 ms | 10 ms | 13 ms | yes (5 runs) | 169 ms | 91 MB RSS, 21 MB heap |
+| small | 1 ms | 1 ms | 2 ms | yes (5 runs) | 10 ms | 84 MB RSS, 17 MB heap |
+| monorepo | 89 ms | 8 ms | 10 ms | yes (5 runs) | 206 ms | 92 MB RSS, 21 MB heap |
+| self | 94 ms | 11 ms | 14 ms | yes (5 runs) | 181 ms | 91 MB RSS, 21 MB heap |
 
 Each "nothing changed" and "changed" run re-reads only the files whose digest changed, and the result
-equals a full rebuild. The benchmark process peaks at about 750–830 MB, mostly the TypeScript language
-service of the oracle; that is not the engine's cost.
+equals a full rebuild. The benchmark process peaks at 356–765 MB, mostly the TypeScript language service
+of the oracle; that is not the engine's cost.
 
 **Limits of this benchmark.**
 - One machine and one OS; three runs.
@@ -298,4 +309,23 @@ service of the oracle; that is not the engine's cost.
 
 ## 11. Test matrix results
 
-(Filled in after the runs.)
+| Dimension | Combination | Result | Evidence |
+|---|---|---|---|
+| Platform | macOS 25.2 arm64, Node 24.21 | **PASS**: full suite 1,675 passed, 1 skipped (99 files); `tsc --noEmit`, ESLint (0 warnings) and build clean | local run on the committed tree |
+| Platform | Linux 6.8 aarch64 (Debian 12 container, unprivileged user), Node 20.20 / 22.23 / 24.23 | **PASS**: build, `tsc --noEmit`, 12 test files with 257 tests (context, policy, golden, memory, handoff end to end, benchmark fixtures) on each version | `ai-agent-setup-audit/nen-tang/linux-suite/run-context-node{20,22,24}-1018f5a.log` |
+| Platform | Linux, full suite | **NOT_VERIFIED** for this branch: only the files above were run on Linux | — |
+| Platform | Windows | **BLOCKED**: no Windows machine, and CI needs a push, which was not allowed. `cmd.exe` quoting of `context run` is unit-tested only | — |
+| Host | Claude Code session using `context` | **NOT_VERIFIED**: the hook unwrap is covered by policy tests and the golden hook files, but no session was recorded | `policy-engine.test.ts` |
+| Host | Codex session | **NOT_VERIFIED** | — |
+| Provider | Graphify, a `graph.json` written by Graphify itself | **NOT_VERIFIED**: tested with hand-written files in the documented format only; Graphify was never run | `context-graph.test.ts` |
+| Provider | context-mode conflict detection | **PASS** on stubbed project and home configuration files | `context-graph.test.ts` |
+| Repository size | small (13 files), generated monorepo (1,040 files), this repository (547 indexed files) | **PASS**, see §10 | `benchmarks/context-intelligence.json` |
+| Repository size | over 10,000 files | **NOT_VERIFIED** | — |
+| Failure | timeout, unreadable journal lines, tampered output, eviction at the size cap, concurrent writes, oversized or malformed graph file, absolute and escaping paths, unknown schema version | **PASS** (unit tests) | `context-runtime.test.ts`, `context-graph.test.ts` |
+| Failure | a command given to `context run` that the policy denies | **PASS**: the inner command gets the same effect as when run directly | `policy-engine.test.ts` |
+
+**Observed once:** in one full-suite run started while the benchmark was also running,
+`tests/e2e/host-flow.test.ts › Ctrl-C in run deliver` failed (`RUNNING` instead of `CANCELLED`), and
+`release-check` reported the doc link to this file. Both passed when run alone and in the next full run on
+the committed tree. The Ctrl-C test predates this work and times a signal, so load is the likely cause.
+This is recorded, not fixed.

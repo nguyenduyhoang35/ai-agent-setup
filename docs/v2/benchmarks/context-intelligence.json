@@ -1,23 +1,24 @@
 {
   "schema": "context-benchmark-evidence/v1",
-  "note": "Three runs on one machine. Precision/recall and byte counts were identical in all three runs (non-timing fields compared); timings are listed per run with the median. Run 1 is kept whole as runs[0].",
+  "engineCommit": "dcf4dae",
+  "note": "Three runs on one machine, engine at dcf4dae, self project and git log pinned to c006cda with --commit. Precision, recall and byte counts were identical in all three runs (all non-timing fields compared); timings are listed per run with the median. Run 1 is kept whole as runs[0].",
   "runCount": 3,
   "nonTimingFieldsIdentical": true,
   "timings": {
     "small": {
       "oracleMs": {
         "runs": [
-          19,
+          17,
           16,
-          16
+          18
         ],
-        "median": 16
+        "median": 17
       },
       "callersMedianMs": {
         "runs": [
           12,
           12,
-          12
+          13
         ],
         "median": 12
       },
@@ -33,7 +34,7 @@
         "runs": [
           1,
           1,
-          1
+          2
         ],
         "median": 1
       },
@@ -57,9 +58,9 @@
         "runs": [
           84,
           85,
-          85
+          84
         ],
-        "median": 85
+        "median": 84
       },
       "engineHeapMb": {
         "runs": [
@@ -71,69 +72,69 @@
       },
       "engineMs": {
         "runs": [
-          86,
-          83,
-          86
+          81,
+          85,
+          113
         ],
-        "median": 86
+        "median": 85
       }
     },
     "monorepo": {
       "oracleMs": {
         "runs": [
-          55,
-          53,
-          52
+          52,
+          52,
+          63
         ],
-        "median": 53
+        "median": 52
       },
       "callersMedianMs": {
         "runs": [
-          193,
-          186,
-          190
+          187,
+          201,
+          206
         ],
-        "median": 190
+        "median": 201
       },
       "impactMedianMs": {
         "runs": [
-          193,
-          185,
-          185
+          187,
+          222,
+          206
         ],
-        "median": 185
+        "median": 206
       },
       "fullIndexMs": {
         "runs": [
-          86,
-          82,
-          85
+          84,
+          93,
+          89
         ],
-        "median": 85
+        "median": 89
       },
       "unchangedIndexMs": {
         "runs": [
           7,
-          7,
-          7
-        ],
-        "median": 7
-      },
-      "changedIndexMs": {
-        "runs": [
           9,
-          8,
           8
         ],
         "median": 8
       },
+      "changedIndexMs": {
+        "runs": [
+          9,
+          10,
+          10
+        ],
+        "median": 10
+      },
       "engineRssMb": {
         "runs": [
-          91,
-          91,
+          92,
+          92,
           91
         ],
-        "median": 91
+        "median": 92
       },
       "engineHeapMb": {
         "runs": [
@@ -145,61 +146,61 @@
       },
       "engineMs": {
         "runs": [
-          127,
-          121,
-          120
+          119,
+          183,
+          166
         ],
-        "median": 121
+        "median": 166
       }
     },
     "self": {
       "oracleMs": {
         "runs": [
           93,
-          89,
-          108
+          91,
+          99
         ],
         "median": 93
       },
       "callersMedianMs": {
         "runs": [
-          175,
-          171,
-          170
+          179,
+          186,
+          202
         ],
-        "median": 171
+        "median": 186
       },
       "impactMedianMs": {
         "runs": [
-          168,
-          169,
-          173
+          171,
+          181,
+          183
         ],
-        "median": 169
+        "median": 181
       },
       "fullIndexMs": {
         "runs": [
-          86,
-          90,
-          101
+          88,
+          100,
+          94
         ],
-        "median": 90
+        "median": 94
       },
       "unchangedIndexMs": {
         "runs": [
           9,
-          10,
-          13
+          11,
+          11
         ],
-        "median": 10
+        "median": 11
       },
       "changedIndexMs": {
         "runs": [
-          11,
-          13,
-          15
+          12,
+          15,
+          14
         ],
-        "median": 13
+        "median": 14
       },
       "engineRssMb": {
         "runs": [
@@ -220,24 +221,21 @@
       "engineMs": {
         "runs": [
           127,
-          123,
-          177
+          188,
+          179
         ],
-        "median": 127
+        "median": 179
       }
     }
   },
   "peakRssMb": [
-    829,
-    830,
-    754
-  ],
-  "knownJudgingArtifacts": [
-    "self s1 graph FP 1: src/core/design/catalog.ts -> src/core/design/data/uupm.json; the edge is a real JSON import, but the oracle only judges TS/JS files"
+    765,
+    743,
+    356
   ],
   "runs": [
     {
-      "measuredAt": "2026-12-05T10:17:10.552Z",
+      "measuredAt": "2026-12-05T10:31:53.661Z",
       "environment": {
         "node": "v24.21.0",
         "platform": "darwin",
@@ -256,7 +254,7 @@
         "small": {
           "project": "small",
           "files": 13,
-          "oracleMs": 19,
+          "oracleMs": 17,
           "s1Dependencies": {
             "targets": 10,
             "baseline": {
@@ -362,13 +360,13 @@
           "engineMemory": {
             "rssMb": 84,
             "heapMb": 17,
-            "ms": 86
+            "ms": 81
           }
         },
         "monorepo": {
           "project": "monorepo",
           "files": 1040,
-          "oracleMs": 55,
+          "oracleMs": 52,
           "s1Dependencies": {
             "targets": 40,
             "baseline": {
@@ -409,7 +407,7 @@
               "recall": 0.875,
               "bytes": 1955,
               "tokens": 489,
-              "medianMs": 193
+              "medianMs": 187
             }
           },
           "s3s4ImpactAndTests": {
@@ -433,7 +431,7 @@
                 "recall": 1,
                 "bytes": 49493,
                 "tokens": 12373,
-                "medianMs": 193
+                "medianMs": 187
               }
             },
             "tests": {
@@ -466,15 +464,15 @@
             "runs": 5,
             "files": 1040,
             "touchedPerRun": 10,
-            "fullMedianMs": 86,
+            "fullMedianMs": 84,
             "unchangedMedianMs": 7,
             "changedMedianMs": 9,
             "consistent": true
           },
           "engineMemory": {
-            "rssMb": 91,
+            "rssMb": 92,
             "heapMb": 21,
-            "ms": 127
+            "ms": 119
           }
         },
         "self": {
@@ -521,7 +519,7 @@
               "recall": 0.824,
               "bytes": 2235,
               "tokens": 559,
-              "medianMs": 175
+              "medianMs": 179
             }
           },
           "s3s4ImpactAndTests": {
@@ -543,29 +541,29 @@
                 "fn": 0,
                 "precision": 1,
                 "recall": 1,
-                "bytes": 94501,
-                "tokens": 23625,
-                "medianMs": 168
+                "bytes": 92844,
+                "tokens": 23211,
+                "medianMs": 171
               }
             },
             "tests": {
               "baseline": {
                 "tp": 7,
                 "fp": 2,
-                "fn": 1190,
+                "fn": 1134,
                 "precision": 0.778,
                 "recall": 0.006,
                 "note": "test files named after the module"
               },
               "graphImports": {
-                "tp": 1197,
+                "tp": 1141,
                 "fp": 0,
                 "fn": 0,
                 "precision": 1,
                 "recall": 1
               },
               "graphAll": {
-                "tp": 1197,
+                "tp": 1141,
                 "fp": 2,
                 "fn": 0,
                 "precision": 0.998,
@@ -578,9 +576,9 @@
             "runs": 5,
             "files": 547,
             "touchedPerRun": 10,
-            "fullMedianMs": 86,
+            "fullMedianMs": 88,
             "unchangedMedianMs": 9,
-            "changedMedianMs": 11,
+            "changedMedianMs": 12,
             "consistent": true
           },
           "engineMemory": {
@@ -732,7 +730,7 @@
         "falsePositive": 0,
         "falseNegative": 1
       },
-      "benchmarkProcessPeakRssMb": 829,
+      "benchmarkProcessPeakRssMb": 765,
       "memoryNote": "benchmarkProcessPeakRssMb includes the TypeScript oracle; engineMemory per project is the engine alone in a fresh process"
     }
   ]

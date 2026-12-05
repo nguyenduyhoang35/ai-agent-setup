@@ -31,7 +31,9 @@ npx create-ai-agent-setup handoff write                        # includes the se
 - **dependencies:** the files the changed files import;
 - **dependents:** every file that reaches a changed file through imports, with the number of steps;
 - **tests:** tests that reach a changed file through imports (`via: imports`), then tests named after it
-  (`via: name`, a heuristic);
+  (`via: name`, a heuristic). A JavaScript or TypeScript file counts as a test when vitest and jest would
+  collect it by default (`*.test.*`, `*.spec.*`, `__tests__/`). A helper in a test folder is listed as a
+  dependent, not as a test;
 - **symbols:** the exported top-level declarations of the changed files, and the importing files that
   use each name, with the lines;
 - **decisions and conventions:** approved project memory whose scope matches a changed file;
