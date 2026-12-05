@@ -182,7 +182,7 @@ or the Claude Code plugin list), `context status` reports a conflict. Use one co
 
 - **Claude Code and Codex sessions:** the commands were run from the CLI and in tests. No session in
   either host was recorded using them.
-- **Windows:** not run. The quoting of `context run` arguments for `cmd.exe` is unit-tested only.
+- **Windows:** the test suite passes in CI (windows-latest, Node 20, 22 and 24). No interactive Windows session was run.
 - **Graphify:** the adapter was tested with hand-written graph files in the documented format, not with
   a file written by Graphify.
 - **Benchmark:** the numbers come from the projects listed in

@@ -309,8 +309,8 @@ of the oracle; that is not the engine's cost.
 |---|---|---|---|
 | Platform | macOS 25.2 arm64, Node 24.21 | **PASS**: full suite 1,676 passed, 1 skipped (99 files); `tsc --noEmit`, ESLint (0 warnings) and build clean | local run at `981eb00` |
 | Platform | Linux 6.8 aarch64 (Debian 12 container, unprivileged user), Node 20.20 / 22.23 / 24.23 | **PASS** at `981eb00`: build, `tsc --noEmit`, 12 test files with 258 tests (context, policy, golden, memory, handoff end to end, benchmark fixtures) on each version | local container logs (`node:{20,22,24}-bookworm` images, a git bundle of the branch) |
-| Platform | Linux, full suite | **NOT_VERIFIED** for this branch: only the files above were run on Linux | — |
-| Platform | Windows | **BLOCKED**: no Windows machine, and CI needs a push, which was not allowed. `cmd.exe` quoting of `context run` is unit-tested only | — |
+| Platform | GitHub Actions: ubuntu-latest, macos-latest, windows-latest; Node 20 / 22 / 24 (macOS: 20, 24) | **PASS**: full suite on all 16 jobs at `adc3e07` | CI of the pull request |
+| Platform | Windows | **PASS in CI** (above). The first Windows run found tests written in `sh` syntax and an oracle path check that failed with forward slashes; both fixed. No Windows desktop session was run | CI of the pull request |
 | Host | Claude Code session using `context` | **NOT_VERIFIED**: the hook unwrap is covered by policy tests and the golden hook files, but no session was recorded | `policy-engine.test.ts` |
 | Host | Codex session | **NOT_VERIFIED** | — |
 | Provider | Graphify, a `graph.json` written by Graphify itself | **NOT_VERIFIED**: tested with hand-written files in the documented format only; Graphify was never run | `context-graph.test.ts` |
