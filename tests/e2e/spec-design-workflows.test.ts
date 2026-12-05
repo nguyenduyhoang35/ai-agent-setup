@@ -9,8 +9,8 @@ import { runPlan } from '../../src/app/plan';
 import { runSetup } from '../../src/app/setup';
 import { checkSpec, clarify, planSpec, specify, specTasks, verifySpec } from '../../src/app/spec';
 import type { ExecutionPlan } from '../../src/core/execution';
-import { findBrowser } from '../../src/quality';
 import { writeTree } from '../helpers/fs-tree';
+import { usableBrowser } from '../helpers/browser';
 import { REPO_ROOT } from '../helpers/v1-cli';
 
 /**
@@ -293,7 +293,7 @@ test('applies a percentage code once', () => assert.strictEqual(applyCode(100, {
 });
 
 describe('workflow 3: UI brief → design validation', () => {
-  const browser = findBrowser(REPO_ROOT);
+  const browser = usableBrowser();
   const PAGE_OK = '<!doctype html><html><head><link rel="stylesheet" href="../design/tokens.css"></head><body><main style="max-width: 100%"><h1>Tra cứu</h1><p>Nội dung</p></main></body></html>';
   const PAGE_BAD = '<!doctype html><html><head><style>.wide { width: 600px; color: #ff0000; }</style></head><body><div class="wide">Bảng rộng</div></body></html>';
 

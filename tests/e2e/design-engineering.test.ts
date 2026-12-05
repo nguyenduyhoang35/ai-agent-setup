@@ -3,8 +3,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { approveBaseline, checkDesign, critiqueDesign, exportAgentInstructions, initDesign } from '../../src/app/design';
-import { BASELINE_DIR, findBrowser } from '../../src/quality';
+import { BASELINE_DIR } from '../../src/quality';
 import { writeTree } from '../helpers/fs-tree';
+import { usableBrowser } from '../helpers/browser';
 import { REPO_ROOT } from '../helpers/v1-cli';
 
 /**
@@ -13,7 +14,7 @@ import { REPO_ROOT } from '../helpers/v1-cli';
  */
 const CLI = join(REPO_ROOT, 'bin', 'cli.js');
 const BRIEF = 'Cổng thông tin tòa án cho công dân';
-const browser = findBrowser(REPO_ROOT);
+const browser = usableBrowser();
 const cli = (root: string, ...args: string[]) => spawnSync(process.execPath, [CLI, ...args, '--project', root], { encoding: 'utf8' });
 
 function project(files: Record<string, string>): { root: string; git: (...args: string[]) => string } {

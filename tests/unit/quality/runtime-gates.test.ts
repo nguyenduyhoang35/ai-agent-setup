@@ -4,15 +4,16 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BrowserSession, findBrowser, RuntimeGates, runGates, type GateConfig, type GateRecord, type GateRunContext } from '../../../src/quality';
+import { BrowserSession, RuntimeGates, runGates, type GateConfig, type GateRecord, type GateRunContext } from '../../../src/quality';
 import { gateById } from '../../../src/quality/gates';
 import { SchemaValidator } from '../../../src/registry';
 import { writeTree } from '../../helpers/fs-tree';
+import { usableBrowser } from '../../helpers/browser';
 import type { JourneyResult } from '../../../src/quality';
 import { REPO_ROOT } from '../../helpers/v1-cli';
 
 const validator = new SchemaValidator(join(REPO_ROOT, 'catalog', 'schemas'));
-const browser = findBrowser(REPO_ROOT);
+const browser = usableBrowser();
 
 function repository(files: Record<string, string>) {
   const root = writeTree(files, 'runtime-gates-');
