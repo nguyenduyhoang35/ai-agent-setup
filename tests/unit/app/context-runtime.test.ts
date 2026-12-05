@@ -12,7 +12,8 @@ const TOKEN = ['ghp', '_', 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'].join('');
 describe('context runtime: stored outputs', () => {
   it('should keep a command output out of the conversation, summarised, searchable and redacted', async () => {
     const root = project();
-    const script = `for i in $(seq 1 400); do echo "ok $i"; done; echo "FAIL payment refunds twice"; echo "token=${TOKEN}"; exit 3`;
+    // node -e with double quotes runs the same under sh and cmd.exe.
+    const script = `node -e "for (let i = 1; i <= 400; i++) console.log('ok ' + i); console.log('FAIL payment refunds twice'); console.log('token=${TOKEN}'); process.exit(3)"`;
     const { summary } = await runAndStore(root, script, { intent: 'fail', timeoutMs: 30_000 });
 
     expect(summary).toMatchObject({ exitCode: 3, lines: 403, interrupted: null });
@@ -40,7 +41,7 @@ describe('context runtime: stored outputs', () => {
 
   it('should report a timeout instead of a result', async () => {
     const root = project();
-    const { summary } = await runAndStore(root, 'echo start; sleep 5', { timeoutMs: 300 });
+    const { summary } = await runAndStore(root, `node -e "console.log('start'); setTimeout(function () {}, 5000)"`, { timeoutMs: 300 });
     expect(summary.interrupted).toBe('timeout');
     expect(summary.text).toContain('start');
   });

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import ts from 'typescript';
 
 /**
@@ -14,7 +14,9 @@ const posix = (path: string) => path.split(sep).join('/');
 function compilerOptions(root: string): ts.CompilerOptions {
   const configPath = ts.findConfigFile(root, (path) => ts.sys.fileExists(path), 'tsconfig.json');
   const defaults: ts.CompilerOptions = { allowJs: true, moduleResolution: ts.ModuleResolutionKind.Bundler, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.Preserve };
-  if (!configPath || !configPath.startsWith(root)) return defaults;
+  // tsc returns forward slashes on Windows, so compare through path.relative, not by prefix.
+  const outside = !configPath || relative(root, configPath).startsWith('..') || isAbsolute(relative(root, configPath));
+  if (outside) return defaults;
   const parsed = ts.getParsedCommandLineOfConfigFile(configPath, {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => undefined });
   return { ...defaults, ...(parsed?.options ?? {}), allowJs: true, noEmit: true };
 }
