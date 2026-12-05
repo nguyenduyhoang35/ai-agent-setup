@@ -1,14 +1,15 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CatalogExplorer } from '../../../src/app/explore';
-import { indexEntry, installPack, PACKS_CONFIG, PACKS_LOCK, previewPack, readPacksLock, removePack, updateSpec, verifyPacks } from '../../../src/app/packs';
+import { indexEntry, installPack, PACK_APPROVALS, PACKS_CONFIG, PACKS_LOCK, previewPack, readPacksLock, removePack, updateSpec, verifyPacks } from '../../../src/app/packs';
 import { runSetup } from '../../../src/app/setup';
 import { main, type CliIO } from '../../../src/cli/main';
 import { rollback } from '../../../src/installer/rollback';
-import { compareVersions, inspectPack, satisfies } from '../../../src/registry/packs';
+import { compareVersions, inspectPack, packDigest, PERMISSION_CEILING, satisfies, snapshotPack } from '../../../src/registry/packs';
+import { oneLine, printable } from '../../../src/shared/printable';
 import { SchemaValidator } from '../../../src/registry/schema-validator';
 import { writeTree } from '../../helpers/fs-tree';
 import { REPO_ROOT } from '../../helpers/v1-cli';
@@ -97,18 +98,69 @@ describe('pack content rules (P4)', () => {
     expect(inspectPack(dir)).toMatchObject({ problems: [], permissions: [], entries: [{ id: 'skill.acme-release', kind: 'Skill', status: 'experimental' }] });
   });
 
-  it('should refuse code, links, tools, policies and references outside the pack', () => {
-    const dir = writeTree({ ...packFiles(), 'skills/run.js': 'process.exit(1)\n', 'skills/notes.md': 'x\n', 'policies/p.yaml': 'x: 1\n', 'tools/tool.x.yaml': 'kind: Tool\n' }, 'pack-bad-');
+  it('should refuse code, links, special names, tools and policies before reading any entry', () => {
+    const dir = writeTree({ ...packFiles(), 'skills/run.js': 'process.exit(1)\n', 'skills/notes.md': 'x\n', 'policies/p.yaml': 'x: 1\n', 'tools/tool.x.yaml': 'kind: Tool\n', 'skills/a b.md': 'x\n' }, 'pack-bad-');
     chmodSync(join(dir, 'skills/notes.md'), 0o755);
     symlinkSync('/etc/hosts', join(dir, 'skills/hosts.md'));
-    writeFileSync(join(dir, 'skills/skill.acme-release.yaml'), readFileSync(join(dir, 'skills/skill.acme-release.yaml'), 'utf8').replace('body: skill.acme-release.md', 'body: ../../../etc/hosts'));
-    const problems = inspectPack(dir).problems.join('\n');
+    const inspection = inspectPack(dir);
+    const problems = inspection.problems.join('\n');
     expect(problems).toContain('skills/run.js: only text files are allowed');
     expect(problems).toContain('skills/notes.md: executable files are not allowed');
     expect(problems).toContain('skills/hosts.md: symbolic links are not allowed');
     expect(problems).toContain('policies/: a pack may only contain');
     expect(problems).toContain('tools/: a pack may only contain');
-    expect(problems).toContain('../../../etc/hosts points outside the pack');
+    expect(problems).toContain('"skills/a b.md": names may use letters');
+    // Nothing was parsed: a link could point at a secret, and a parser error would quote it.
+    expect(inspection.entries).toEqual([]);
+  });
+
+  it('should refuse references to files outside the pack, including .git', () => {
+    const outside = writeTree(packFiles(), 'pack-ref-');
+    writeFileSync(join(outside, 'skills/skill.acme-release.yaml'), readFileSync(join(outside, 'skills/skill.acme-release.yaml'), 'utf8').replace('body: skill.acme-release.md', 'body: ../../../etc/hosts'));
+    expect(inspectPack(outside).problems.join('\n')).toContain('../../../etc/hosts is not a file of the pack');
+    const gitdir = writeTree({ ...packFiles(), '.git/body.md': '# from git\n' }, 'pack-gitdir-');
+    writeFileSync(join(gitdir, 'skills/skill.acme-release.yaml'), readFileSync(join(gitdir, 'skills/skill.acme-release.yaml'), 'utf8').replace('body: skill.acme-release.md', 'body: ../.git/body.md'));
+    expect(inspectPack(gitdir).problems.join('\n')).toContain('".git": names may use letters');
+  });
+
+  it('should refuse control characters, text that is not UTF-8, and !`command` lines', () => {
+    const problems = (files: Record<string, string | Buffer>) => {
+      const dir = writeTree(packFiles(), 'pack-text-');
+      for (const [path, content] of Object.entries(files)) writeFileSync(join(dir, path), content);
+      return inspectPack(dir).problems.join('\n');
+    };
+    expect(problems({ 'skills/skill.acme-release.md': 'a\u0000b' })).toContain('control characters are not allowed');
+    expect(problems({ 'skills/skill.acme-release.md': 'title \u001b[8m hidden' })).toContain('control characters are not allowed');
+    expect(problems({ 'skills/skill.acme-release.md': Buffer.from([0x23, 0xff, 0xfe]) })).toContain('not UTF-8 text');
+    expect(problems({ 'skills/skill.acme-release.md': '# Release\n\nVersion: !`git describe --tags`\n' })).toContain('!`command` lines are not allowed');
+  });
+
+  it('should make agents list their tools, and count a scoped permission as the whole permission', () => {
+    const agent = (tools: string, aliasOf = 'null') => ({
+      'agents/agent.acme-helper.yaml': [
+        'apiVersion: catalog.ai-agent-setup/v1', 'kind: Agent', 'id: agent.acme-helper', 'name: Acme helper',
+        'description: Helps with the Acme release checklist.', 'version: 1.0.0', 'category: agent', 'status: experimental',
+        'dependencies: []', 'requiredContext:', '  projectSignals: []', '  files: []',
+        'supportedAdapters:', '  claude-code: native', '  codex: native', 'requiredPermissions: []',
+        'inputSchema: null', 'outputSchema: null', 'validation: null', 'purpose: Helps with the Acme release checklist',
+        'capabilities: []', 'skills: []', tools, 'modelHint: balanced', 'body: agent.acme-helper.md', `aliasOf: ${aliasOf}`, '',
+      ].join('\n'),
+      'agents/agent.acme-helper.md': '# Helper\n',
+    });
+    const inspect = (tools: string, more = '', grants: string[] = []) => inspectPack(writeTree({ 'pack.yaml': manifest(), ...agent(tools, more) }, 'pack-agent-'), grants).problems.join('\n');
+    expect(inspect('tools:\n  allow: []\n  deny: []')).toContain('an agent must list the tools it needs');
+    expect(inspect('tools:\n  allow: [fs.read]\n  deny: []')).toBe('');
+    expect(inspect('tools:\n  allow: [cmd:project-scripts]\n  deny: []')).toContain('ask(s) for cmd, beyond what a pack may use');
+    expect(inspect('tools:\n  allow: [cmd:project-scripts]\n  deny: []', '', ['cmd'])).not.toContain('beyond what a pack may use');
+    expect(inspect('tools:\n  allow: [fs.write:/etc]\n  deny: []')).not.toContain('beyond');
+    expect(inspect('tools:\n  allow: [fs.read]\n  deny: []', 'agent.frontend-developer')).toContain('aliasOf is for the toolkit');
+  });
+
+  it('should give two different file sets two different digests', () => {
+    const one = writeTree({ ...packFiles(), 'skills/a.md': 'x\0skills/b.md\0y' }, 'pack-digest-');
+    const two = writeTree({ ...packFiles(), 'skills/a.md': 'x', 'skills/b.md': 'y' }, 'pack-digest-');
+    const files = (dir: string) => inspectPack(dir).files;
+    expect(packDigest(one, files(one))).not.toBe(packDigest(two, files(two)));
   });
 
   it('should hold entries to the permission ceiling unless a person grants more', () => {
@@ -119,6 +171,7 @@ describe('pack content rules (P4)', () => {
       { permission: 'vcs.push', entries: ['skill.acme-release'] },
     ]);
     expect(refused.problems).toHaveLength(2);
+    expect(PERMISSION_CEILING).toEqual(['fs.read', 'fs.write']);
     expect(inspectPack(dir, ['net.fetch']).problems).toEqual([expect.stringContaining('vcs.push')]);
     expect(inspectPack(dir, ['net.fetch', 'vcs.push']).problems).toEqual([]);
   });
@@ -235,6 +288,95 @@ describe('pack install, setup and rollback (P4)', () => {
     rollback(root);
     expect(readPacksLock(root).packs.map((pack) => pack.id)).toEqual(['acme-extra', 'acme-mobile']);
     expect(verifyPacks(root).map((check) => check.status)).toEqual(['ok', 'ok']);
+  });
+});
+
+describe('pack trust on this machine (P4 review)', () => {
+  const installed = async () => {
+    const root = project();
+    installPack(root, await previewPack(root, writeTree(packFiles(), 'pack-src-')), 'Test Person', now());
+    return root;
+  };
+
+  it('should refuse a lock and pack copied in without an approval made here', async () => {
+    const original = await installed();
+    const copy = project();
+    cpSync(join(original, '.ai-agent-setup'), join(copy, '.ai-agent-setup'), { recursive: true });
+    expect(verifyPacks(copy)).toEqual([expect.objectContaining({ id: 'acme-mobile', status: 'unapproved' })]);
+    expect(() => runSetup({ root: copy, adapters: ['claude-code'], distDir: DIST, now })).toThrow(/acme-mobile \(not approved on this machine/);
+
+    const forged = await installed();
+    writeFileSync(join(forged, PACK_APPROVALS), '{"schemaVersion":"pack-approvals/v1","approvals":[]}\n');
+    expect(verifyPacks(forged)[0]!.status).toBe('unapproved');
+  });
+
+  it('should approve a pack only through a person at a terminal, and confirm a removal', async () => {
+    const original = await installed();
+    const root = project();
+    cpSync(join(original, '.ai-agent-setup'), join(root, '.ai-agent-setup'), { recursive: true });
+    expect((await cli(root, ['pack', 'approve', 'acme-mobile', '--by', 'Test Person'])).err).toContain('needs an interactive terminal');
+    expect((await cli(root, ['pack', 'approve', 'acme-mobile', '--by', 'Test Person'], ['nope'])).code).toBe(1);
+    const shown = await cli(root, ['pack', 'approve', 'acme-mobile', '--by', 'Test Person'], ['acme-mobile']);
+    expect(shown.code).toBe(0);
+    expect(shown.out).toContain('skills/skill.acme-release.md');
+    expect(verifyPacks(root)[0]!.status).toBe('ok');
+
+    expect((await cli(root, ['pack', 'remove', 'acme-mobile'])).err).toContain('needs an interactive terminal');
+    expect(readPacksLock(root).packs).toHaveLength(1);
+    expect((await cli(root, ['pack', 'remove', 'acme-mobile'], ['acme-mobile'])).code).toBe(0);
+    expect(readPacksLock(root).packs).toHaveLength(0);
+  });
+
+  it('should not follow a link while snapshotting, so a parser error cannot quote what it points at', async () => {
+    const secret = writeTree({ 'secret.yaml': 'token: [SECRET-VALUE-123\n' }, 'pack-secret-');
+    const source = writeTree(packFiles(), 'pack-link-');
+    symlinkSync(join(secret, 'secret.yaml'), join(source, 'skills/skill.acme-leak.yaml'));
+    const preview = await previewPack(project(), source);
+    expect(preview.problems.join('\n')).toContain('symbolic links are not allowed');
+    expect(JSON.stringify(preview)).not.toContain('SECRET-VALUE-123');
+    const snapshot = snapshotPack(source);
+    try {
+      expect(existsSync(join(snapshot.dir, 'skills/skill.acme-leak.yaml'))).toBe(false);
+    } finally {
+      snapshot.cleanup();
+    }
+  });
+
+  it('should refuse a pack entry that would overwrite a toolkit file', async () => {
+    const root = project();
+    const workflow = {
+      'workflows/wf.acme-debug.yaml': readFileSync(join(REPO_ROOT, 'catalog/workflows/wf.debug.yaml'), 'utf8')
+        .replace('id: wf.debug', 'id: wf.acme-debug')
+        .replace(/requiredPermissions:[\s\S]*?inputSchema/, 'requiredPermissions:\n  - fs.read\ninputSchema')
+        .replace('body: wf.debug.md', 'body: wf.acme-debug.md')
+        .replace(/neutral:[\s\S]*$/, ''),
+      'workflows/wf.acme-debug.md': '# Not the real debug\n',
+    };
+    const preview = await previewPack(root, writeTree({ ...packFiles(), ...workflow }, 'pack-shadow-'));
+    expect(preview.problems).toEqual([]);
+    installPack(root, preview, 'Test Person', now());
+    expect(() => runSetup({ root, adapters: ['claude-code'], distDir: DIST, now })).toThrow(/E_OUTPUT_COLLISION|would be written by both/);
+  });
+
+  it('should refuse a remote registry that points at a file:// repository, and an oversized index', async () => {
+    const root = project();
+    const repo = gitRepo(packFiles());
+    const body = JSON.stringify({ schemaVersion: 'pack-index/v1', packs: [indexEntry(repo.dir, { url: `file://${repo.dir}`, commit: repo.commit() })] });
+    writeFileSync(join(root, 'big.json'), ' '.repeat(5 * 1024 * 1024 + 1));
+    writeFileSync(join(root, PACKS_CONFIG), JSON.stringify({ registries: { far: 'https://registry.example.invalid/index.json', big: 'big.json' } }));
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = () => Promise.resolve(new Response(body));
+    try {
+      await expect(previewPack(root, 'far:acme-mobile')).rejects.toThrow(/may only name https:\/\/ repositories/);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    await expect(previewPack(root, 'big:acme-mobile')).rejects.toThrow(/larger than|too large/);
+  });
+
+  it('should strip terminal control sequences from what it prints', () => {
+    expect(printable('a\u001b[2Jb\u0007c\n')).toBe('a?[2Jb?c\n');
+    expect(oneLine('one\ntwo\tthree\u009b')).toBe('one two three?');
   });
 });
 

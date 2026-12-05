@@ -120,8 +120,9 @@ first four. A host without a rule format is reported as UNSUPPORTED with its fal
 | Command | What it does |
 |---|---|
 | `pack add <dir \| git+<url>[#ref] \| <registry>:<id>[@v]> --by "<name>" [--grant p] [--digest sha256:…] [--dry-run]` | Fetch, check and, after a person types the pack id, install a pack |
-| `pack update <id> --by "<name>"`, `pack remove <id>` | Update from the recorded source, or remove; both are undone by `rollback` |
-| `pack list`, `pack verify`, `pack search <registry> [words]` | Installed packs; digest check (exit 1 on mismatch); a registry's offer |
+| `pack update <id> --by "<name>"`, `pack remove <id>` | Update from the recorded source, or remove after a person types the id; both are undone by `rollback` |
+| `pack approve <id> --by "<name>"` | Approve an installed pack on this machine after a person reads its files and types the id |
+| `pack list`, `pack verify`, `pack search <registry> [words]` | Installed packs; digest and approval check (exit 1 if either fails); a registry's offer |
 | `explore [words] [--kind] [--domain] [--pack]`, `explore show <id>`, `explore profile <id>` | Search the catalog and installed packs; preview an entry; what a profile installs |
 
 See the [packs guide](packs.md).

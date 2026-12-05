@@ -12,9 +12,13 @@ npx create-ai-agent-setup pack add acme:acme-mobile@1.2.0 --by "Your Name"      
 npx create-ai-agent-setup update                                                          # write it into the host files
 ```
 
-`pack add` fetches the pack, checks it and prints what it would install. Then a person at the terminal
-types the pack id to confirm. An agent or a script cannot install a pack: without an interactive
-terminal the command refuses. `--dry-run` stops after the checks.
+`pack add` fetches the pack, copies it to a temporary directory without following links, checks the copy
+and prints what it would install. Then a person at the terminal types the pack id to confirm.
+`--dry-run` stops after the checks.
+
+A script without a terminal cannot install, approve or remove a pack: the command refuses. An agent
+can open a pseudo-terminal, so the bundled policy also asks you before an agent runs
+`pack add|update|approve|remove` (rule `project.pack-change`). Answer that prompt yourself.
 
 The pack is copied to `.ai-agent-setup/packs/<id>/`, and `.ai-agent-setup/packs.lock.json` records:
 - its version and licence;
@@ -26,11 +30,29 @@ The pack is copied to `.ai-agent-setup/packs/<id>/`, and `.ai-agent-setup/packs.
 Commit both, so the team reviews the pack's text and everyone installs the same bytes. `setup`,
 `update` and `plan` then read the bundled catalog together with the installed packs.
 
+### Approval on each machine
+
+The lock alone is not trusted. Anyone who can write the project, a pull request or an agent, can write
+a pack directory and a lock that matches it. So each install also records an approval in
+`.ai-agent-setup/pack-approvals/approvals.json` (ignored by git). The approval is signed with this
+machine's project key, which is kept outside the project. `setup` uses a pack only when its digest
+matches the lock and the approval matches the digest.
+
+After you pull a pack that a teammate installed, `setup` stops with "not approved on this machine".
+Read the pack's files, then approve it:
+
+```bash
+npx create-ai-agent-setup pack approve acme-mobile --by "Your Name"
+```
+
+The command lists the files, and you type the pack id to confirm. `rollback` undoes an approval.
+
 | Command | What it does |
 |---|---|
 | `pack update <id> --by "<name>"` | Fetches the pack again from its source, shows files added, changed and removed, and asks again |
-| `pack remove <id>` | Removes it, unless another installed pack depends on it |
-| `pack list`, `pack verify` | What is installed; whether each pack still matches its digest (exit 1 if not) |
+| `pack approve <id> --by "<name>"` | Approves an installed pack on this machine after a person reads it (see above) |
+| `pack remove <id>` | After a person types the pack id, removes it, unless another installed pack depends on it |
+| `pack list`, `pack verify` | What is installed; whether each pack matches its digest and is approved here (exit 1 if not) |
 | `pack search <registry> [words]` | What a registry offers |
 | `rollback` | Undoes the last pack add, update or remove, like any other install transaction |
 
@@ -61,20 +83,30 @@ that does not exist.
 
 A pack is refused when it:
 - contains a file other than `.yaml`, `.yml`, `.md`, `.txt` or `.json` (scripts, binaries), an
-  executable file, a symbolic link, or a top-level directory other than the six kinds above;
+  executable file, a symbolic link, a device or pipe, or a top-level directory other than the six kinds
+  above;
+- has a file or directory name outside letters, digits, `.`, `_` and `-`, or one that starts with `.`
+  (`.git` included; a git source's own `.git` is dropped when the pack is copied);
+- has text that is not UTF-8, has control characters (terminal escapes, NUL), or has a `` !`command` ``
+  line, which Claude Code runs before the model reads a command or skill;
 - adds tools, profiles, policies, schemas or hooks. A pack can therefore not run anything, change the
   permission policy, or choose what a profile installs;
-- has a body or resource path that points outside the pack;
-- has an entry that asks for a permission beyond `fs.read`, `fs.write` and `cmd:project-scripts`.
-  A person can grant one when installing (`--grant net.fetch`); the grant is shown and recorded;
+- has a body or resource path that is not one of the pack's own files;
+- has an entry that asks for a permission beyond `fs.read` and `fs.write`. A scoped permission counts as
+  its whole permission: `cmd:project-scripts` asks for `cmd`, which hosts turn into a shell. A person can
+  grant one when installing (`--grant cmd`, `--grant net.fetch`); the grant is shown and recorded;
+- has an agent without a tool list (hosts give such an agent every tool), with a permission the toolkit
+  does not know, or with `aliasOf`;
 - needs a toolkit version or a pack version that is not installed, or does not match a `--digest` pin;
 - exceeds 2,000 files, 1 MiB per file or 20 MiB in all.
 
 The policy hook still checks every command an agent runs, whatever a pack's text says. A pack's text is
 still instructions an agent reads: review it as you would any other change. `explore show` prints it.
 
-When `setup` or `update` runs, an installed pack whose files no longer match their digest stops the run.
-That covers both a pack edited by hand and a pack that the content rules would now refuse.
+When `setup` or `update` runs, an installed pack stops the run when its files no longer match their
+digest, when it has no approval on this machine, or when the content rules would now refuse it. A pack
+entry that would write the same host file as another entry (for example a workflow named `debug` next
+to the toolkit's `/debug` command) stops generation with `E_OUTPUT_COLLISION`.
 
 ## Registries
 
@@ -86,8 +118,10 @@ digest differs. Configure registries in `.ai-agent-setup/packs.json`:
 { "registries": { "acme": "https://intranet.example.com/ai-agent-setup/index.json" } }
 ```
 
-An index is read from an https URL or a path in the project. Plain http is accepted only on this
-machine, and redirects are refused. No official registry is published yet; `official:<id>` says so.
+An index is read from an https URL or a path in the project, up to 5 MiB. Plain http is accepted only on
+this machine, and redirects are refused. A remote index may only name `https://` repositories; an index
+on this machine may also name `file://` ones. No official registry is published yet; `official:<id>`
+says so.
 
 ## Explorer
 
@@ -107,8 +141,15 @@ what setup will install before running it. `--json` gives the same data for othe
   - recorded at install;
   - checked at every setup.
   A registry index itself is trusted as served over https.
+- The approval key is a file in your home directory. An agent that runs without a sandbox can read it,
+  as it can read anything else you can. Approvals stop packs copied in by others, not a process already
+  running as you.
+- A git source is cloned with a time limit but no size limit; the copy is then held to the size limits
+  above.
+- A pack's text is instructions an agent reads. The checks keep out code and hidden characters, not
+  persuasive text.
 - Dependencies are checked, not fetched: install a pack's dependencies first.
 - The explorer is a command, not an interactive screen or a web page.
-- Verified on macOS with local directories, `file://` git repositories and a registry index read from a
-  file and from a local http server. A real company git server and an https registry have not been
-  tried.
+- Verified on macOS and on Linux (Debian, Node 24) with local directories, `file://` git repositories and
+  a registry index read from a file and from a local http server. A real company git server and an
+  https registry have not been tried.

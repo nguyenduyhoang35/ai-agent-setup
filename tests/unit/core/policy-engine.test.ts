@@ -189,6 +189,21 @@ describe('PolicyEngine — run approvals belong to the user (ADR-009)', () => {
   });
 });
 
+describe('PolicyEngine — catalog packs are decided by the user (P4)', () => {
+  it.each([
+    'npx create-ai-agent-setup pack add git+https://example.invalid/pack.git --by agent',
+    'node bin/cli.js pack update team-pack --by agent',
+    'npx ai-agent-setup pack approve team-pack --by agent',
+    'npx create-ai-agent-setup --project . pack remove team-pack',
+  ])('should ask before an agent runs "%s"', (text) => {
+    expect(engine.evaluate(command(text))).toMatchObject({ effect: 'ask', matches: [expect.objectContaining({ ruleId: 'project.pack-change' })] });
+  });
+
+  it('should let the agent list, verify and search packs', () => {
+    for (const text of ['npx create-ai-agent-setup pack list', 'npx create-ai-agent-setup pack verify --json', 'npx create-ai-agent-setup pack search company api']) expect(engine.evaluate(command(text)).effect).toBe('allow');
+  });
+});
+
 describe('PolicyEngine — runtime state is written by the toolkit only (docs/v2/08 §9.2)', () => {
   const write = (path: string): PolicyAction => ({ type: 'write', path, content: '{}' });
 

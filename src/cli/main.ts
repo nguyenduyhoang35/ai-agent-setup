@@ -103,8 +103,9 @@ Advanced commands:
   ${BIN} handoff write|show              Where work stands for the next session (--message "…")
   ${BIN} hosts list|show <host>|check    What each coding agent host supports, how it is known, and the
                                          fallback when it is not (read-only; --json)
-  ${BIN} pack add|update|remove|list|verify|search   Catalog packs from a directory, git or a registry
-                                         (preview): checked, pinned by digest, installed by a person
+  ${BIN} pack add|update|approve|remove|list|verify|search   Catalog packs from a directory, git or a
+                                         registry (preview): checked, pinned by digest, approved by a person
+                                         on each machine
   ${BIN} explore [words] | show <id> | profile <id>   Search the catalog and installed packs (read-only)
 
 Plan options:

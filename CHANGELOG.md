@@ -10,10 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Catalog packs (preview): `pack add|update|remove|list|verify|search` installs agents, skills, rules,
   workflows, capabilities and domains from a directory, a git repository (exact commit recorded) or a
-  registry index (digest checked). A person confirms each install at a terminal. Packs may not contain
-  code, tools, profiles or policies, or ask for permissions beyond the ceiling without a grant. Their
-  digest is locked in `.ai-agent-setup/packs.lock.json` and checked by every setup, and `rollback`
-  undoes pack changes. See docs/guides/packs.md.
+  registry index (digest checked). A person confirms each install and removal at a terminal, and
+  agents are asked before they run `pack add|update|approve|remove`. The pack is copied without
+  following links before it is checked. Packs may not contain code, links, special files, `.git`,
+  control characters, `` !`command` `` lines, tools, profiles or policies. They may not ask for more
+  than `fs.read`/`fs.write` without a grant, and their agents must list their tools. An entry that
+  would write a file another entry writes is refused (`E_OUTPUT_COLLISION`). The digest is locked in
+  `.ai-agent-setup/packs.lock.json`. Each install is also approved on this machine with a key that is
+  not in the project, so a lock and pack copied in by someone else are not used until a person runs
+  `pack approve`. Every setup checks both, and `rollback` undoes pack changes. See docs/guides/packs.md.
 - `explore`: search the catalog and installed packs, preview an entry, and see what a profile installs
   before setup.
 - Host capability matrix (preview): `hosts list|show|check` gives, for Claude Code, Codex, Cursor,

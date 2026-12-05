@@ -127,7 +127,7 @@ năng lực, từ sản phẩm, thiết kế tới bảo mật, DevOps và dữ 
 | Workflows | 9 |
 | Profiles | 3 |
 | Tools | 16 MCP servers (opt-in) + 1 other |
-| Policies | 2 (12 rules) |
+| Policies | 2 (13 rules) |
 | Adapters | claude-code, codex |
 <!-- catalog-summary:end -->
 

@@ -6,8 +6,10 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { STATE_DIR } from '../installer/manifest';
 import { newTransactionId, runTransaction, type FileChange } from '../installer/transaction';
-import { catalogDigest, compareVersions, inspectPack, packDigest, satisfies, SchemaValidator, validateCatalog, type CatalogOverlay, type PackInspection, type PackManifest, type ValidationReport } from '../registry';
+import { catalogDigest, compareVersions, inspectPack, packDigest, readRegularFile, satisfies, SchemaValidator, snapshotPack, validateCatalog, type CatalogOverlay, type PackInspection, type PackManifest, type ValidationReport } from '../registry';
 import { readProjectFile } from '../shared/project-fs';
+import { mac, macMatches, projectKey, readProjectKey } from './integrity';
+import { ensureIgnoredDir } from './run-files';
 
 const PACKAGE_ROOT = join(__dirname, '..', '..');
 const SCHEMAS = () => new SchemaValidator(join(PACKAGE_ROOT, 'catalog', 'schemas'));
@@ -17,8 +19,18 @@ export const PACKS_LOCK = `${STATE_DIR}/packs.lock.json`;
 export const PACKS_CONFIG = `${STATE_DIR}/packs.json`;
 const GIT_TIMEOUT_MS = 120_000;
 const INDEX_TIMEOUT_MS = 30_000;
-const INDEX_MAX_CHARS = 5 * 1024 * 1024;
+const INDEX_MAX_BYTES = 5 * 1024 * 1024;
+/** URLs a person may type after git+. */
 const GIT_URL = /^(https:\/\/|ssh:\/\/|file:\/\/|git@[A-Za-z0-9.-]+:)/;
+/**
+ * Repositories a registry index may name: https only for a registry elsewhere, so it can neither use
+ * the person's SSH keys nor read their local repositories; a registry on this machine may also name file://.
+ */
+const REMOTE_REGISTRY_GIT_URL = /^https:\/\/\S+$/;
+const LOCAL_REGISTRY_GIT_URL = /^(https|file):\/\/\S+$/;
+/** Approvals by a person on this machine, signed with the project key kept outside the project; not committed. */
+export const PACK_APPROVALS_DIR = `${STATE_DIR}/pack-approvals`;
+export const PACK_APPROVALS = `${PACK_APPROVALS_DIR}/approvals.json`;
 const REGISTRY_SPEC = /^([a-z][a-z0-9-]+):([a-z0-9]+(?:-[a-z0-9]+)*)(?:@(\S+))?$/;
 
 export type PackSource =
@@ -73,29 +85,71 @@ const serializeLock = (lock: PacksLock) => `${JSON.stringify({ ...lock, packs: [
 
 export interface PackCheck {
   id: string;
-  status: 'ok' | 'changed' | 'missing' | 'not-allowed';
+  /** unapproved: the files match the lock, but no person approved this lock entry on this machine. */
+  status: 'ok' | 'changed' | 'missing' | 'not-allowed' | 'unapproved';
   expected: string;
   actual: string | null;
   problems: string[];
 }
 
-/** Recomputes each installed pack's digest and checks its files again, as at install time. */
+interface PackApproval {
+  id: string;
+  digest: string;
+  grants: string[];
+  by: string;
+  at: string;
+  mac: string;
+}
+
+const grantKey = (grants: readonly string[]) => [...grants].sort().join(',');
+const approvalPayload = (approval: Omit<PackApproval, 'mac'>) => ['pack-approval/v1', approval.id, approval.digest, grantKey(approval.grants), approval.by, approval.at].join('\0');
+
+function readApprovals(root: string): PackApproval[] {
+  try {
+    const value = JSON.parse(readProjectFile(root, PACK_APPROVALS)?.toString('utf8') ?? '{}') as { approvals?: unknown };
+    return Array.isArray(value.approvals) ? (value.approvals as PackApproval[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** True when a person approved exactly this lock entry (digest and grants) on this machine. */
+function approved(root: string, key: Buffer | null, pack: LockedPack): boolean {
+  if (!key) return false;
+  return readApprovals(root).some((approval) => approval.id === pack.id && approval.digest === pack.digest && grantKey(approval.grants) === grantKey(pack.grants) && macMatches(key, approvalPayload(approval), approval.mac));
+}
+
+/** The approvals file with this pack's approval replaced (or removed when `by` is null). */
+function approvalsWith(root: string, pack: LockedPack, by: string | null, now: Date): string {
+  const others = readApprovals(root).filter((approval) => approval.id !== pack.id);
+  const record = by === null ? [] : [{ id: pack.id, digest: pack.digest, grants: [...pack.grants].sort(), by, at: now.toISOString() }].map((approval) => ({ ...approval, mac: mac(projectKey(root, now).key, approvalPayload(approval)) }));
+  return `${JSON.stringify({ schemaVersion: 'pack-approvals/v1', approvals: [...others, ...record].sort((a, b) => a.id.localeCompare(b.id)) }, null, 2)}\n`;
+}
+
+/** Recomputes each installed pack's digest, checks its files again, and checks a person approved it here. */
 export function verifyPacks(root: string): PackCheck[] {
+  const key = readProjectKey(root)?.key ?? null;
   return readPacksLock(root).packs.map((pack) => {
     const dir = join(root, packDir(pack.id));
     if (!existsSync(dir)) return { id: pack.id, status: 'missing', expected: pack.digest, actual: null, problems: [] };
-    const actual = packDigest(dir, inspectPack(dir).files);
+    const inspection = inspectPack(dir, pack.grants);
+    if (inspection.problems.length) return { id: pack.id, status: 'not-allowed', expected: pack.digest, actual: null, problems: inspection.problems };
+    const actual = packDigest(dir, inspection.files);
     if (actual !== pack.digest) return { id: pack.id, status: 'changed', expected: pack.digest, actual, problems: [] };
-    const problems = inspectPack(dir, pack.grants).problems;
-    return { id: pack.id, status: problems.length ? 'not-allowed' : 'ok', expected: pack.digest, actual, problems };
+    return { id: pack.id, status: approved(root, key, pack) ? 'ok' : 'unapproved', expected: pack.digest, actual, problems: [] };
   });
 }
 
-/** The installed packs, verified: setup uses none of them if any no longer matches its lock. */
+const checkReason = (check: PackCheck) => {
+  if (check.status === 'unapproved') return `${check.id} (not approved on this machine: read it, then pack approve ${check.id} --by "<name>")`;
+  return `${check.id} (${check.status}${check.problems.length ? `: ${check.problems[0]}` : ''})`;
+};
+
+/** The installed packs, verified and approved: setup uses none of them if any fails. */
 export function installedOverlays(root: string): CatalogOverlay[] {
   const failed = verifyPacks(root).filter((check) => check.status !== 'ok');
   if (failed.length) {
-    throw new Error(`Installed pack(s) do not match ${PACKS_LOCK}: ${failed.map((check) => `${check.id} (${check.status}${check.problems.length ? `: ${check.problems[0]}` : ''})`).join(', ')}. Restore them from version control or run pack update/remove; run pack verify for details`);
+    throw new Error(`Installed pack(s) cannot be used: ${failed.map(checkReason).join(', ')}. Restore changed packs from version control or run pack update/remove; run pack verify for details`);
   }
   return readPacksLock(root).packs.map((pack) => ({ pack: pack.id, dir: join(root, packDir(pack.id)) }));
 }
@@ -152,6 +206,27 @@ function readRegistries(root: string): Record<string, string> {
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
+/** The body of a response, read up to INDEX_MAX_BYTES: a larger body is refused before it is held in memory. */
+async function boundedText(response: Response, location: string): Promise<string> {
+  const tooLarge = () => new Error(`Registry index ${location} is larger than ${INDEX_MAX_BYTES} bytes`);
+  if (Number(response.headers.get('content-length') ?? 0) > INDEX_MAX_BYTES) throw tooLarge();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  if (!response.body) return '';
+  const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+  for (;;) {
+    const part = await reader.read();
+    if (part.done) break;
+    size += part.value.byteLength;
+    if (size > INDEX_MAX_BYTES) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    chunks.push(part.value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 async function readIndex(root: string, location: string): Promise<IndexEntry[]> {
   let text: string;
   if (/^https?:\/\//.test(location)) {
@@ -159,10 +234,14 @@ async function readIndex(root: string, location: string): Promise<IndexEntry[]> 
     if (url.protocol === 'http:' && !LOOPBACK.has(url.hostname)) throw new Error(`Refusing ${location}: a registry index must be served over https (plain http only on this machine)`);
     const response = await fetch(url, { signal: AbortSignal.timeout(INDEX_TIMEOUT_MS), redirect: 'error' });
     if (!response.ok) throw new Error(`Registry index ${location} answered ${response.status}`);
-    text = await response.text();
-    if (text.length > INDEX_MAX_CHARS) throw new Error(`Registry index ${location} is larger than ${INDEX_MAX_CHARS} characters`);
-  } else text = readFileSync(isAbsolute(location) ? location : join(root, location), 'utf8');
-  const value = JSON.parse(text) as unknown;
+    text = await boundedText(response, location);
+  } else text = readRegularFile(isAbsolute(location) ? location : join(root, location), INDEX_MAX_BYTES).toString('utf8');
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error(`Registry index ${location} is not JSON`);
+  }
   const check = SCHEMAS().validate('urn:ai-agent-setup:contracts:v1:pack-index', value);
   if (!check.valid) throw new Error(`Registry index ${location} is not valid: ${check.errors.join('; ')}`);
   return (value as { packs: IndexEntry[] }).packs;
@@ -182,7 +261,10 @@ function registryLocation(root: string, name: string): string {
 }
 
 interface Fetched {
+  /** A private copy of the pack's files: every check and the install read this, never the source again. */
   dir: string;
+  /** Problems found while copying (links, special files, names, sizes). */
+  problems: string[];
   source: PackSource;
   /** The digest the source requires, when it publishes one (registry index). */
   expected?: { digest: string; id: string; version: string };
@@ -194,6 +276,17 @@ interface Fetched {
  * Nothing from the source is run; a git checkout's history is set aside before the files are read.
  */
 async function fetchPack(root: string, spec: string): Promise<Fetched> {
+  const fetched = await fetchSource(root, spec);
+  try {
+    const snapshot = snapshotPack(fetched.dir);
+    return { ...fetched, dir: snapshot.dir, problems: snapshot.problems, cleanup: () => (snapshot.cleanup(), fetched.cleanup()) };
+  } catch (error) {
+    fetched.cleanup();
+    throw error;
+  }
+}
+
+async function fetchSource(root: string, spec: string): Promise<Omit<Fetched, 'problems'>> {
   if (spec.startsWith('git+')) {
     const [url = '', ref = null] = spec.slice(4).split('#') as [string, string?];
     const clone = cloneAt(url, ref);
@@ -206,6 +299,8 @@ async function fetchPack(root: string, spec: string): Promise<Fetched> {
     const offered = (await readIndex(root, index)).filter((entry) => entry.id === id && (!version || entry.version === version));
     const entry = offered.sort((a, b) => compareVersions(b.version, a.version))[0];
     if (!entry) throw new Error(`Registry "${name}" has no pack ${id}${version ? `@${version}` : ''}`);
+    const local = !/^https?:\/\//.test(index) || LOOPBACK.has(new URL(index).hostname);
+    if (!(local ? LOCAL_REGISTRY_GIT_URL : REMOTE_REGISTRY_GIT_URL).test(entry.git.url)) throw new Error(`Registry "${name}" points ${id} at ${JSON.stringify(entry.git.url)}; a registry may only name https:// repositories${local ? ' (or file:// on this machine)' : ''}`);
     const clone = cloneAt(entry.git.url, entry.git.commit);
     return { dir: clone.dir, source: { type: 'registry', registry: name, index, url: entry.git.url, commit: clone.commit }, expected: { digest: entry.digest, id: entry.id, version: entry.version }, cleanup: clone.cleanup };
   }
@@ -234,7 +329,7 @@ export interface PackPreview {
 function readManifest(dir: string, problems: string[]): PackManifest | null {
   let value: unknown;
   try {
-    value = parse(readFileSync(join(dir, 'pack.yaml'), 'utf8'));
+    value = parse(readRegularFile(join(dir, 'pack.yaml')).toString('utf8'));
   } catch (error) {
     problems.push(`pack.yaml: ${(error as Error).message.split('\n')[0]}`);
     return null;
@@ -261,9 +356,9 @@ export async function previewPack(root: string, spec: string, options: { grants?
     const replaces = options.update ? (lock.packs.find((pack) => pack.id === options.update) ?? null) : null;
     const grants = [...new Set([...(replaces?.grants ?? []), ...(options.grants ?? [])])];
     const inspection = inspectPack(fetched.dir, grants);
-    problems.push(...inspection.problems);
-    const manifest = readManifest(fetched.dir, problems);
-    const digest = packDigest(fetched.dir, inspection.files);
+    problems.push(...fetched.problems, ...inspection.problems);
+    const manifest = problems.length ? null : readManifest(fetched.dir, problems);
+    const digest = problems.length ? 'sha256:-' : packDigest(fetched.dir, inspection.files);
     if (options.digest && options.digest !== digest) problems.push(`digest ${digest} is not the pinned ${options.digest}`);
     if (fetched.expected) {
       if (fetched.expected.digest !== digest) problems.push(`digest ${digest} is not the ${fetched.expected.digest} the registry published: the repository changed or the index is wrong`);
@@ -284,10 +379,10 @@ export async function previewPack(root: string, spec: string, options: { grants?
         const others = lock.packs.filter((pack) => pack.id !== manifest.id).map((pack) => ({ pack: pack.id, dir: join(root, packDir(pack.id)) }));
         const report = validateCatalog(catalogDir, [...others, { pack: manifest.id, dir: fetched.dir }]);
         const mine = report.diagnostics.filter((diagnostic) => diagnostic.severity === 'error' && diagnostic.file?.startsWith(fetched.dir));
-        problems.push(...mine.map((diagnostic) => `${diagnostic.code} ${diagnostic.entryId ?? ''} ${diagnostic.message}`.replace(/\s+/g, ' ')));
+        problems.push(...mine.map((diagnostic) => `${diagnostic.code} ${diagnostic.entryId ?? ''} ${diagnostic.message.split('\n')[0]}`.replace(/\s+/g, ' ')));
       }
     }
-    const files = problems.length ? [] : inspection.files.map((path) => ({ path, content: readFileSync(join(fetched.dir, path), 'utf8') }));
+    const files = problems.length ? [] : inspection.files.map((path) => ({ path, content: readRegularFile(join(fetched.dir, path)).toString('utf8') }));
     const before = replaces ? installedFiles(root, replaces.id) : new Map<string, string>();
     const after = new Map(files.map((file) => [file.path, file.content]));
     const changes = {
@@ -301,10 +396,16 @@ export async function previewPack(root: string, spec: string, options: { grants?
   }
 }
 
+/** Files of an installed pack, as a person should read them before approving it. */
+export function installedPackFiles(root: string, id: string): string[] {
+  const dir = join(root, packDir(id));
+  return existsSync(dir) ? inspectPack(dir).files : [];
+}
+
 function installedFiles(root: string, id: string): Map<string, string> {
   const dir = join(root, packDir(id));
   if (!existsSync(dir)) return new Map();
-  return new Map(inspectPack(dir).files.map((path) => [path, readFileSync(join(dir, path), 'utf8')]));
+  return new Map(inspectPack(dir).files.map((path) => [path, readRegularFile(join(dir, path)).toString('utf8')]));
 }
 
 /** Installs or updates a previewed pack as one transaction; `rollback` undoes it. */
@@ -313,10 +414,12 @@ export function installPack(root: string, preview: PackPreview, installedBy: str
   const { manifest } = preview;
   const lock = readPacksLock(root);
   const pack: LockedPack = { id: manifest.id, version: manifest.version, license: manifest.license, source: preview.source, digest: preview.digest, grants: preview.grants, installedAt: now.toISOString(), installedBy };
+  ensureIgnoredDir(root, PACK_APPROVALS_DIR);
   const changes: FileChange[] = [
     ...preview.files.map((file) => ({ path: `${packDir(manifest.id)}/${file.path}`, content: file.content })),
     ...preview.changes.removed.map((path) => ({ path: `${packDir(manifest.id)}/${path}`, content: null })),
     { path: PACKS_LOCK, content: serializeLock({ ...lock, packs: [...lock.packs.filter((item) => item.id !== manifest.id), pack] }) },
+    { path: PACK_APPROVALS, content: approvalsWith(root, pack, installedBy, now) },
   ];
   const transactionId = newTransactionId(root, now);
   runTransaction(root, transactionId, preview.replaces ? 'pack-update' : 'pack-add', changes, now);
@@ -331,13 +434,30 @@ export function removePack(root: string, id: string, now = new Date()): { transa
   if (dependents.length) throw new Error(`${dependents.join(', ')} need(s) ${id}; remove them first`);
   const removed = [...installedFiles(root, id).keys()].map((path) => `${packDir(id)}/${path}`);
   const transactionId = newTransactionId(root, now);
-  runTransaction(root, transactionId, 'pack-remove', [...removed.map((path) => ({ path, content: null })), { path: PACKS_LOCK, content: serializeLock({ ...lock, packs: lock.packs.filter((pack) => pack.id !== id) }) }], now);
+  const locked = lock.packs.find((pack) => pack.id === id)!;
+  const approvals = readProjectFile(root, PACK_APPROVALS) ? [{ path: PACK_APPROVALS, content: approvalsWith(root, locked, null, now) }] : [];
+  runTransaction(root, transactionId, 'pack-remove', [...removed.map((path) => ({ path, content: null })), { path: PACKS_LOCK, content: serializeLock({ ...lock, packs: lock.packs.filter((pack) => pack.id !== id) }) }, ...approvals], now);
   return { transactionId, removed };
+}
+
+/**
+ * Records that a person approved an installed pack on this machine (for a lock that came from version
+ * control or another machine). The files must match the lock and pass the content rules first.
+ */
+export function approvePack(root: string, id: string, by: string, now = new Date()): { transactionId: string; pack: LockedPack } {
+  const pack = readPacksLock(root).packs.find((item) => item.id === id);
+  if (!pack) throw new Error(`Pack ${id} is not installed`);
+  const check = verifyPacks(root).find((item) => item.id === id)!;
+  if (check.status !== 'ok' && check.status !== 'unapproved') throw new Error(`Pack ${id} cannot be approved: ${checkReason(check)}`);
+  ensureIgnoredDir(root, PACK_APPROVALS_DIR);
+  const transactionId = newTransactionId(root, now);
+  runTransaction(root, transactionId, 'pack-approve', [{ path: PACK_APPROVALS, content: approvalsWith(root, pack, by, now) }], now);
+  return { transactionId, pack };
 }
 
 function dependenciesOf(root: string, id: string): string[] {
   try {
-    const manifest = parse(readFileSync(join(root, packDir(id), 'pack.yaml'), 'utf8')) as PackManifest;
+    const manifest = parse(readRegularFile(join(root, packDir(id), 'pack.yaml')).toString('utf8')) as PackManifest;
     return (manifest.dependencies ?? []).map((dependency) => dependency.id);
   } catch {
     return [];
@@ -357,9 +477,15 @@ export function updateSpec(pack: LockedPack): string {
 }
 
 /** Writes a registry index entry for a pack directory (for those who publish a company registry). */
-export function indexEntry(dir: string, git: { url: string; commit: string }): IndexEntry {
-  const problems: string[] = [];
-  const manifest = readManifest(dir, problems);
-  if (!manifest) throw new Error(problems.join('; '));
-  return { id: manifest.id, version: manifest.version, description: manifest.description, license: manifest.license, git, digest: packDigest(dir, inspectPack(dir).files) };
+export function indexEntry(source: string, git: { url: string; commit: string }): IndexEntry {
+  const snapshot = snapshotPack(source);
+  try {
+    const inspection = inspectPack(snapshot.dir);
+    const problems = [...snapshot.problems, ...inspection.problems];
+    const manifest = problems.length ? null : readManifest(snapshot.dir, problems);
+    if (!manifest) throw new Error(problems.join('; '));
+    return { id: manifest.id, version: manifest.version, description: manifest.description, license: manifest.license, git, digest: packDigest(snapshot.dir, inspection.files) };
+  } finally {
+    snapshot.cleanup();
+  }
 }

@@ -23,3 +23,9 @@ rules:
     match:
       commandRegex:
         - "\\bai-agent-setup\\b.*\\brun\\b.*\\b(approve|approve-step|cancel)\\b"
+  - id: project.pack-change
+    description: Adding, updating, approving or removing a catalog pack changes what every agent is told; the user decides.
+    effect: ask
+    match:
+      commandRegex:
+        - "\\b(ai-agent-setup|create-ai-agent-setup|cli\\.js)\\b.*\\bpack\\s+(add|update|approve|remove)\\b"

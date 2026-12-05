@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { CatalogExplorer, type ExploreItem } from '../app/explore';
+import { printable } from '../shared/printable';
 import { single, UsageError, type ParsedArgs } from './args';
 
 interface IO {
@@ -13,7 +14,9 @@ const json = (io: IO, value: unknown) => io.write(`${JSON.stringify(value, null,
 const line = (item: ExploreItem) => `${item.kind.padEnd(10)} ${item.id.padEnd(40)} ${item.source === 'bundled' ? '' : `[${item.source}] `}${item.description.slice(0, 100)}`;
 
 /** `explore`: search the catalog and the installed packs, preview an entry, or see what a profile installs. Read-only. */
-export function commandExplore(args: ParsedArgs, io: IO): number {
+export function commandExplore(args: ParsedArgs, terminal: IO): number {
+  // Entries may come from packs: no terminal escapes reach the screen.
+  const io: IO = { ...terminal, write: (text) => terminal.write(printable(text)) };
   const explorer = new CatalogExplorer(resolve(io.cwd, single(args, 'project') ?? '.'));
   const asJson = args.switches.has('json');
   const [action, id] = args.positionals;

@@ -33,6 +33,7 @@ export class GenerationContext {
   readonly diagnostics: Diagnostic[] = [];
   private readonly selected: CatalogEntry[];
   private readonly neutral: boolean;
+  private readonly writers = new Map<string, string | null>();
 
   constructor(
     readonly adapter: AdapterId,
@@ -71,7 +72,12 @@ export class GenerationContext {
   }
 
   write(path: string, content: string, entry: CatalogEntry | null): void {
-    this.operations.push({ kind: 'write', path, content, source: entry ? `${entry.id}@${entry.version}` : null });
+    const source = entry ? `${entry.id}@${entry.version}` : null;
+    // One file, one author: a later entry must not silently replace another's command, skill or agent.
+    const earlier = this.writers.get(path);
+    if (earlier !== undefined && earlier !== source) this.fail('E_OUTPUT_COLLISION', `${path} would be written by both ${earlier ?? 'the toolkit'} and ${source ?? 'the toolkit'}; rename one of them`, entry?.id);
+    this.writers.set(path, source);
+    this.operations.push({ kind: 'write', path, content, source });
   }
 
   record(entry: CatalogEntry, support: Support, outputs: string[], note?: string): void {

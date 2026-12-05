@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
-import { installPack, previewPack, readPacksLock, removePack, searchRegistry, updateSpec, verifyPacks, type PackPreview } from '../app/packs';
+import { approvePack, installedPackFiles, installPack, previewPack, readPacksLock, removePack, searchRegistry, updateSpec, verifyPacks, type PackPreview } from '../app/packs';
+import { oneLine, printable } from '../shared/printable';
 import { single, UsageError, type ParsedArgs } from './args';
 import type { Ask } from './create-config';
 import { confirmByPerson } from './run-commands';
@@ -12,33 +13,38 @@ interface IO {
 
 export const PACK_USAGE = [
   'pack add <dir | git+<url>[#ref] | <registry>:<id>[@version]> --by "<your name>" [--grant p,…] [--digest sha256:…] [--dry-run]',
-  'pack update <id> --by "<your name>" [--grant p,…] [--dry-run] | pack remove <id>',
+  'pack update <id> --by "<your name>" [--grant p,…] [--dry-run] | pack approve <id> --by "<your name>" | pack remove <id>',
   'pack list | verify | search <registry> [words]   (--json, --project dir)',
 ].join('\n  ');
 
 const project = (args: ParsedArgs, io: IO) => resolve(io.cwd, single(args, 'project') ?? '.');
+
+function person(args: ParsedArgs, action: string): string {
+  const by = args.values.get('by')?.join(', ').trim();
+  if (!by) throw new UsageError(`pack ${action}: --by "<your name>" is required: a person decides on a pack`);
+  return by;
+}
 const json = (io: IO, value: unknown) => io.write(`${JSON.stringify(value, null, 2)}\n`);
 
 function describe(io: IO, preview: PackPreview) {
   const { manifest, source, digest, inspection, changes } = preview;
-  io.write(`${manifest ? `${manifest.id} ${manifest.version} (${manifest.license}): ${manifest.name}` : 'pack.yaml unreadable'}\n`);
+  io.write(`${manifest ? `${manifest.id} ${manifest.version} (${oneLine(manifest.license)}): ${oneLine(manifest.name)}` : 'pack.yaml not read'}\n`);
   io.write(`  source: ${JSON.stringify(source)}\n  digest: ${digest}\n`);
-  if (manifest?.provenance?.repository) io.write(`  says it comes from: ${manifest.provenance.repository} (claimed by the pack, not checked)\n`);
+  if (manifest?.provenance?.repository) io.write(`  says it comes from: ${oneLine(manifest.provenance.repository)} (claimed by the pack, not checked)\n`);
   const kinds = new Map<string, number>();
   for (const entry of inspection.entries) kinds.set(entry.kind, (kinds.get(entry.kind) ?? 0) + 1);
   io.write(`  entries: ${[...kinds].map(([kind, count]) => `${count} ${kind}`).join(', ') || 'none'}; ${inspection.files.length} files, ${inspection.bytes} bytes\n`);
   for (const { permission, entries } of inspection.permissions) io.write(`  needs ${permission} (beyond a pack's ceiling) for ${entries.join(', ')}${preview.grants.includes(permission) ? ': granted' : ''}\n`);
   if (preview.replaces) io.write(`  replaces ${preview.replaces.version}: ${changes.added.length} added, ${changes.changed.length} changed, ${changes.removed.length} removed file(s)\n`);
-  for (const note of preview.notes) io.write(`  note: ${note}\n`);
-  for (const problem of preview.problems) io.write(`  REFUSED: ${problem}\n`);
+  for (const note of preview.notes) io.write(`  note: ${oneLine(note)}\n`);
+  for (const problem of preview.problems) io.write(`  REFUSED: ${oneLine(problem)}\n`);
 }
 
 async function install(io: IO, root: string, args: ParsedArgs, preview: PackPreview): Promise<number> {
   describe(io, preview);
   if (preview.problems.length) return 1;
   if (args.switches.has('dry-run')) return 0;
-  const by = args.values.get('by')?.join(', ').trim();
-  if (!by) throw new UsageError('pack: --by "<your name>" is required: a person installs a pack');
+  const by = person(args, 'add');
   await confirmByPerson(io, `Install pack ${preview.manifest!.id} ${preview.manifest!.version} from outside the toolkit`, preview.manifest!.id);
   const { transactionId } = installPack(root, preview, by);
   io.write(`Installed in .ai-agent-setup/packs/${preview.manifest!.id} (transaction ${transactionId}; rollback undoes it). Run update to write it into the host files.\n`);
@@ -46,7 +52,9 @@ async function install(io: IO, root: string, args: ParsedArgs, preview: PackPrev
 }
 
 /** `pack`: install, update and remove catalog packs from outside the toolkit (P4 preview). */
-export async function commandPack(args: ParsedArgs, io: IO): Promise<number> {
+export async function commandPack(args: ParsedArgs, terminal: IO): Promise<number> {
+  // Everything printed may hold text from a pack: no terminal escapes reach the screen.
+  const io: IO = { ...terminal, write: (text) => terminal.write(printable(text)) };
   const [action, target, ...rest] = args.positionals;
   const root = project(args, io);
   const asJson = args.switches.has('json');
@@ -62,8 +70,20 @@ export async function commandPack(args: ParsedArgs, io: IO): Promise<number> {
       if (!locked) throw new UsageError(`Pack ${target ?? ''} is not installed`);
       return install(io, root, args, await previewPack(root, updateSpec(locked), { grants, update: locked.id }));
     }
+    case 'approve': {
+      if (!target) throw new UsageError(`Usage: ${PACK_USAGE}`);
+      const by = person(args, 'approve');
+      const locked = readPacksLock(root).packs.find((pack) => pack.id === target);
+      if (!locked) throw new UsageError(`Pack ${target} is not installed`);
+      io.write(`${locked.id} ${locked.version} from ${JSON.stringify(locked.source)}\n  digest: ${locked.digest}\n  grants: ${locked.grants.join(', ') || 'none'}\n  read these files before approving, in .ai-agent-setup/packs/${locked.id}/:\n${installedPackFiles(root, locked.id).map((path) => `    ${path}\n`).join('')}`);
+      await confirmByPerson(io, `Approve pack ${locked.id} ${locked.version} on this machine`, locked.id);
+      const { transactionId } = approvePack(root, target, by);
+      io.write(`Approved ${target} on this machine (transaction ${transactionId}; rollback undoes it).\n`);
+      return 0;
+    }
     case 'remove': {
       if (!target) throw new UsageError(`Usage: ${PACK_USAGE}`);
+      await confirmByPerson(io, `Remove pack ${target}`, target);
       const { transactionId, removed } = removePack(root, target);
       io.write(`Removed ${target}: ${removed.length} file(s) (transaction ${transactionId}; rollback undoes it). Run update to remove it from the host files.\n`);
       return 0;
@@ -86,7 +106,7 @@ export async function commandPack(args: ParsedArgs, io: IO): Promise<number> {
       const words = rest.join(' ').toLowerCase().split(/\s+/).filter(Boolean);
       const found = (await searchRegistry(root, target)).filter((entry) => words.every((word) => `${entry.id} ${entry.description}`.toLowerCase().includes(word)));
       if (asJson) json(io, found);
-      else for (const entry of found) io.write(`${target}:${entry.id}@${entry.version} (${entry.license}) ${entry.description}\n`);
+      else for (const entry of found) io.write(`${target}:${entry.id}@${entry.version} (${oneLine(entry.license)}) ${oneLine(entry.description)}\n`);
       return 0;
     }
     default:
