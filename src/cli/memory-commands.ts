@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { readLatestHandoff, renderHandoff, writeHandoff } from '../app/handoff';
 import { checkEvidence, decideMemory, loadMemory, memoryForFiles, proposeMemory, reviseMemory, rollbackMemory } from '../app/memory';
-import { current, evidenceLabel, MEMORY_KINDS, parseEvidence, type MemoryContent, type MemoryKind } from '../core/memory';
+import { current, decisionStates, evidenceLabel, MEMORY_KINDS, parseEvidence, type MemoryContent, type MemoryKind } from '../core/memory';
 import { oneOf, single, UsageError, type ParsedArgs } from './args';
 import type { Ask } from './create-config';
 import { confirmByPerson } from './run-commands';
@@ -14,8 +14,8 @@ interface IO {
 
 export const MEMORY_USAGE = [
   'memory list [--status s] | show <id> | relevant --files p | check',
-  'memory propose --kind anti-pattern|decision|convention --title "…" --statement "…" --scope globs --evidence run:<id>|commit:<sha>|file:<path>|url:<u>|note:"…"',
-  'memory revise <id> [--title] [--statement] [--scope] [--evidence] [--reason]',
+  'memory propose --kind anti-pattern|decision|convention --title "…" --statement "…" --scope globs --evidence run:<id>|commit:<sha>|file:<path>|url:<u>|note:"…" [--alternative "…"]… [--tradeoff "…"]… [--supersedes ids]',
+  'memory revise <id> [--title] [--statement] [--scope] [--evidence] [--alternative] [--tradeoff] [--supersedes] [--reason]',
   'memory approve|reject|retire <id> --by "<your name>" [--reason "…"] | rollback <id> --to <version> --by "<your name>" [--reason "…"]',
 ].join('\n  ');
 
@@ -25,6 +25,16 @@ const json = (io: IO, value: unknown) => io.write(`${JSON.stringify(value, null,
 const text = (args: ParsedArgs, name: string) => args.values.get(name)?.join(', ');
 
 /** Evidence values were split on commas: a piece that does not start with a type belongs to the one before. */
+/** Decision memory: the options not chosen, what the choice costs, and the entries it replaces. */
+function decisionFields(args: ParsedArgs): Pick<MemoryContent, 'alternatives' | 'tradeoffs' | 'supersedes'> {
+  const list = (flag: string) => (args.values.get(flag) ?? []).map((item) => item.trim());
+  return {
+    ...(args.values.has('alternative') ? { alternatives: list('alternative') } : {}),
+    ...(args.values.has('tradeoff') ? { tradeoffs: list('tradeoff') } : {}),
+    ...(args.values.has('supersedes') ? { supersedes: list('supersedes') } : {}),
+  };
+}
+
 function evidenceOf(args: ParsedArgs) {
   const pieces = args.values.get('evidence') ?? [];
   const joined: string[] = [];
@@ -56,13 +66,15 @@ export async function commandMemory(args: ParsedArgs, io: IO): Promise<number> {
     case 'list': {
       const status = single(args, 'status');
       const { records, problems } = loadMemory(root);
+      const states = decisionStates(records.map((item) => item.record));
       const rows = records.filter(({ record }) => !status || current(record).status === status).map(({ record, trust, detail }) => {
         const last = current(record);
-        return { id: record.id, version: last.version, kind: last.kind, status: last.status, confidence: last.confidence, trust, detail, title: last.title };
+        const state = states.get(record.id);
+        return { id: record.id, version: last.version, kind: last.kind, status: last.status, confidence: last.confidence, trust, detail, title: last.title, decision: state?.state ?? 'proposed', supersededBy: state?.by ?? null };
       });
       if (asJson) json(io, { entries: rows, problems });
       else {
-        for (const row of rows) io.write(`${row.id} v${row.version} ${row.kind} ${row.status}${row.confidence ? `, ${row.confidence} confidence` : ''}, ${row.trust}: ${row.title}\n`);
+        for (const row of rows) io.write(`${row.id} v${row.version} ${row.kind} ${row.status}${row.confidence ? `, ${row.confidence} confidence` : ''}, ${row.trust}${row.supersededBy ? `, superseded by ${row.supersededBy}` : ''}: ${row.title}\n`);
         if (!rows.length) io.write('No memory entries.\n');
         for (const problem of problems) io.write(`problem: ${problem}\n`);
       }
@@ -78,6 +90,9 @@ export async function commandMemory(args: ParsedArgs, io: IO): Promise<number> {
         for (const version of loaded.record.versions) {
           io.write(`v${version.version} ${version.at} ${version.status}${version.decidedBy ? ` by ${version.decidedBy}` : ''}${version.confidence ? `, ${version.confidence} confidence` : ''}${version.reason ? ` — ${version.reason}` : ''}\n`);
           io.write(`  ${version.title}: ${version.statement}\n  scope ${version.scope.join(', ')}; evidence ${version.evidence.map(evidenceLabel).join('; ') || 'none'}\n`);
+          if (version.alternatives?.length) io.write(`  not chosen: ${version.alternatives.join('; ')}\n`);
+          if (version.tradeoffs?.length) io.write(`  trade-offs: ${version.tradeoffs.join('; ')}\n`);
+          if (version.supersedes?.length) io.write(`  replaces: ${version.supersedes.join(', ')}\n`);
         }
       }
       return 0;
@@ -117,6 +132,7 @@ export async function commandMemory(args: ParsedArgs, io: IO): Promise<number> {
         statement: required(args, 'statement'),
         scope: args.values.get('scope') ?? [],
         evidence: evidenceOf(args),
+        ...decisionFields(args),
       };
       const created = proposeMemory(root, content);
       io.write(`Proposed ${created.id} (${created.path}). A person approves it with: memory approve ${created.id} --by "<name>"\n`);
@@ -129,6 +145,7 @@ export async function commandMemory(args: ParsedArgs, io: IO): Promise<number> {
         ...(text(args, 'statement') ? { statement: text(args, 'statement')! } : {}),
         ...(args.values.has('scope') ? { scope: args.values.get('scope')! } : {}),
         ...(args.values.has('evidence') ? { evidence: evidenceOf(args) } : {}),
+        ...decisionFields(args),
       };
       const record = reviseMemory(root, id, changes, text(args, 'reason') ?? null);
       io.write(`${id} v${current(record).version} proposed; it needs approval again.\n`);
