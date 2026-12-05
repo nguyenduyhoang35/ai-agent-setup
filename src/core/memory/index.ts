@@ -37,6 +37,12 @@ export interface MemoryContent {
   /** Path globs the entry applies to. */
   scope: string[];
   evidence: Evidence[];
+  /** Decision memory: options weighed and not chosen. Absent on entries written before it existed. */
+  alternatives?: string[];
+  /** What the choice costs. */
+  tradeoffs?: string[];
+  /** Entries this one replaces; once it is approved they are superseded. */
+  supersedes?: string[];
 }
 
 export interface MemoryVersion extends MemoryContent {
@@ -87,6 +93,8 @@ export function contentProblems(content: MemoryContent): string[] {
     ...(content.statement.trim() ? [] : ['statement is empty']),
     ...(content.scope.some((glob) => glob.trim()) ? [] : ['scope needs at least one path glob']),
     ...(content.kind === 'anti-pattern' && !content.evidence.length ? ['an anti-pattern needs at least one piece of evidence'] : []),
+    ...(content.supersedes ?? []).filter((id) => !MEMORY_ID.test(id)).map((id) => `supersedes "${id}" is not a memory id`),
+    ...[...(content.alternatives ?? []), ...(content.tradeoffs ?? [])].some((item) => !item.trim()) ? ['an alternative or trade-off is empty'] : [],
   ];
 }
 
@@ -110,7 +118,17 @@ function assertContent(content: MemoryContent): void {
   if (problems.length) throw new Error(problems.join('; '));
 }
 
-const contentOf = (version: MemoryContent): MemoryContent => ({ kind: version.kind, title: version.title, statement: version.statement, scope: [...version.scope], evidence: version.evidence.map((item) => ({ ...item })) });
+/** Optional lists are only written when they have items, so entries without them sign as before. */
+const contentOf = (version: MemoryContent): MemoryContent => ({
+  kind: version.kind,
+  title: version.title,
+  statement: version.statement,
+  scope: [...version.scope],
+  evidence: version.evidence.map((item) => ({ ...item })),
+  ...(version.alternatives?.length ? { alternatives: [...version.alternatives] } : {}),
+  ...(version.tradeoffs?.length ? { tradeoffs: [...version.tradeoffs] } : {}),
+  ...(version.supersedes?.length ? { supersedes: [...version.supersedes] } : {}),
+});
 
 function append(record: MemoryRecord, version: Omit<MemoryVersion, 'version' | 'signature'>): MemoryRecord {
   return { ...record, versions: [...record.versions, { ...version, version: current(record).version + 1, signature: null }] };
@@ -193,11 +211,38 @@ export function versionPayload(id: string, version: MemoryVersion): string {
 
 const VERB: Record<MemoryKind, string> = { 'anti-pattern': 'Avoid', decision: 'Decided', convention: 'Convention' };
 
+/**
+ * Where an entry stands as a decision: active (approved and not replaced), superseded (an approved
+ * entry replaces it), deprecated (retired or rejected), proposed (waiting for a person).
+ */
+export type DecisionState = 'active' | 'superseded' | 'deprecated' | 'proposed';
+
+export function decisionStates(records: readonly MemoryRecord[]): Map<string, { state: DecisionState; by: string | null }> {
+  const replacedBy = new Map<string, string>();
+  for (const record of records) {
+    const last = current(record);
+    if (last.status === 'approved') for (const id of last.supersedes ?? []) if (id !== record.id && !replacedBy.has(id)) replacedBy.set(id, record.id);
+  }
+  return new Map<string, { state: DecisionState; by: string | null }>(
+    records.map((record): [string, { state: DecisionState; by: string | null }] => {
+      const status = current(record).status;
+      if (status === 'proposed') return [record.id, { state: 'proposed', by: null }];
+      if (status !== 'approved') return [record.id, { state: 'deprecated', by: null }];
+      const by = replacedBy.get(record.id) ?? null;
+      return [record.id, { state: by ? 'superseded' : 'active', by }];
+    }),
+  );
+}
+
+const decisionDetail = (content: MemoryContent) =>
+  [content.alternatives?.length ? ` Not chosen: ${content.alternatives.join('; ')}.` : '', content.tradeoffs?.length ? ` Trade-offs: ${content.tradeoffs.join('; ')}.` : '', content.supersedes?.length ? ` Replaces ${content.supersedes.join(', ')}.` : ''].join('');
+
 /** Approved entries whose scope matches one of the files, as advice for an agent. */
 export function relevantEntries(records: readonly MemoryRecord[], files: readonly string[]): MemoryAdvice[] {
+  const states = decisionStates(records);
   return records
     .map((record) => ({ id: record.id, last: current(record) }))
-    .filter(({ last }) => last.status === 'approved' && files.some((file) => matchesAnyGlob(file, last.scope)))
+    .filter(({ id, last }) => states.get(id)?.state === 'active' && files.some((file) => matchesAnyGlob(file, last.scope)))
     .sort((a, b) => a.id.localeCompare(b.id))
-    .map(({ id, last }) => ({ id, version: last.version, kind: last.kind, confidence: last.confidence, text: `${VERB[last.kind]}: ${last.title}. ${last.statement}` }));
+    .map(({ id, last }) => ({ id, version: last.version, kind: last.kind, confidence: last.confidence, text: `${VERB[last.kind]}: ${last.title}. ${last.statement}${decisionDetail(last)}` }));
 }

@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import type { MemoryAdvice } from '../core/memory';
 import { lockedSpecs } from '../quality/spec-locks';
 import { listProjectDirectory, readProjectFile, writeProjectFile } from '../shared/project-fs';
+import { appendJournal, fieldText, readJournal } from './context/journal';
 import { memoryForFiles, type Trust } from './memory';
 import { ensureIgnoredDir, RUNS_DIR } from './run-files';
 import { computeRunResult } from './runs';
@@ -26,6 +27,43 @@ export interface Handoff {
   /** Approved memory for the changed files; entries that could not be trusted are listed, not used. */
   memory: { advice: MemoryAdvice[]; excluded: Array<{ id: string; trust: Trust; detail: string }> };
   next: string[];
+  /** What the session journal recorded since the previous handoff; absent when it recorded nothing. */
+  session?: HandoffSession;
+}
+
+export interface HandoffSession {
+  /** The previous handoff's time, or null when this is the first one the journal knows. */
+  since: string | null;
+  commands: Array<{ at: string; command: string; exitCode: number | null; output: string | null }>;
+  /** Commands that failed or were interrupted, of those recorded. */
+  failed: number;
+  notes: string[];
+  /** Notes marked as blockers (`context note --blocker`). */
+  blockers: string[];
+  /** Events left out of the lists above because there were more than MAX_SESSION_ITEMS. */
+  omitted: number;
+}
+
+const MAX_SESSION_ITEMS = 20;
+
+/** Journal events after the last handoff: commands run through `context run`, notes and blockers. */
+function sessionSince(root: string): HandoffSession | undefined {
+  const { events } = readJournal(root, 1_000_000);
+  const last = events.map((event) => event.kind).lastIndexOf('handoff');
+  const recent = events.slice(last + 1);
+  const commands = recent.filter((event) => event.kind === 'command').map((event) => ({ at: event.at, command: fieldText(event.command), exitCode: typeof event.exitCode === 'number' ? event.exitCode : null, output: typeof event.output === 'string' ? event.output : null }));
+  const notes = recent.filter((event) => event.kind === 'note' && event.blocker !== true).map((event) => fieldText(event.text));
+  const blockers = recent.filter((event) => event.kind === 'note' && event.blocker === true).map((event) => fieldText(event.text));
+  if (!commands.length && !notes.length && !blockers.length) return undefined;
+  const keep = <T>(items: T[]) => items.slice(-MAX_SESSION_ITEMS);
+  return {
+    since: last >= 0 ? events[last]!.at : null,
+    commands: keep(commands),
+    failed: commands.filter((command) => command.exitCode !== 0).length,
+    notes: keep(notes),
+    blockers: keep(blockers),
+    omitted: [commands, notes, blockers].reduce((sum, items) => sum + Math.max(0, items.length - MAX_SESSION_ITEMS), 0),
+  };
 }
 
 const git = (root: string, args: string[]) => {
@@ -75,6 +113,9 @@ function nextSteps(handoff: Omit<Handoff, 'next'>): string[] {
   }
   for (const run of handoff.runs.filter((item) => !['SUCCEEDED', 'CANCELLED'].includes(item.status))) steps.push(`run ${run.runId}: ${run.status} (${run.reason}); see run status ${run.runId}`);
   for (const item of handoff.memory.excluded) steps.push(`memory ${item.id} not used: ${item.detail}`);
+  for (const blocker of handoff.session?.blockers ?? []) steps.push(`blocked: ${blocker}`);
+  const lastFailed = handoff.session?.commands.filter((command) => command.exitCode !== 0).at(-1);
+  if (lastFailed) steps.push(`last failing command: ${lastFailed.command} (exit ${lastFailed.exitCode ?? 'none'}${lastFailed.output ? `; context show ${lastFailed.output}` : ''})`);
   return steps;
 }
 
@@ -99,6 +140,8 @@ export function buildHandoff(root: string, options: { message?: string; now?: Da
     runs: recentRuns(root),
     memory: memoryForFiles(root, changed),
   };
+  const session = sessionSince(root);
+  if (session) base.session = session;
   return { ...base, next: nextSteps(base) };
 }
 
@@ -125,8 +168,20 @@ export function renderHandoff(handoff: Handoff): string {
     '',
     '## Changed files',
     ...(handoff.project.changed.length ? handoff.project.changed.map((file) => `- ${file}`) : ['- none']),
+    ...(handoff.session ? renderSession(handoff.session) : []),
   ];
   return `${lines.join('\n')}\n`;
+}
+
+function renderSession(session: HandoffSession): string[] {
+  return [
+    '',
+    `## Session since ${session.since ?? 'the journal began'} (from the session journal; claims, not verification)`,
+    ...session.blockers.map((text) => `- blocker: ${text}`),
+    ...session.notes.map((text) => `- note: ${text}`),
+    ...session.commands.map((command) => `- ${command.command} → exit ${command.exitCode ?? 'none'}${command.output ? ` (context show ${command.output})` : ''}`),
+    ...(session.omitted ? [`- ${session.omitted} older item(s) left out: context journal`] : []),
+  ];
 }
 
 const stamp = (iso: string) => iso.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
@@ -138,6 +193,7 @@ export function writeHandoff(root: string, options: { message?: string; now?: Da
   const base = `${HANDOFF_DIR}/${stamp(handoff.generatedAt)}`;
   writeProjectFile(root, `${base}.json`, `${JSON.stringify(handoff, null, 2)}\n`, 'handoff');
   writeProjectFile(root, `${base}.md`, renderHandoff(handoff), 'handoff');
+  if (handoff.session) appendJournal(root, { kind: 'handoff', file: `${base}.json` }, options.now);
   return { handoff, files: [`${base}.json`, `${base}.md`] };
 }
 
