@@ -325,7 +325,7 @@
   },
   {
     "path": ".codex/hooks/ai-agent-setup/policy/command-matcher.cjs",
-    "sha256": "906b894869eeb78fa2babcd19c0ad27ff6dda1701d908b7950f08e14965686f9"
+    "sha256": "f8c47bd859b35e61b7066552faf112433155f889e776e643e1df5ce7037bc93d"
   },
   {
     "path": ".codex/hooks/ai-agent-setup/policy/glob.cjs",

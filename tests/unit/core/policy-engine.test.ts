@@ -277,6 +277,33 @@ describe('PolicyEngine — runtime state is written by the toolkit only (docs/v2
 });
 
 
+describe('PolicyEngine — commands run through context run are checked (ADR-026)', () => {
+  it.each([
+    'npx create-ai-agent-setup context run -- rm -rf build',
+    'npx -y create-ai-agent-setup context run --intent errors -- git push --force origin main',
+    'create-ai-agent-setup context run -- bash -c "git reset --hard"',
+    'node bin/create-ai-agent-setup.js --project . context run --timeout 60 -- sudo rm -rf /',
+    'cd app && npx create-ai-agent-setup context run -- npm test && rm -rf dist',
+  ])('should ask before "%s" as it asks before the inner command', (text) => {
+    expect(engine.evaluate(command(text)).effect).toBe('ask');
+  });
+
+  it('should keep the outer command and add the inner one', () => {
+    expect(commandSegments('npx create-ai-agent-setup context run -- npm test')).toEqual([
+      ['npx', 'create-ai-agent-setup', 'context', 'run', '--', 'npm', 'test'],
+      ['npm', 'test'],
+    ]);
+  });
+
+  it('should allow an ordinary command run through it', () => {
+    expect(engine.evaluate(command('npx create-ai-agent-setup context run -- npm test')).effect).toBe('allow');
+  });
+
+  it.each(['npx create-ai-agent-setup context search -- rm', 'npx other-tool context run -- rm -rf x', 'echo context run -- rm -rf x'])('should not unwrap "%s"', (text) => {
+    expect(commandSegments(text)).toHaveLength(1);
+  });
+});
+
 describe('command matching edge cases', () => {
   it('should not treat a bare shell name as a wrapped script', () => {
     expect(commandSegments('bash')).toEqual([['bash']]);
