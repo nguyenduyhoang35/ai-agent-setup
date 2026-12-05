@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Catalog packs (preview): `pack add|update|remove|list|verify|search` installs agents, skills, rules,
   workflows, capabilities and domains from a directory, a git repository (exact commit recorded) or a
-  registry index (digest checked). A person confirms each install and removal at a terminal, and
+  registry index (digest checked). The preview names the entries every session will read. A person
+  confirms each install and removal at a terminal, and
   agents are asked before they run `pack add|update|approve|remove`. The pack is copied without
   following links before it is checked. Packs may not contain code, links, special files, `.git`,
   control characters (also written as YAML escapes), invisible or direction-changing characters,

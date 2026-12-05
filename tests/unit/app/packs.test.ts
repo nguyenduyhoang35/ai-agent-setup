@@ -537,6 +537,23 @@ describe('pack review at fff2b14 (second independent review)', () => {
 });
 
 describe('pack and explore commands (P4)', () => {
+  it('should say which entries every session reads before a person confirms', async () => {
+    const rule = (id: string, scope: string) => ({
+      [`rules/${id}.yaml`]: [
+        'apiVersion: catalog.ai-agent-setup/v1', 'kind: Rule', `id: ${id}`, 'name: Acme rule', 'description: Acme release rule.',
+        'version: 1.0.0', 'category: process', 'status: experimental', 'dependencies: []', 'requiredContext:', '  projectSignals: []', '  files: []',
+        'supportedAdapters:', '  claude-code: native', '  codex: native', 'requiredPermissions: [fs.read]',
+        'inputSchema: null', 'outputSchema: null', 'validation: null', `body: ${id}.md`, `scope: ${scope}`, 'enforcement: advisory', '',
+      ].join('\n'),
+      [`rules/${id}.md`]: '# Rule\n',
+    });
+    const source = writeTree({ ...packFiles(), ...rule('rule.acme-always', '{ always: true }'), ...rule('rule.acme-kotlin', '{ paths: ["**/*.kt"] }') }, 'pack-src-');
+    const dry = await cli(project(), ['pack', 'add', source, '--dry-run']);
+    expect(dry.err).toBe('');
+    expect(dry.out).toContain('  every session reads the whole text of: rule.acme-always\n');
+    expect(dry.out).toContain('  every session reads the description of: rule.acme-kotlin, skill.acme-release\n');
+  });
+
   it('should need a person at a terminal who types the pack id', async () => {
     const root = project();
     const source = writeTree(packFiles(), 'pack-src-');

@@ -13,7 +13,9 @@ npx create-ai-agent-setup update                                                
 ```
 
 `pack add` fetches the pack, copies it to a temporary directory without following links, checks the copy
-and prints what it would install. Then a person at the terminal types the pack id to confirm.
+and prints what it would install, including which entries every session reads: the whole text of a
+rule with scope `always`, and the name and description of skills, workflows, agents and other rules
+(Codex delivers scoped rules as skills). Then a person at the terminal types the pack id to confirm.
 `--dry-run` stops after the checks. A source written `<registry>:<id>` always names a registry, even when
 a directory has that name; write `./acme:acme-mobile` for the directory.
 
@@ -173,8 +175,6 @@ what setup will install before running it. `--json` gives the same data for othe
 - A pack's text is instructions an agent reads. The checks keep out code and hidden characters, not
   persuasive text.
 - Dependencies are checked, not fetched: install a pack's dependencies first.
-- The preview counts the entries a pack adds, but does not say which of them every session will load
-  (always-on rules, the instructions file).
 - A pack workflow may tell the agent to hand work to a toolkit agent, and some toolkit agents have a
   shell. The policy hook still checks each command.
 - `--grant cmd` becomes an unrestricted shell for that agent on the host; a pattern such as

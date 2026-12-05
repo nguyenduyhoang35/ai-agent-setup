@@ -34,6 +34,9 @@ function describe(io: IO, preview: PackPreview) {
   const kinds = new Map<string, number>();
   for (const entry of inspection.entries) kinds.set(entry.kind, (kinds.get(entry.kind) ?? 0) + 1);
   io.write(`  entries: ${[...kinds].map(([kind, count]) => `${count} ${kind}`).join(', ') || 'none'}; ${inspection.files.length} files, ${inspection.bytes} bytes\n`);
+  const loaded = (load: string) => inspection.entries.filter((entry) => entry.session === load).map((entry) => entry.id).sort();
+  if (loaded('text').length) io.write(`  every session reads the whole text of: ${loaded('text').join(', ')}\n`);
+  if (loaded('description').length) io.write(`  every session reads the description of: ${loaded('description').join(', ')}\n`);
   for (const { permission, entries } of inspection.permissions) io.write(`  needs ${permission} (beyond a pack's ceiling) for ${entries.join(', ')}${preview.grants.includes(permission) ? ': granted' : ''}\n`);
   if (preview.replaces) io.write(`  replaces ${preview.replaces.version}: ${changes.added.length} added, ${changes.changed.length} changed, ${changes.removed.length} removed file(s)\n`);
   for (const note of preview.notes) io.write(`  note: ${oneLine(note)}\n`);

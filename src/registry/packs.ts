@@ -77,8 +77,20 @@ export interface PackInspection {
   problems: string[];
   /** Permissions its entries ask for beyond the ceiling, with the entries asking. */
   permissions: Array<{ permission: string; entries: string[] }>;
-  /** Entry ids by kind. */
-  entries: Array<{ id: string; kind: string; status: string }>;
+  /** Entry ids by kind, with what a host loads of each in every session once setup installs it. */
+  entries: Array<{ id: string; kind: string; status: string; session: SessionLoad }>;
+}
+
+/**
+ * What a host puts before the model in every session for an installed entry, on the host that loads
+ * most: the whole text of a rule with scope always; the name and description of skills, workflows and
+ * agents, and of other rules (Codex delivers them as skills); nothing for capabilities and domains.
+ */
+export type SessionLoad = 'text' | 'description' | 'on-demand';
+
+function sessionLoad(value: Record<string, unknown>): SessionLoad {
+  if (value.kind === 'Rule') return 'always' in ((value.scope as object | undefined) ?? {}) ? 'text' : 'description';
+  return value.kind === 'Skill' || value.kind === 'Workflow' || value.kind === 'Agent' ? 'description' : 'on-demand';
 }
 
 const toPosix = (path: string) => path.split(sep).join('/');
@@ -280,7 +292,7 @@ export function inspectPack(root: string, grants: readonly string[] = []): PackI
     const id = String(value.id);
     const where = toPosix(relative(root, file));
     found.problems.push(...packValueProblems(where, value), ...entryProblems(root, files, value, where, directoryKind));
-    entries.push({ id, kind: String(value.kind), status: String(value.status) });
+    entries.push({ id, kind: String(value.kind), status: String(value.status), session: sessionLoad(value) });
     const tools = value.tools as { allow?: unknown } | undefined;
     const permissions = [...list(value.requiredPermissions), ...list(tools?.allow)].map((intent) => basePermission(String(intent)));
     for (const permission of new Set(permissions)) {
