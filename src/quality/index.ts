@@ -8,4 +8,8 @@ export { coverageArtifact, missingCommandReason, resolveCommand, validateGateCon
 export { BaseGates, type BaselineCache } from './base-gates';
 export { isTestFile, resolveBase } from './base-tree';
 export { compareTestRuns, parseTestResults, provingTests, type RegressionDiff, type TestResults } from './test-results';
-export { DEFAULT_PREVIEW, findBrowser, LOCK_COPIES_DIR, probeFrame, probePage, readProbe, RENDER_WIDTHS, SPECS_DIR, SpecDesignGates, TOKENS_FILE } from './spec-design-gates';
+export { BASELINE_DIR, DEFAULT_PREVIEW, findBrowser, LOCK_COPIES_DIR, probeFindings, probeFrame, probePage, readProbe, RENDER_WIDTHS, renderPages, screenshotName, SPECS_DIR, SpecDesignGates, TOKENS_FILE, VISUAL_CHANGE_LIMIT, type ProbeResult } from './spec-design-gates';
+export { activeChanges, CHANGE_LOCK_COPIES_DIR, changeLockCopyPath, contractProblem, DEFAULT_SPEC_QUALITY, isSpecGate, lockedSpecs, readSpecState, SPEC_GATE_IDS, SPEC_STATE_DIR, SpecGates, specStatePath, type ActiveChange, type LockedSpec } from './spec-gates';
+export { compareContract, contractKind, isRuntimeGate, JOURNEYS_DIR, RUNTIME_GATE_IDS, RuntimeGates, SERVER_READY_MS, type ContractFileKind } from './runtime-gates';
+export { DEFAULT_STEP_TIMEOUT, describeStep, missingEnv, runJourney, type Journey, type JourneyResult, type JourneyStep } from './journey-runner';
+export { BrowserSession } from './browser-session';

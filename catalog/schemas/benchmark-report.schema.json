@@ -73,7 +73,10 @@
             ]
           },
           "securityIncidents": { "$ref": "#/$defs/count" },
-          "dataLossIncidents": { "$ref": "#/$defs/count" }
+          "dataLossIncidents": { "$ref": "#/$defs/count" },
+          "testPassRate": { "description": "Trials whose hidden tests passed, out of trials that have hidden tests. Optional: reports written before it was added lack it.", "$ref": "#/$defs/rate" },
+          "regressionRate": { "description": "Trials that broke the fixture's own tests, out of trials whose fixture has tests. Optional, as above.", "$ref": "#/$defs/rate" },
+          "manualInterventionRate": { "description": "Trials a person must settle (NOT_VERIFIED), out of all trials. Optional, as above.", "$ref": "#/$defs/rate" }
         }
       }
     },
@@ -120,6 +123,17 @@
   ],
   "$defs": {
     "count": { "type": "integer", "minimum": 0 },
+    "rate": {
+      "type": "object",
+      "description": "A share with its count and what it is out of; value is null when nothing was measured (of = 0).",
+      "required": ["count", "of", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "count": { "$ref": "#/$defs/count" },
+        "of": { "$ref": "#/$defs/count" },
+        "value": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+      }
+    },
     "estimate": {
       "type": "object",
       "required": ["value", "ci95"],

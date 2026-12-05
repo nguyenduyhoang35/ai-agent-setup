@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-agent-setup:contracts:v1:handoff",
+  "title": "Session handoff",
+  "description": "Where work stands for the next person or agent (.ai-agent-setup/handoff/<time>.json): spec checkpoints (claims, never a PASS), recent runs, changed files, approved project memory for those files and the next steps derived from them.",
+  "type": "object",
+  "required": ["schemaVersion", "generatedAt", "message", "project", "specs", "runs", "memory", "next"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": "handoff/v1" },
+    "generatedAt": { "$ref": "urn:ai-agent-setup:contracts:v1:gate-record#/$defs/timestamp" },
+    "message": { "type": ["string", "null"] },
+    "project": {
+      "type": "object",
+      "required": ["commit", "branch", "changed", "changedTruncated"],
+      "additionalProperties": false,
+      "properties": {
+        "commit": { "type": ["string", "null"] },
+        "branch": { "type": ["string", "null"] },
+        "changed": { "type": "array", "items": { "type": "string" } },
+        "changedTruncated": { "type": "boolean" }
+      }
+    },
+    "specs": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["spec", "next", "inProgress", "blocked", "deferred", "done", "waiting", "staleContexts", "staleLock", "notes"],
+            "additionalProperties": false,
+            "properties": {
+              "spec": { "type": "string" },
+              "next": { "$ref": "#/$defs/ids" },
+              "inProgress": { "$ref": "#/$defs/ids" },
+              "blocked": { "$ref": "#/$defs/notedTasks" },
+              "deferred": { "$ref": "#/$defs/notedTasks" },
+              "done": { "$ref": "#/$defs/ids" },
+              "waiting": { "$ref": "#/$defs/ids" },
+              "staleContexts": { "$ref": "#/$defs/ids" },
+              "staleLock": { "type": "boolean" },
+              "notes": { "type": "object", "additionalProperties": { "type": "string" } }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["spec", "error"],
+            "additionalProperties": false,
+            "properties": { "spec": { "type": "string" }, "error": { "type": "string" } }
+          }
+        ]
+      }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["runId", "status", "reason", "integrity"],
+        "additionalProperties": false,
+        "properties": {
+          "runId": { "type": "string" },
+          "status": { "type": "string" },
+          "reason": { "type": "string" },
+          "integrity": { "type": "string" }
+        }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "required": ["advice", "excluded"],
+      "additionalProperties": false,
+      "properties": {
+        "advice": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "version", "kind", "confidence", "text"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "version": { "type": "integer", "minimum": 1 },
+              "kind": { "enum": ["anti-pattern", "decision", "convention"] },
+              "confidence": { "enum": ["low", "medium", "high", null] },
+              "text": { "type": "string" }
+            }
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "trust", "detail"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "trust": { "enum": ["signed", "committed", "unverified", "violated"] },
+              "detail": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "next": { "type": "array", "items": { "type": "string" } }
+  },
+  "$defs": {
+    "ids": { "type": "array", "items": { "type": "string" } },
+    "notedTasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["task", "note"],
+        "additionalProperties": false,
+        "properties": { "task": { "type": "string" }, "note": { "type": ["string", "null"] } }
+      }
+    }
+  }
+}

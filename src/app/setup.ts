@@ -16,14 +16,13 @@ import {
   type ManifestMeta,
 } from '../installer';
 import {
-  catalogDigest,
   KnowledgeIndex,
   Registry,
-  validateCatalog,
   type AdapterId,
   type Diagnostic,
   type ProfileEntry,
 } from '../registry';
+import { projectCatalog } from './packs';
 import { loadPolicyHookAssets } from './policy-hook-assets';
 
 const ADAPTERS: Record<AdapterId, Adapter> = { 'claude-code': claudeCodeAdapter, codex: codexAdapter };
@@ -95,8 +94,8 @@ function permissionWarnings(root: string, hosts: HostConfigDetection[]): Diagnos
  */
 export function runSetup(options: SetupOptions): SetupOutcome {
   const catalogDir = options.catalogDir ?? join(PACKAGE_ROOT, 'catalog');
-  const report = validateCatalog(catalogDir);
-  if (!report.ok) throw new Error(`Bundled catalog is invalid: ${report.diagnostics.map((diagnostic) => diagnostic.code).join(', ')}`);
+  const { report, digest } = projectCatalog(options.root, catalogDir);
+  if (!report.ok) throw new Error(`Catalog is invalid: ${report.diagnostics.filter((diagnostic) => diagnostic.severity === 'error').map((diagnostic) => `${diagnostic.code}${diagnostic.entryId ? ` ${diagnostic.entryId}` : ''}`).join(', ')}`);
 
   const registry = new Registry(report.entries);
   const profileId = options.profileId ?? DEFAULT_PROFILE;
@@ -119,6 +118,7 @@ export function runSetup(options: SetupOptions): SetupOutcome {
       policies: report.policies,
       hookFiles,
       toolkitVersion,
+      packEntries: new Set(report.loaded.filter((item) => item.pack).map((item) => item.entry.id)),
       enabledTools: options.enabledTools ?? [],
       projectStacks: projectStacks(project),
     }),
@@ -129,14 +129,14 @@ export function runSetup(options: SetupOptions): SetupOutcome {
 
   const meta: ManifestMeta = {
     toolkitVersion,
-    catalogDigest: catalogDigest(catalogDir),
+    catalogDigest: digest,
     adapters: Object.fromEntries(
       adapters.map((id) => [id, { version: ADAPTERS[id].version, hostCompat: 'unverified' as const, ...(id === 'codex' ? { trustRequired: true } : {}) }]),
     ),
     profile: profileId,
   };
   const plan = resolveConflicts(
-    planInstall({ root: options.root, operations: generation.flatMap((result) => result.operations), meta }),
+    planInstall({ root: options.root, operations: generation.flatMap((result) => result.operations), meta, catalogIds: new Set(report.entries.map((entry) => entry.id)) }),
     options.conflictStrategy ?? 'write-new',
   );
   const upToDate = plan.changes.every((change) => change.action === 'unchanged' || change.action === 'skip');

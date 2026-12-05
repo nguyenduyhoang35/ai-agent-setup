@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-agent-setup:contracts:v1:pack-index",
+  "title": "Pack registry index",
+  "description": "What a pack registry (official or a company's own) publishes: per pack version, the git repository and commit to fetch and the sha256 digest its files must have. A fetched pack whose digest differs is refused.",
+  "type": "object",
+  "required": ["schemaVersion", "packs"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": "pack-index/v1" },
+    "packs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "version", "description", "license", "git", "digest"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "urn:ai-agent-setup:contracts:v1:pack#/$defs/packId" },
+          "version": { "$ref": "urn:ai-agent-setup:catalog:v1:envelope#/$defs/semver" },
+          "description": { "type": "string" },
+          "license": { "type": "string", "minLength": 1 },
+          "domains": { "type": "array", "items": { "type": "string" } },
+          "git": {
+            "type": "object",
+            "required": ["url", "commit"],
+            "additionalProperties": false,
+            "properties": { "url": { "type": "string", "minLength": 1 }, "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" } }
+          },
+          "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}

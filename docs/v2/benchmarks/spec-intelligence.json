@@ -1,0 +1,1189 @@
+{
+  "measuredAt": "2026-12-04T15:51:54.768Z",
+  "node": "v24.21.0",
+  "results": [
+    {
+      "before": {
+        "id": "s1-saas",
+        "title": "New SaaS from business requirements",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": null,
+        "plan": {
+          "order": true,
+          "waves": null,
+          "criticalPath": null,
+          "weighted": null,
+          "packages": null,
+          "roles": null
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "uncovered-requirement",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "task-cycle",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "open-question",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "contradiction",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "out-of-scope-conflict",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "nfr-as-fr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "risky-no-rollback",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "unconfirmed-assumption",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "api-no-contract",
+            "applied": true,
+            "detected": false
+          }
+        ],
+        "change": null,
+        "context": null,
+        "resume": null,
+        "medianCheckMs": 0.023
+      },
+      "after": {
+        "id": "s1-saas",
+        "title": "New SaaS from business requirements",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": {
+          "score": 100,
+          "readiness": "ready",
+          "findings": 0
+        },
+        "plan": {
+          "order": true,
+          "waves": 3,
+          "criticalPath": 5,
+          "weighted": true,
+          "packages": 3,
+          "roles": 6
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "uncovered-requirement",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "task-cycle",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "open-question",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "contradiction",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "out-of-scope-conflict",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "nfr-as-fr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "risky-no-rollback",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "unconfirmed-assumption",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "api-no-contract",
+            "applied": true,
+            "detected": true
+          }
+        ],
+        "change": null,
+        "context": {
+          "meanPackageBytes": 1282,
+          "specBytes": 2324,
+          "ratio": 0.55
+        },
+        "resume": null,
+        "medianCheckMs": 0.09
+      }
+    },
+    {
+      "before": {
+        "id": "s2-feature",
+        "title": "Feature in an existing React/Node.js codebase",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": null,
+        "plan": {
+          "order": true,
+          "waves": null,
+          "criticalPath": null,
+          "weighted": null,
+          "packages": null,
+          "roles": null
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "uncovered-requirement",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "task-cycle",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "open-question",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "contradiction",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "out-of-scope-conflict",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "nfr-as-fr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "risky-no-rollback",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "unconfirmed-assumption",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "ui-no-states",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "ui-no-design-gate",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "api-no-contract",
+            "applied": true,
+            "detected": false
+          }
+        ],
+        "change": null,
+        "context": null,
+        "resume": null,
+        "medianCheckMs": 0.016
+      },
+      "after": {
+        "id": "s2-feature",
+        "title": "Feature in an existing React/Node.js codebase",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": {
+          "score": 96,
+          "readiness": "ready",
+          "findings": 1
+        },
+        "plan": {
+          "order": true,
+          "waves": 3,
+          "criticalPath": 5,
+          "weighted": true,
+          "packages": 3,
+          "roles": 8
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "uncovered-requirement",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "task-cycle",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "open-question",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "contradiction",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "out-of-scope-conflict",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "nfr-as-fr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "risky-no-rollback",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "unconfirmed-assumption",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "ui-no-states",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "ui-no-design-gate",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "api-no-contract",
+            "applied": true,
+            "detected": true
+          }
+        ],
+        "change": null,
+        "context": {
+          "meanPackageBytes": 1409,
+          "specBytes": 2149,
+          "ratio": 0.66
+        },
+        "resume": null,
+        "medianCheckMs": 0.07
+      }
+    },
+    {
+      "before": {
+        "id": "s3-api-change",
+        "title": "API change affecting several modules",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": null,
+        "plan": {
+          "order": true,
+          "waves": null,
+          "criticalPath": null,
+          "weighted": null,
+          "packages": null,
+          "roles": null
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "contradiction",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "nfr-as-fr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "api-no-contract",
+            "applied": true,
+            "detected": false
+          }
+        ],
+        "change": {
+          "cleanErrors": 0,
+          "defects": [
+            {
+              "id": "added-exists",
+              "applied": true,
+              "detected": false
+            },
+            {
+              "id": "modified-unknown",
+              "applied": true,
+              "detected": false
+            },
+            {
+              "id": "no-compatibility",
+              "applied": true,
+              "detected": false
+            },
+            {
+              "id": "removed-no-migration",
+              "applied": true,
+              "detected": false
+            },
+            {
+              "id": "no-test-plan",
+              "applied": true,
+              "detected": false
+            }
+          ]
+        },
+        "context": null,
+        "resume": null,
+        "medianCheckMs": 0.01
+      },
+      "after": {
+        "id": "s3-api-change",
+        "title": "API change affecting several modules",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": {
+          "score": 92,
+          "readiness": "ready",
+          "findings": 0
+        },
+        "plan": {
+          "order": true,
+          "waves": 2,
+          "criticalPath": 2,
+          "weighted": false,
+          "packages": 2,
+          "roles": 5
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "contradiction",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "nfr-as-fr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "api-no-contract",
+            "applied": true,
+            "detected": true
+          }
+        ],
+        "change": {
+          "cleanErrors": 0,
+          "defects": [
+            {
+              "id": "added-exists",
+              "applied": true,
+              "detected": true
+            },
+            {
+              "id": "modified-unknown",
+              "applied": true,
+              "detected": true
+            },
+            {
+              "id": "no-compatibility",
+              "applied": true,
+              "detected": true
+            },
+            {
+              "id": "removed-no-migration",
+              "applied": true,
+              "detected": true
+            },
+            {
+              "id": "no-test-plan",
+              "applied": true,
+              "detected": true
+            }
+          ]
+        },
+        "context": {
+          "meanPackageBytes": 911,
+          "specBytes": 1110,
+          "ratio": 0.82
+        },
+        "resume": null,
+        "medianCheckMs": 0.039
+      }
+    },
+    {
+      "before": {
+        "id": "s4-refactor",
+        "title": "Refactor without behavior change",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": null,
+        "plan": {
+          "order": true,
+          "waves": null,
+          "criticalPath": null,
+          "weighted": null,
+          "packages": null,
+          "roles": null
+        },
+        "defects": [],
+        "change": {
+          "cleanErrors": 0,
+          "defects": [
+            {
+              "id": "refactor-no-regression-gate",
+              "applied": true,
+              "detected": false
+            },
+            {
+              "id": "no-test-plan",
+              "applied": true,
+              "detected": false
+            }
+          ]
+        },
+        "context": null,
+        "resume": null,
+        "medianCheckMs": 0.011
+      },
+      "after": {
+        "id": "s4-refactor",
+        "title": "Refactor without behavior change",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": {
+          "score": 92,
+          "readiness": "ready",
+          "findings": 0
+        },
+        "plan": {
+          "order": true,
+          "waves": 2,
+          "criticalPath": 2,
+          "weighted": false,
+          "packages": 2,
+          "roles": 5
+        },
+        "defects": [],
+        "change": {
+          "cleanErrors": 0,
+          "defects": [
+            {
+              "id": "refactor-no-regression-gate",
+              "applied": true,
+              "detected": true
+            },
+            {
+              "id": "no-test-plan",
+              "applied": true,
+              "detected": true
+            }
+          ]
+        },
+        "context": {
+          "meanPackageBytes": 911,
+          "specBytes": 1110,
+          "ratio": 0.82
+        },
+        "resume": null,
+        "medianCheckMs": 0.044
+      }
+    },
+    {
+      "before": {
+        "id": "s5-complex",
+        "title": "Complex business management system",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": null,
+        "plan": {
+          "order": true,
+          "waves": null,
+          "criticalPath": null,
+          "weighted": null,
+          "packages": null,
+          "roles": null
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "uncovered-requirement",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "task-cycle",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "open-question",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "contradiction",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "out-of-scope-conflict",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "nfr-as-fr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "risky-no-rollback",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "unconfirmed-assumption",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "api-no-contract",
+            "applied": true,
+            "detected": false
+          }
+        ],
+        "change": null,
+        "context": null,
+        "resume": null,
+        "medianCheckMs": 0.026
+      },
+      "after": {
+        "id": "s5-complex",
+        "title": "Complex business management system",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": {
+          "score": 95,
+          "readiness": "ready",
+          "findings": 4
+        },
+        "plan": {
+          "order": true,
+          "waves": 5,
+          "criticalPath": 10,
+          "weighted": true,
+          "packages": 7,
+          "roles": 8
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "uncovered-requirement",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "task-cycle",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "open-question",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "contradiction",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "out-of-scope-conflict",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "nfr-as-fr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "risky-no-rollback",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "unconfirmed-assumption",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "api-no-contract",
+            "applied": true,
+            "detected": false
+          }
+        ],
+        "change": null,
+        "context": {
+          "meanPackageBytes": 1202,
+          "specBytes": 3597,
+          "ratio": 0.33
+        },
+        "resume": null,
+        "medianCheckMs": 0.155
+      }
+    },
+    {
+      "before": {
+        "id": "s6-ui-permission",
+        "title": "Feature with UX/UI, permissions and workflow",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": null,
+        "plan": {
+          "order": true,
+          "waves": null,
+          "criticalPath": null,
+          "weighted": null,
+          "packages": null,
+          "roles": null
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "uncovered-requirement",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "task-cycle",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "open-question",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "contradiction",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "out-of-scope-conflict",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "nfr-as-fr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "risky-no-rollback",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "unconfirmed-assumption",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "ui-no-states",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "ui-no-design-gate",
+            "applied": true,
+            "detected": false
+          }
+        ],
+        "change": null,
+        "context": null,
+        "resume": null,
+        "medianCheckMs": 0.018
+      },
+      "after": {
+        "id": "s6-ui-permission",
+        "title": "Feature with UX/UI, permissions and workflow",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": {
+          "score": 91,
+          "readiness": "ready",
+          "findings": 5
+        },
+        "plan": {
+          "order": true,
+          "waves": 3,
+          "criticalPath": 5,
+          "weighted": true,
+          "packages": 4,
+          "roles": 7
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "uncovered-requirement",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "task-cycle",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "open-question",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "contradiction",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "out-of-scope-conflict",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "nfr-as-fr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "risky-no-rollback",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "unconfirmed-assumption",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "ui-no-states",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "ui-no-design-gate",
+            "applied": true,
+            "detected": true
+          }
+        ],
+        "change": null,
+        "context": {
+          "meanPackageBytes": 1476,
+          "specBytes": 2821,
+          "ratio": 0.52
+        },
+        "resume": null,
+        "medianCheckMs": 0.077
+      }
+    },
+    {
+      "before": {
+        "id": "s7-long-task",
+        "title": "Long task with checkpoint and resume",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": null,
+        "plan": {
+          "order": true,
+          "waves": null,
+          "criticalPath": null,
+          "weighted": null,
+          "packages": null,
+          "roles": null
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "uncovered-requirement",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "task-cycle",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "risky-no-rollback",
+            "applied": true,
+            "detected": false
+          }
+        ],
+        "change": null,
+        "context": null,
+        "resume": null,
+        "medianCheckMs": 0.013
+      },
+      "after": {
+        "id": "s7-long-task",
+        "title": "Long task with checkpoint and resume",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": {
+          "score": 100,
+          "readiness": "ready",
+          "findings": 0
+        },
+        "plan": {
+          "order": true,
+          "waves": 4,
+          "criticalPath": 8,
+          "weighted": true,
+          "packages": 3,
+          "roles": 4
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "uncovered-requirement",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "task-cycle",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "risky-no-rollback",
+            "applied": true,
+            "detected": true
+          }
+        ],
+        "change": null,
+        "context": {
+          "meanPackageBytes": 783,
+          "specBytes": 2001,
+          "ratio": 0.39
+        },
+        "resume": {
+          "correct": 5,
+          "total": 5
+        },
+        "medianCheckMs": 0.076
+      }
+    },
+    {
+      "before": {
+        "id": "s8-multi-agent",
+        "title": "Several agents on dependent tasks",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": null,
+        "plan": {
+          "order": true,
+          "waves": null,
+          "criticalPath": null,
+          "weighted": null,
+          "packages": null,
+          "roles": null
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "uncovered-requirement",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "task-cycle",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "open-question",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "contradiction",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "out-of-scope-conflict",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "nfr-as-fr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "risky-no-rollback",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "ui-no-design-gate",
+            "applied": true,
+            "detected": false
+          },
+          {
+            "id": "api-no-contract",
+            "applied": true,
+            "detected": false
+          }
+        ],
+        "change": null,
+        "context": null,
+        "resume": null,
+        "medianCheckMs": 0.02
+      },
+      "after": {
+        "id": "s8-multi-agent",
+        "title": "Several agents on dependent tasks",
+        "lockable": true,
+        "errorsOnClean": 0,
+        "readiness": {
+          "score": 100,
+          "readiness": "ready",
+          "findings": 0
+        },
+        "plan": {
+          "order": true,
+          "waves": 3,
+          "criticalPath": 5,
+          "weighted": true,
+          "packages": 4,
+          "roles": 9
+        },
+        "defects": [
+          {
+            "id": "untested-scenario",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "uncovered-requirement",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "task-cycle",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "open-question",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "vague-nfr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "contradiction",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "out-of-scope-conflict",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "nfr-as-fr",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "risky-no-rollback",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "ui-no-design-gate",
+            "applied": true,
+            "detected": true
+          },
+          {
+            "id": "api-no-contract",
+            "applied": true,
+            "detected": true
+          }
+        ],
+        "change": null,
+        "context": {
+          "meanPackageBytes": 942,
+          "specBytes": 2681,
+          "ratio": 0.35
+        },
+        "resume": null,
+        "medianCheckMs": 0.088
+      }
+    }
+  ]
+}

@@ -26,8 +26,15 @@ export interface GateEntryConfig {
   artifact?: string;
   /** Regression gates: the branch or ref the work starts from (default: origin/HEAD, main, master). */
   base?: string;
-  /** gate.no-regression: test ids allowed to stop passing (renamed or deleted on purpose); `*` is a wildcard. */
+  /**
+   * gate.no-regression: test ids allowed to stop passing (renamed or deleted on purpose); gate.contract-compat:
+   * breaking changes a person accepted (`<file>#<rule>@<where>`). `*` is a wildcard.
+   */
   allow?: string[];
+  /** gate.contract-compat: contract files to compare, besides those the locked specs name. */
+  files?: string[];
+  /** gate.runtime-journey: the address the journeys run against (and that `command` serves). */
+  url?: string;
 }
 
 export interface GateConfig {
@@ -96,7 +103,7 @@ export function resolveCommand(definition: GateDefinition, facts: ProjectFacts, 
   const script = facts.nodePackageManager ? definition.scripts.find((name) => facts.scripts[name] !== undefined) : undefined;
   if (script && facts.nodePackageManager) return { command: scriptCommand(facts.nodePackageManager, script), source: 'script', timeoutMs, scriptBody: facts.scripts[script]! };
   if (definition.check === 'secret-scan') return { command: 'git diff HEAD --no-color --unified=0', source: 'built-in', timeoutMs };
-  if (definition.check === 'design-system') return { command: 'git ls-files --cached --others --exclude-standard -z', source: 'built-in', timeoutMs };
+  if (definition.check === 'design-system' || definition.check === 'design-slop') return { command: 'git ls-files --cached --others --exclude-standard -z', source: 'built-in', timeoutMs };
   if (definition.check === 'design-render') return { command: FIND_BROWSER, source: 'built-in', timeoutMs };
   if (definition.check === 'dependency-audit') {
     if (facts.lockfiles.includes('package-lock.json')) return { command: 'npm audit --json', source: 'built-in', timeoutMs };
@@ -151,8 +158,10 @@ export function validateGateConfig(value: unknown): { config: GateConfig; proble
           (item.timeoutMs === undefined || (Number.isInteger(item.timeoutMs) && (item.timeoutMs as number) > 0)) &&
           (item.artifact === undefined || typeof item.artifact === 'string') &&
           (item.base === undefined || (typeof item.base === 'string' && GIT_REF.test(item.base))) &&
-          (item.allow === undefined || (Array.isArray(item.allow) && item.allow.every((entry) => typeof entry === 'string' && entry !== '')));
-        if (!ok) problems.push(`gates["${id}"]: command must be a non-empty string, timeoutMs a positive integer, artifact a path, base a git ref, allow a list of test ids`);
+          (item.allow === undefined || (Array.isArray(item.allow) && item.allow.every((entry) => typeof entry === 'string' && entry !== ''))) &&
+          (item.files === undefined || (Array.isArray(item.files) && item.files.every((entry) => typeof entry === 'string' && entry !== ''))) &&
+          (item.url === undefined || (typeof item.url === 'string' && /^https?:\/\/[^\s]+$/i.test(item.url)));
+        if (!ok) problems.push(`gates["${id}"]: command must be a non-empty string, timeoutMs a positive integer, artifact a path, base a git ref, allow a list of ids, files a list of paths, url an http(s) address`);
         else config.gates[id] = item;
       }
     }

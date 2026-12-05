@@ -55,6 +55,12 @@ function generateAgents(context: GenerationContext): void {
   for (const agent of context.list('Agent')) {
     const body = context.body(agent);
     if (body === null) continue;
+    if (context.fromPack(agent)) {
+      // A Codex agent file cannot limit tools: the agent would get every tool of the session.
+      context.warn('W_PACK_AGENT_SKIPPED', 'Pack agent not written for Codex: Codex agent files cannot limit tools', agent.id);
+      context.record(agent, 'unsupported', [], 'Codex agent files cannot limit tools');
+      continue;
+    }
     const path = `.codex/agents/${slugOf(agent)}.toml`;
     const definition = { name: slugOf(agent), description: agent.aliasOf ? agent.purpose : agent.description, developer_instructions: body };
     context.write(path, `${toToml(definition)}\n`, agent);

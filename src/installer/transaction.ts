@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { listProjectDirectory, makeProjectDirectories, readProjectEntry, readProjectFile, removeEmptyProjectDirectory, removeProjectFile, writeProjectFile } from '../shared/project-fs';
+import { compareCodeUnits } from '../shared/compare';
 import { safeProjectPath } from '../shared/project-path';
 import { sha256, STATE_DIR } from './manifest';
 
@@ -20,6 +21,8 @@ export interface Journal {
   startedAt: string;
   created: JournalEntry[];
   modified: JournalEntry[];
+  /** Files this transaction deleted, with the hash of their content and a backup (optional in older journals). */
+  deleted?: JournalEntry[];
   createdDirs: string[];
 }
 
@@ -62,12 +65,19 @@ export function saveJournal(root: string, journal: Journal): void {
   writeProjectFile(root, file, `${JSON.stringify(journal, null, 2)}\n`, journal.id, { createParents: true });
 }
 
+/** Sort key of a journal name: its time, then its counter (`txn-<time>-1` comes after `txn-<time>`). */
+const journalOrder = (name: string): [string, number] => {
+  const match = /^(.*?Z)(?:-(\d+))?\.json$/.exec(name);
+  return match ? [match[1]!, Number(match[2] ?? 0)] : [name, 0];
+};
+
 /** Journal file names, newest first. */
 export function journalNames(root: string): string[] {
   return listProjectDirectory(root, TRANSACTIONS_DIR)
     .filter((name) => name.endsWith('.json'))
-    .sort()
-    .reverse();
+    .map((name) => ({ name, order: journalOrder(name) }))
+    .sort((a, b) => compareCodeUnits(b.order[0], a.order[0]) || b.order[1] - a.order[1])
+    .map(({ name }) => name);
 }
 
 function isEntry(value: unknown): value is JournalEntry {
@@ -78,12 +88,14 @@ function isEntry(value: unknown): value is JournalEntry {
 function isJournal(value: unknown, id: string): value is Journal {
   const journal = value as Journal | null;
   if (typeof journal !== 'object' || journal === null || journal.id !== id || !TRANSACTION_ID.test(id) || !STATUSES.includes(journal.status)) return false;
-  const { created, modified, createdDirs } = journal as { created: unknown; modified: unknown; createdDirs: unknown };
+  const { created, modified, deleted, createdDirs } = journal as { created: unknown; modified: unknown; deleted?: unknown; createdDirs: unknown };
+  const backedUp = (entry: unknown) => isEntry(entry) && entry.backup === backupOf(id, entry.path);
   return (
     Array.isArray(created) &&
     created.every(isEntry) &&
     Array.isArray(modified) &&
-    modified.every((entry) => isEntry(entry) && entry.backup === backupOf(id, entry.path)) &&
+    modified.every(backedUp) &&
+    (deleted === undefined || (Array.isArray(deleted) && deleted.every(backedUp))) &&
     Array.isArray(createdDirs) &&
     createdDirs.every((dir) => typeof dir === 'string')
   );
@@ -138,7 +150,7 @@ function currentHash(root: string, path: string): string | null {
 /** Throws, before anything is touched, when an entry of a journal is not a path in the project. */
 function checkEntries(root: string, journal: Journal) {
   assertWritable(root, journal.id, []);
-  for (const { path, backup } of journal.modified) {
+  for (const { path, backup } of [...journal.modified, ...(journal.deleted ?? [])]) {
     safeProjectPath(root, path);
     safeProjectPath(root, `${STATE_DIR}/${backup!}`);
   }
@@ -146,29 +158,82 @@ function checkEntries(root: string, journal: Journal) {
 }
 
 /**
- * Undoes a journal: restores backups, deletes created files and empty created directories.
- * Without `force`, refuses when a file was changed after the transaction wrote it.
+ * Undoes a journal: restores backups (of modified and deleted files), deletes created files and empty
+ * created directories. Without `force`, refuses when a file was changed after the transaction wrote it,
+ * or a deleted file was written again.
  */
 export function restoreJournal(root: string, journal: Journal, force: boolean): { restored: string[]; removed: string[] } {
   checkEntries(root, journal);
+  const deleted = journal.deleted ?? [];
   if (!force) {
-    const changed = [...journal.created, ...journal.modified].filter((entry) => {
-      const hash = currentHash(root, entry.path);
-      return hash !== null && hash !== entry.sha256;
-    });
+    const changed = [
+      ...[...journal.created, ...journal.modified].filter((entry) => {
+        const hash = currentHash(root, entry.path);
+        return hash !== null && hash !== entry.sha256;
+      }),
+      ...deleted.filter((entry) => currentHash(root, entry.path) !== null),
+    ];
     if (changed.length > 0) {
       throw new Error(
         `${changed.map((entry) => entry.path).join(', ')} modified after the transaction ${journal.id}; roll back with force to discard those changes`,
       );
     }
   }
-  const restored = journal.modified.map(({ path, backup }) => {
+  const restore = ({ path, backup }: JournalEntry) => {
     const saved = readProjectEntry(root, `${STATE_DIR}/${backup!}`);
     if (!saved) throw new Error(`Cannot restore ${path}: its backup ${STATE_DIR}/${backup!} is missing`);
-    writeProjectFile(root, path, saved.content, journal.id, { mode: saved.mode });
+    writeProjectFile(root, path, saved.content, journal.id, { mode: saved.mode, createParents: true });
     return path;
-  });
+  };
+  const restored = journal.modified.map(restore);
   const removed = journal.created.map(({ path }) => path).filter((path) => removeProjectFile(root, path));
   for (const dir of [...journal.createdDirs].reverse()) removeEmptyProjectDirectory(root, dir);
+  restored.push(...deleted.map(restore));
   return { restored, removed };
+}
+
+/** A file this transaction writes (content) or deletes (null). */
+export interface FileChange {
+  path: string;
+  content: string | null;
+}
+
+/**
+ * Runs file changes as one journaled transaction: write-ahead journal, a backup of every existing file
+ * before it changes or is deleted, atomic writes with verification. Any failure undoes the whole
+ * transaction. `rollback` undoes a committed one.
+ */
+export function runTransaction(root: string, transactionId: string, op: string, changes: readonly FileChange[], startedAt: Date): Journal {
+  const journal: Journal = { id: transactionId, op, status: 'pending', startedAt: startedAt.toISOString(), created: [], modified: [], deleted: [], createdDirs: [] };
+  saveJournal(root, journal);
+  try {
+    for (const { path, content } of changes) {
+      const exists = readProjectFile(root, path) !== null;
+      if (content === null) {
+        if (!exists) continue;
+        journal.deleted!.push({ path, sha256: currentHash(root, path)!, backup: backupFile(root, transactionId, path) });
+        saveJournal(root, journal);
+        removeProjectFile(root, path);
+        continue;
+      }
+      const entry = { path, sha256: sha256(content) };
+      if (exists) journal.modified.push({ ...entry, backup: backupFile(root, transactionId, path) });
+      else {
+        journal.createdDirs.push(...ensureParentDirs(root, path));
+        journal.created.push(entry);
+      }
+      saveJournal(root, journal);
+      atomicWrite(root, path, content, transactionId);
+    }
+  } catch (error) {
+    restoreJournal(root, journal, true);
+    saveJournal(root, { ...journal, status: 'rolled-back' });
+    throw new Error(`Transaction failed and was rolled back (${transactionId}): ${(error as Error).message}`);
+  }
+  for (const { path } of journal.deleted!) {
+    for (let dir = dirname(path); dir !== '.' && removeEmptyProjectDirectory(root, dir); dir = dirname(dir));
+  }
+  const committed: Journal = { ...journal, status: 'committed' };
+  saveJournal(root, committed);
+  return committed;
 }

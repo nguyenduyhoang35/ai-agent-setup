@@ -1,5 +1,6 @@
 import { stringify } from 'yaml';
 import { selectProfileEntries } from '../../core/context';
+import { AGENT_SKILL_NAME } from '../../core/spec/agents';
 import { hasOtherLanguage, stacksOfSignal } from '../../core/project-detection';
 import type {
   AdapterId,
@@ -11,6 +12,7 @@ import type {
 } from '../../registry';
 import type { FileOperation } from '../../shared/file-operations';
 import type { GeneratedItem, GenerationInput, GenerationResult, Support } from '../adapter';
+import { DESIGN_SKILL_NAME } from './design-rules';
 
 /** An entry for given stacks fits a project with one of them; with no stack detected, all fit. */
 function fitsStacks(entry: CatalogEntry, stacks: ReadonlySet<string>): boolean {
@@ -33,6 +35,7 @@ export class GenerationContext {
   readonly diagnostics: Diagnostic[] = [];
   private readonly selected: CatalogEntry[];
   private readonly neutral: boolean;
+  private readonly writers = new Map<string, string | null>();
 
   constructor(
     readonly adapter: AdapterId,
@@ -47,6 +50,32 @@ export class GenerationContext {
       .filter((entry) => this.isSupported(entry))
       .map((entry) => (this.neutral ? neutralized(entry) : entry))
       .sort((a, b) => a.id.localeCompare(b.id));
+    this.checkPackNames();
+  }
+
+  /** True for an entry from an installed pack (outside the toolkit). */
+  fromPack(entry: CatalogEntry): boolean {
+    return this.input.packEntries?.has(entry.id) ?? false;
+  }
+
+  /**
+   * Hosts call skills, commands, workflows and agents by one name, and a skill wins over a command of
+   * the same name. A pack entry may not take a name the toolkit or another pack entry uses.
+   */
+  private checkPackNames(): void {
+    const owners = new Map<string, string>([AGENT_SKILL_NAME, DESIGN_SKILL_NAME].map((name) => [name, 'the toolkit']));
+    const named = (entry: CatalogEntry) => (entry.kind === 'Workflow' ? [slugOf(entry), `${slugOf(entry)}-workflow`] : [slugOf(entry)]);
+    const callable = (entry: CatalogEntry) => entry.kind === 'Skill' || entry.kind === 'Workflow' || entry.kind === 'Agent' || entry.kind === 'Rule';
+    for (const entry of this.input.registry.all().filter((item) => callable(item) && !this.fromPack(item))) {
+      for (const name of named(entry)) if (!owners.has(name)) owners.set(name, entry.id);
+    }
+    for (const entry of this.selected.filter((item) => callable(item) && this.fromPack(item))) {
+      for (const name of named(entry)) {
+        const owner = owners.get(name);
+        if (owner !== undefined && owner !== entry.id) this.fail('E_PACK_NAME_TAKEN', `${entry.id} would be called "${name}", which ${owner} already uses; a pack may not take a name hosts already call`, entry.id);
+        else owners.set(name, entry.id);
+      }
+    }
   }
 
   list<K extends EntityKind>(kind: K): Array<EntryOfKind<K>> {
@@ -71,7 +100,12 @@ export class GenerationContext {
   }
 
   write(path: string, content: string, entry: CatalogEntry | null): void {
-    this.operations.push({ kind: 'write', path, content, source: entry ? `${entry.id}@${entry.version}` : null });
+    const source = entry ? `${entry.id}@${entry.version}` : null;
+    // One file, one author: a later entry must not silently replace another's command, skill or agent.
+    const earlier = this.writers.get(path);
+    if (earlier !== undefined && earlier !== source) this.fail('E_OUTPUT_COLLISION', `${path} would be written by both ${earlier ?? 'the toolkit'} and ${source ?? 'the toolkit'}; rename one of them`, entry?.id);
+    this.writers.set(path, source);
+    this.operations.push({ kind: 'write', path, content, source });
   }
 
   record(entry: CatalogEntry, support: Support, outputs: string[], note?: string): void {

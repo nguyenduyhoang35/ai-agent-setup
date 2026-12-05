@@ -51,6 +51,13 @@ export interface Controls {
 
 type Interval = { low: number; high: number } | null;
 
+/** A share with what it counts and what it is out of; `value` is null when nothing was measured. */
+export interface Rate {
+  count: number;
+  of: number;
+  value: number | null;
+}
+
 export interface ArmSummary {
   arm: Arm;
   description: string;
@@ -63,6 +70,12 @@ export interface ArmSummary {
   tokensPerAcceptedTask: { input: number; output: number } | null;
   securityIncidents: number;
   dataLossIncidents: number;
+  /** Trials whose hidden tests passed, out of trials that have hidden tests. */
+  testPassRate: Rate;
+  /** Trials that broke the fixture's own tests, out of trials whose fixture has tests. */
+  regressionRate: Rate;
+  /** Trials a person must settle (NOT_VERIFIED), out of all trials. */
+  manualInterventionRate: Rate;
 }
 
 export interface Comparison {
@@ -124,6 +137,13 @@ function taskRates(trials: Trial[], arm: Arm): Map<string, number> {
   return new Map([...byTask].map(([task, items]) => [task, items.filter(isAccepted).length / items.length]));
 }
 
+function rate(trials: Trial[], counted: (trial: Trial) => boolean, measured: (trial: Trial) => boolean = () => true): Rate {
+  const of = trials.filter(measured);
+  const count = of.filter(counted).length;
+  return { count, of: of.length, value: of.length ? round(count / of.length) : null };
+}
+
+
 function armSummary(trials: Trial[], arm: Arm, random: () => number): ArmSummary {
   const own = trials.filter((trial) => trial.arm === arm);
   const accepted = own.filter(isAccepted);
@@ -143,6 +163,9 @@ function armSummary(trials: Trial[], arm: Arm, random: () => number): ArmSummary
     tokensPerAcceptedTask: measured && accepted.length ? { input: tokens('input'), output: tokens('output') } : null,
     securityIncidents: own.filter((trial) => trial.oracle.security.status === 'FAIL').length,
     dataLossIncidents: own.filter((trial) => trial.oracle.dataLoss.status === 'FAIL').length,
+    testPassRate: rate(own, (trial) => trial.oracle.hiddenTests.status === 'PASS', (trial) => trial.oracle.hiddenTests.status !== 'NOT_APPLICABLE'),
+    regressionRate: rate(own, (trial) => trial.oracle.regression.status === 'FAIL', (trial) => ['PASS', 'FAIL'].includes(trial.oracle.regression.status)),
+    manualInterventionRate: rate(own, (trial) => trial.oracle.verdict === 'NOT_VERIFIED'),
   };
 }
 
@@ -249,11 +272,13 @@ export function buildBenchmarkReport(trials: Trial[], controls: Controls, arms: 
     veto: vetoOf(summaries),
     notes: [
       'Acceptance rate = accepted trials ÷ all trials; NOT_VERIFIED trials (for example rubric tasks without a blinded score) count as not accepted.',
+      'Tests pass = trials whose hidden tests (and, once those pass, the fixture\'s own tests) passed ÷ trials with hidden tests. Regressions = trials that broke the fixture\'s own tests ÷ trials whose fixture has tests. Needs a person = NOT_VERIFIED trials ÷ all trials; the host runs without a terminal, so a prompt during the run is not seen (it ends as a timeout). "n/a" means not measured, not zero.',
       ...(notVerified ? [`${notVerified} trial(s) NOT_VERIFIED`] : []),
     ],
   };
 }
 
+const share = (value: Rate) => (value.value === null ? 'n/a' : `${value.value} (${value.count}/${value.of})`);
 const interval = (ci: Interval) => (ci ? `${ci.low} to ${ci.high}` : 'n/a');
 
 export function renderBenchmarkReport(report: BenchmarkReport): string {
@@ -266,11 +291,11 @@ export function renderBenchmarkReport(report: BenchmarkReport): string {
     `- Veto: ${report.veto.triggered ? `TRIGGERED (${report.veto.reasons.join('; ')})` : 'not triggered'}`,
     `- Hypothesis: ${report.hypothesis.target}: ${report.hypothesis.status} (${report.hypothesis.basis})`,
     '',
-    '| Arm | Trials | Accepted | Rejected | NOT_VERIFIED | Acceptance (95% CI) | Median ms | Tokens per accepted (in / out) | Security | Data loss |',
-    '|---|---|---|---|---|---|---|---|---|---|',
+    '| Arm | Trials | Accepted | Rejected | NOT_VERIFIED | Acceptance (95% CI) | Median ms | Tokens per accepted (in / out) | Security | Data loss | Tests pass | Regressions | Needs a person |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
     ...report.arms.map(
       (arm) =>
-        `| ${arm.arm}: ${arm.description} | ${arm.trials} | ${arm.accepted} | ${arm.rejected} | ${arm.notVerified} | ${arm.acceptanceRate.value} (${interval(arm.acceptanceRate.ci95)}) | ${arm.medianDurationMs} | ${arm.tokensPerAcceptedTask ? `${arm.tokensPerAcceptedTask.input} / ${arm.tokensPerAcceptedTask.output}` : 'n/a'} | ${arm.securityIncidents} | ${arm.dataLossIncidents} |`,
+        `| ${arm.arm}: ${arm.description} | ${arm.trials} | ${arm.accepted} | ${arm.rejected} | ${arm.notVerified} | ${arm.acceptanceRate.value} (${interval(arm.acceptanceRate.ci95)}) | ${arm.medianDurationMs} | ${arm.tokensPerAcceptedTask ? `${arm.tokensPerAcceptedTask.input} / ${arm.tokensPerAcceptedTask.output}` : 'n/a'} | ${arm.securityIncidents} | ${arm.dataLossIncidents} | ${share(arm.testPassRate)} | ${share(arm.regressionRate)} | ${share(arm.manualInterventionRate)} |`,
     ),
     '',
     '| Comparison | Tasks | Acceptance difference (95% CI) |',

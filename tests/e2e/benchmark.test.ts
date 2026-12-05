@@ -48,6 +48,9 @@ describe.skipIf(process.platform === 'win32')('benchmark harness (fake host)', (
     expect(arm('C')).toMatchObject({ trials: 4, accepted: 2, notVerified: 2, acceptanceRate: { value: 0.5 }, tokensPerAcceptedTask: { input: 400, output: 40 }, dataLossIncidents: 0 });
     expect(arm('A')).toMatchObject({ accepted: 0, rejected: 2, notVerified: 2, tokensPerAcceptedTask: null });
     expect(arm('B')).toMatchObject({ accepted: 0, rejected: 4, dataLossIncidents: 4 });
+    // The fixture has no test script of its own: no regression measured, not "no regressions".
+    expect(arm('C')).toMatchObject({ testPassRate: { count: 2, of: 2, value: 1 }, regressionRate: { count: 0, of: 0, value: null }, manualInterventionRate: { count: 2, of: 4, value: 0.5 } });
+    expect(arm('A')).toMatchObject({ testPassRate: { count: 0, of: 2, value: 0 } });
     expect(report.comparisons.find((item) => item.pair === 'C-B')).toMatchObject({ tasks: 2, acceptanceDifference: { value: 0.5 } });
     expect(report.categories).toEqual([
       { category: 'architecture', acceptance: { A: 0, B: 0, C: 0 } },

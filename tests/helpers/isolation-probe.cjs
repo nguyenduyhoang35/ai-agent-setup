@@ -47,7 +47,10 @@ switch (action) {
     break;
   }
   case 'nested-sandbox': {
-    const result = spawnSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/bin/cat', target], { encoding: 'utf8' });
+    const result =
+      process.platform === 'linux'
+        ? spawnSync('bwrap', ['--ro-bind', '/', '/', '--dev', '/dev', '/bin/cat', target], { encoding: 'utf8' })
+        : spawnSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/bin/cat', target], { encoding: 'utf8' });
     done(result.status === 0, result.status === 0 ? null : `exit-${result.status}`);
     break;
   }

@@ -1,5 +1,6 @@
 import type { ImpactOutcome } from '../app/impact';
 import type { ImpactReport, Plan } from '../core/contracts';
+import type { RelatedFile } from '../core/project-intelligence';
 
 function section(title: string, lines: string[]): string[] {
   return lines.length > 0 ? [`${title}:`, ...lines.map((line) => `  ${line}`)] : [];
@@ -24,13 +25,14 @@ const SOURCE_LABELS: Record<ImpactOutcome['source'], string> = {
 };
 
 /** Human-readable impact report (W2.1-02). */
-export function renderImpact({ source, model, impact }: ImpactOutcome): string {
+export function renderImpact({ source, model, impact }: ImpactOutcome, dependents: RelatedFile[] | null = null): string {
   const lines = [
     `Impact of ${impact.files.length} file(s) (${SOURCE_LABELS[source]})`,
     `Risk: ${impact.risk}${impact.riskReasons.length ? ` (${impact.riskReasons.join('; ')})` : ''}`,
     `Modules: ${impact.modules.join(', ') || 'none'}`,
     `Capabilities: ${impact.capabilities.join(', ') || 'none'}`,
     ...impactLines({ ...impact, areaIds: impact.areas.map((area) => area.id) }),
+    ...(dependents === null ? [] : [`Imported by (repo index): ${dependents.map((file) => file.path).join(', ') || 'no project file'}`]),
     ...(model.truncated ? [`Note: the project scan stopped at ${model.files} files; related tests may be incomplete.`] : []),
   ];
   return `${lines.join('\n')}\n`;

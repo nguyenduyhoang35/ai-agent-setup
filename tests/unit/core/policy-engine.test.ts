@@ -189,6 +189,48 @@ describe('PolicyEngine — run approvals belong to the user (ADR-009)', () => {
   });
 });
 
+describe('PolicyEngine — catalog packs are decided by the user (P4)', () => {
+  it.each([
+    'npx create-ai-agent-setup pack add git+https://example.invalid/pack.git --by agent',
+    'node bin/cli.js pack update team-pack --by agent',
+    'npx ai-agent-setup pack approve team-pack --by agent',
+    'npx create-ai-agent-setup --project . pack remove team-pack',
+  ])('should ask before an agent runs "%s"', (text) => {
+    expect(engine.evaluate(command(text))).toMatchObject({ effect: 'ask', matches: [expect.objectContaining({ ruleId: 'project.pack-change' })] });
+  });
+
+  it('should let the agent list, verify and search packs', () => {
+    for (const text of ['npx create-ai-agent-setup pack list', 'npx create-ai-agent-setup pack verify --json', 'npx create-ai-agent-setup pack search company api']) expect(engine.evaluate(command(text)).effect).toBe('allow');
+  });
+
+  it.each([
+    "(sleep 3; printf 'team-pack\\n') | script -q /dev/null node bin/cli.js pack --by agent --project . approve team-pack",
+    'A=approve; npx create-ai-agent-setup pack $A team-pack --by agent',
+    'node dist/cli/main.js pack approve team-pack --by agent',
+    'npx create-ai-agent-setup pack list; npx create-ai-agent-setup pack $(echo approve) team-pack',
+  ])('should ask when options, variables or a second command hide the action: "%s"', (text) => {
+    expect(engine.evaluate(command(text))).toMatchObject({ effect: 'ask', matches: expect.arrayContaining([expect.objectContaining({ ruleId: 'project.pack-change' })]) as unknown });
+  });
+
+  it('should ask before an agent rolls back a transaction, which can restore a removed pack', () => {
+    expect(engine.evaluate(command('npx create-ai-agent-setup rollback .'))).toMatchObject({ effect: 'ask', matches: [expect.objectContaining({ ruleId: 'project.rollback' })] });
+  });
+});
+
+describe('PolicyEngine — host configuration decides what agents may run', () => {
+  const write = (path: string): PolicyAction => ({ type: 'write', path, content: '{}' });
+
+  it.each(['.claude/settings.json', '.claude/settings.local.json', '.claude/hooks/ai-agent-setup/policies.json', '.codex/config.toml', '.codex/hooks.json', '.mcp.json', '.git/hooks/pre-commit', '.git/config'])('should ask before an agent writes %s', (path) => {
+    expect(engine.evaluate(write(path))).toMatchObject({ effect: 'ask', matches: [expect.objectContaining({ ruleId: 'safety.host-config-write' })] });
+  });
+
+  it('should ask before a shell command writes those files, and leave other files alone', () => {
+    for (const text of ['echo "{}" > .claude/settings.json', 'tee .git/hooks/pre-commit < hook.sh', 'cp evil.json .codex/hooks.json']) expect(engine.evaluate(command(text)).effect).toBe('ask');
+    expect(engine.evaluate(write('src/settings.json')).effect).toBe('allow');
+    expect(engine.evaluate(command('cat .git/config')).effect).toBe('allow');
+  });
+});
+
 describe('PolicyEngine — runtime state is written by the toolkit only (docs/v2/08 §9.2)', () => {
   const write = (path: string): PolicyAction => ({ type: 'write', path, content: '{}' });
 

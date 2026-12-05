@@ -53,7 +53,7 @@ function formatErrors(errors: ErrorObject[]): string[] {
     const location = error.instancePath || '/';
     const detail =
       error.keyword === 'unevaluatedProperties' || error.keyword === 'additionalProperties'
-        ? `unknown property "${String(Object.values(error.params)[0])}"`
+        ? `unknown property ${JSON.stringify(String(Object.values(error.params)[0]))}`
         : error.message ?? error.keyword;
     return `${location}: ${detail}`;
   });

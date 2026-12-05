@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { MAX_QUESTIONS, type Spec, type SpecLock, type SpecProblem, type SpecTask } from './model';
 
+const SAFE_PATH = /^(?!\/)(?![A-Za-z]:)(?!.*\\)(?!.*(^|\/)\.\.(\/|$))[^\0]+$/;
+
 const GIVEN_WHEN_THEN = /\bgiven\b[\s\S]*\bwhen\b[\s\S]*\bthen\b/i;
 
 export const specDigest = (text: string): string => createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex');
@@ -87,6 +89,21 @@ export function orderTasks(tasks: SpecTask[]): { ordered: SpecTask[]; cycle: str
   return { ordered, cycle: [] };
 }
 
+/** Assumptions, decisions, risks and contracts (spec-lock/v2 sections): unique ids, known risks, paths inside the project. */
+function noteProblems(spec: Spec): SpecProblem[] {
+  const problems: SpecProblem[] = [];
+  const ids = [...(spec.assumptions ?? []), ...(spec.decisions ?? []), ...(spec.risks ?? []), ...(spec.contracts ?? [])].map((item) => item.id);
+  for (const id of new Set(duplicates(ids))) problems.push(error('E_SPEC_DUPLICATE', id, `${id} is used more than once`));
+  const risks = new Set((spec.risks ?? []).map((risk) => risk.id));
+  for (const task of spec.tasks) {
+    for (const ref of (task.risk ?? []).filter((item) => /^R-\d{3}$/.test(item) && !risks.has(item))) problems.push(error('E_SPEC_UNKNOWN_REF', task.id, `${task.id} names risk ${ref}, which is not in Risks`));
+  }
+  for (const path of [...(spec.contracts ?? []).map((contract) => contract.path), ...(spec.decisions ?? []).flatMap((note) => (note.adr ? [note.adr] : []))]) {
+    if (!SAFE_PATH.test(path)) problems.push(error('E_SPEC_PATH', path, `${path} must be a path inside the project`));
+  }
+  return problems;
+}
+
 /** Everything that stops the spec from being locked (errors) or from passing later (warnings). */
 export function specProblems(spec: Spec, context: LockContext): SpecProblem[] {
   const cycle = orderTasks(spec.tasks).cycle;
@@ -95,16 +112,20 @@ export function specProblems(spec: Spec, context: LockContext): SpecProblem[] {
     ...questionProblems(spec),
     ...taskProblems(spec, context),
     ...coverageProblems(spec),
+    ...noteProblems(spec),
     ...(cycle.length ? [error('E_SPEC_CYCLE', cycle.join(', '), `tasks depend on each other in a cycle: ${cycle.join(' → ')}`)] : []),
   ];
 }
 
+/** What a v2 lock records beyond the spec itself. */
+export type LockExtras = Pick<SpecLock, 'constitutionSha256' | 'analysis' | 'roles' | 'change'>;
+
 /** The lock, or the errors that prevent it. Warnings are returned with the lock. */
-export function lockSpec(spec: Spec, text: string, context: LockContext, now: Date, planId: string | null = null): { lock: SpecLock | null; problems: SpecProblem[] } {
+export function lockSpec(spec: Spec, text: string, context: LockContext, now: Date, planId: string | null = null, extras: LockExtras = {}): { lock: SpecLock | null; problems: SpecProblem[] } {
   const problems = specProblems(spec, context);
   if (problems.some((problem) => problem.severity === 'error')) return { lock: null, problems };
   const lock: SpecLock = {
-    schemaVersion: 'spec-lock/v1',
+    schemaVersion: 'spec-lock/v2',
     id: spec.id,
     title: spec.title,
     specSha256: specDigest(text),
@@ -114,6 +135,20 @@ export function lockSpec(spec: Spec, text: string, context: LockContext, now: Da
     tasks: orderTasks(spec.tasks).ordered,
     outOfScope: spec.outOfScope,
     planId,
+    ...(spec.scope ? { scope: spec.scope } : {}),
+    ...(spec.assumptions ? { assumptions: spec.assumptions } : {}),
+    ...(spec.decisions ? { decisions: spec.decisions } : {}),
+    ...(spec.risks ? { risks: spec.risks } : {}),
+    ...(spec.contracts ? { contracts: spec.contracts } : {}),
+    ...extras,
   };
   return { lock, problems };
+}
+
+/** A lock as read from disk: v1 and v2 are accepted (v1 has none of the v2 fields); anything else is null. */
+export function readLockJson(value: unknown, id: string): SpecLock | null {
+  const lock = value as Partial<SpecLock> | null;
+  const known = lock?.schemaVersion === 'spec-lock/v1' || lock?.schemaVersion === 'spec-lock/v2';
+  const valid = known && lock.id === id && typeof lock.specSha256 === 'string' && Array.isArray(lock.requirements) && Array.isArray(lock.tasks);
+  return valid ? (lock as SpecLock) : null;
 }

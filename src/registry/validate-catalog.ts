@@ -26,9 +26,26 @@ function isKnownKind(kind: unknown): kind is EntityKind {
   return typeof kind === 'string' && (ENTITY_KINDS as readonly string[]).includes(kind);
 }
 
-/** Loads, schema-validates and semantically checks a catalog directory (docs/v2/05 §6.1). */
-export function validateCatalog(catalogDir: string): ValidationReport {
-  const { raw, diagnostics } = loadCatalogFiles(catalogDir);
+/** An installed pack's directory, read after the catalog; its schemas and policies are never used. */
+export interface CatalogOverlay {
+  pack: string;
+  dir: string;
+}
+
+/**
+ * Loads, schema-validates and semantically checks a catalog directory (docs/v2/05 §6.1), with the
+ * entries of installed packs. Checks run over the whole set, so a pack entry that reuses an id or
+ * points at a missing entry is an error like any other.
+ */
+export function validateCatalog(catalogDir: string, overlays: readonly CatalogOverlay[] = []): ValidationReport {
+  const base = loadCatalogFiles(catalogDir);
+  const diagnostics = [...base.diagnostics];
+  const raw: Array<(typeof base.raw)[number] & { pack?: string }> = [...base.raw];
+  for (const overlay of overlays) {
+    const loadedPack = loadCatalogFiles(overlay.dir);
+    diagnostics.push(...loadedPack.diagnostics);
+    raw.push(...loadedPack.raw.map((item) => ({ ...item, pack: overlay.pack })));
+  }
   const schemas = new SchemaValidator(join(catalogDir, 'schemas'));
   const loaded: LoadedEntry[] = [];
 
@@ -46,7 +63,7 @@ export function validateCatalog(catalogDir: string): ValidationReport {
       );
       continue;
     }
-    loaded.push({ entry: item.value as unknown as CatalogEntry, file: item.file, directoryKind: item.directoryKind });
+    loaded.push({ entry: item.value as unknown as CatalogEntry, file: item.file, directoryKind: item.directoryKind, ...(item.pack ? { pack: item.pack } : {}) });
   }
 
   const byId = new Map<string, CatalogEntry>();

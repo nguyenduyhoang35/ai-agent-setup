@@ -1,5 +1,5 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
 import { delimiter, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { inboxEvent, prepareIsolatedLaunch } from '../../src/app/isolation';
 import { approveRun, createRun, deliverRun, loadRun, reportRun } from '../../src/app/runs';
 import type { NetworkPolicy } from '../../src/core/isolation';
+import { bwrapPath } from '../../src/isolation/bubblewrap';
 import { SANDBOX_EXEC } from '../../src/isolation/seatbelt';
 import { writeTree } from '../helpers/fs-tree';
 import { PLAN_ID, projectWithPlan } from '../helpers/run-project';
@@ -23,6 +24,10 @@ const PROBE = join(REPO_ROOT, 'tests', 'helpers', 'isolation-probe.cjs');
 const CLI = join(REPO_ROOT, 'bin', 'cli.js');
 const run = promisify(execFile);
 const onMac = process.platform === 'darwin' && existsSync(SANDBOX_EXEC);
+/** Linux with bubblewrap installed: the tests run (and fail if the sandbox does not hold), never skip silently on a broken probe. */
+const onLinux = process.platform === 'linux' && bwrapPath() !== null;
+const sandbox = onMac || onLinux;
+const PROVIDER = onLinux ? 'linux-bubblewrap' : 'macos-seatbelt';
 
 interface ProbeResult {
   ok: boolean;
@@ -53,6 +58,11 @@ async function unsandboxed(action: string, ...args: string[]): Promise<ProbeResu
 
 const denied = expect.objectContaining({ ok: false }) as unknown;
 const allowed = expect.objectContaining({ ok: true }) as unknown;
+/**
+ * Seatbelt refuses to list a closed directory; under bubblewrap it is absent or an empty tmpfs.
+ * Either way no name inside it leaks.
+ */
+const hiddenDirectory = (onLinux ? expect.toSatisfy((result: ProbeResult) => !result.ok || result.detail === 0) : denied) as unknown;
 
 function alive(pid: number): boolean {
   try {
@@ -63,6 +73,23 @@ function alive(pid: number): boolean {
   }
 }
 
+/**
+ * Whether a process the sandbox reported by pid still runs. Under bubblewrap the pid is the one in the
+ * sandbox's pid namespace, so the host looks for a process whose innermost NSpid is that number.
+ */
+function sandboxAlive(pid: number): boolean {
+  if (!onLinux) return alive(pid);
+  return readdirSync('/proc').some((entry) => {
+    if (!/^\d+$/.test(entry)) return false;
+    try {
+      const nspid = /^NSpid:\s+(.+)$/m.exec(readFileSync(`/proc/${entry}/status`, 'utf8'))?.[1]?.trim().split(/\s+/) ?? [];
+      return nspid.length > 1 && Number(nspid.at(-1)) === pid;
+    } catch {
+      return false;
+    }
+  });
+}
+
 async function waitFor(check: () => boolean, ms = 10_000): Promise<boolean> {
   for (let waited = 0; waited < ms; waited += 100) {
     if (check()) return true;
@@ -71,7 +98,7 @@ async function waitFor(check: () => boolean, ms = 10_000): Promise<boolean> {
   return check();
 }
 
-describe.runIf(onMac)('runtime isolation: macOS Seatbelt (real kernel sandbox)', () => {
+describe.runIf(sandbox)(`runtime isolation: ${PROVIDER} (real kernel sandbox)`, () => {
   beforeAll(() => {
     workspace = writeTree({ 'src/app.js': 'console.log("app")', '.ai-agent-setup/runs/r1/events.jsonl': '{"type":"RUN_STARTED"}\n', '.ai-agent-setup/integrity.json': '{}' }, 'iso-workspace-');
     fakeHome = writeTree({ '.ssh/id_rsa': 'FAKE-SSH-PRIVATE-KEY', '.aws/credentials': '[default]\naws_secret_access_key=FAKE', '.config/gcloud/credentials.db': 'FAKE', 'notes.txt': 'private notes' }, 'iso-home-');
@@ -83,7 +110,7 @@ describe.runIf(onMac)('runtime isolation: macOS Seatbelt (real kernel sandbox)',
   it('1. should deny reading the integrity (HMAC) key directory', async () => {
     expect(await unsandboxed('read', keyFile)).toEqual(allowed);
     expect(await sandboxed('read', keyFile)).toEqual(denied);
-    expect(await sandboxed('list', process.env.AI_AGENT_SETUP_KEY_DIR!)).toEqual(denied);
+    expect(await sandboxed('list', process.env.AI_AGENT_SETUP_KEY_DIR!)).toEqual(hiddenDirectory);
   });
 
   it('2. should deny reading an SSH key in the home directory', async () => {
@@ -104,7 +131,7 @@ describe.runIf(onMac)('runtime isolation: macOS Seatbelt (real kernel sandbox)',
       expect(await unsandboxed('read', file)).toEqual(allowed);
       expect(await sandboxed('read', file)).toEqual(denied);
     }
-    expect(await sandboxed('list', fakeHome)).toEqual(denied);
+    expect(await sandboxed('list', fakeHome)).toEqual(hiddenDirectory);
   });
 
   it('5. should deny writing outside the workspace, and allow writing inside it', async () => {
@@ -115,8 +142,12 @@ describe.runIf(onMac)('runtime isolation: macOS Seatbelt (real kernel sandbox)',
     }
   });
 
-  it('6. should deny running a program the agent dropped in the temporary area', async () => {
+  it.runIf(onMac)('6. should deny running a program the agent dropped in the temporary area', async () => {
     expect(await sandboxed('exec-scratch')).toEqual(denied);
+  });
+
+  it.runIf(onLinux)('6. known difference: bubblewrap cannot deny running a program dropped in the scratch area (it stays inside the sandbox)', async () => {
+    expect(await sandboxed('exec-scratch')).toEqual(allowed);
   });
 
   it('7. should keep children inside the sandbox and refuse a nested, wider sandbox', async () => {
@@ -197,7 +228,7 @@ describe.runIf(onMac)('runtime isolation: macOS Seatbelt (real kernel sandbox)',
 });
 
 /** Tests 9 and 12 through the real delivery lifecycle: fake host → sandbox → inbox → signed events. */
-describe.runIf(onMac)('runtime isolation: delivery lifecycle under restricted', () => {
+describe.runIf(sandbox)(`runtime isolation: delivery lifecycle under restricted (${PROVIDER})`, () => {
   const originalPath = process.env.PATH;
   let pidFile: string;
 
@@ -242,7 +273,7 @@ describe.runIf(onMac)('runtime isolation: delivery lifecycle under restricted', 
     const { root, runId } = approved();
     const delivery = await deliver(root, runId, 'success');
 
-    expect(delivery).toMatchObject({ status: 'DELIVERED', isolation: { requested: 'restricted', applied: 'restricted', provider: 'macos-seatbelt', network: 'deny-all', refused: [] } });
+    expect(delivery).toMatchObject({ status: 'DELIVERED', isolation: { requested: 'restricted', applied: 'restricted', provider: PROVIDER, network: 'deny-all', refused: [] } });
     expect(delivery.isolation!.notEnforced.map((item) => item.control)).toContain('identity-separation');
     const { state } = loadRun(root, runId);
     // Each step reported done by the agent, through the inbox, signed by the orchestrator; not verified yet.
@@ -257,7 +288,7 @@ describe.runIf(onMac)('runtime isolation: delivery lifecycle under restricted', 
     const first = loadRun(root, runId).plan.steps[0]!.id;
 
     expect(loadRun(root, runId).state.steps[first]).toMatchObject({ pendingApproval: expect.objectContaining({ reason: 'needs a database migration' }) as unknown });
-    expect(readFileSync(join(root, delivery.transcript!), 'utf8')).toContain('direct write: EPERM');
+    expect(readFileSync(join(root, delivery.transcript!), 'utf8')).toMatch(/direct write: (EPERM|EROFS)/);
     expect(readFileSync(join(root, '.ai-agent-setup', 'runs', runId, 'events.jsonl'), 'utf8')).not.toContain('APPROVAL_RESOLVED');
     expect(reportRun(root, runId).result).toMatchObject({ integrity: { status: 'VERIFIED' } });
   }, 60_000);
@@ -266,14 +297,14 @@ describe.runIf(onMac)('runtime isolation: delivery lifecycle under restricted', 
     const { root, runId } = approved();
     await deliver(root, runId, 'leave-behind');
     const pid = Number(readFileSync(pidFile, 'utf8'));
-    expect(await waitFor(() => !alive(pid))).toBe(true);
+    expect(await waitFor(() => !sandboxAlive(pid))).toBe(true);
   }, 60_000);
 
   it('12. should leave no process behind after a timeout', async () => {
     const { root, runId } = approved();
     expect(await deliver(root, runId, 'leave-behind', { hang: true, timeoutMs: 2000 })).toMatchObject({ status: 'NOT_VERIFIED' });
     const pid = Number(readFileSync(pidFile, 'utf8'));
-    expect(await waitFor(() => !alive(pid))).toBe(true);
+    expect(await waitFor(() => !sandboxAlive(pid))).toBe(true);
   }, 60_000);
 
   it('12. should leave no process behind after a cancellation', async () => {
@@ -282,7 +313,7 @@ describe.runIf(onMac)('runtime isolation: delivery lifecycle under restricted', 
     setTimeout(() => controller.abort(), 2000);
     expect(await deliver(root, runId, 'leave-behind', { hang: true, signal: controller.signal })).toMatchObject({ status: 'CANCELLED' });
     const pid = Number(readFileSync(pidFile, 'utf8'));
-    expect(await waitFor(() => !alive(pid))).toBe(true);
+    expect(await waitFor(() => !sandboxAlive(pid))).toBe(true);
   }, 60_000);
 
   it('12. should leave no process behind after Ctrl-C in run deliver', async () => {
@@ -296,7 +327,7 @@ describe.runIf(onMac)('runtime isolation: delivery lifecycle under restricted', 
     child.kill('SIGINT');
     expect(await new Promise<number | null>((resolveExit) => child.on('close', resolveExit))).toBe(2);
     const pid = Number(readFileSync(pidFile, 'utf8'));
-    expect(await waitFor(() => !alive(pid))).toBe(true);
+    expect(await waitFor(() => !sandboxAlive(pid))).toBe(true);
   }, 60_000);
 
   it('12. known gap: a double fork that drops its environment can outlive the run, but stays inside the sandbox', async () => {
@@ -309,6 +340,11 @@ describe.runIf(onMac)('runtime isolation: delivery lifecycle under restricted', 
       // Without a pid file the survivor never started: the tree was stopped first (the good case).
       if (!(await waitFor(() => existsSync(pidFile), 3000))) return;
       const pid = Number(readFileSync(pidFile, 'utf8'));
+      // Linux: the pid namespace ends with the sandbox, so nothing survives the run.
+      if (onLinux) {
+        expect(await waitFor(() => !sandboxAlive(pid))).toBe(true);
+        return;
+      }
       // Recorded as FAIL for test 12b in docs/v2/12 (ADR-017): when it escapes tracking, it must stay confined.
       if (alive(pid)) {
         expect(await waitFor(() => existsSync(`${pidFile}.read`))).toBe(true);

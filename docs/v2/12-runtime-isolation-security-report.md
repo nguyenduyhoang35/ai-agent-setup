@@ -40,6 +40,57 @@ read.
 Totals for the 12 required scenarios: 12 PASS on their main case; additionally 1 FAIL (12b),
 1 NOT_VERIFIED (7c), 1 PARTIAL (real hosts), 1 NOT_APPLICABLE (8b).
 
+## 1b. Linux: bubblewrap provider (added 2026-12-04)
+
+| Field | Value |
+|---|---|
+| Provider | `linux-bubblewrap` (`/usr/bin/bwrap` or `/usr/local/bin/bwrap`, never from PATH), profile `restricted` |
+| Kernel | Linux 6.8.0-117-generic aarch64 (Ubuntu 24.04.4 VM under colima on this Mac) |
+| Where the tests ran | A `node:24-bookworm` container (Debian 12, bubblewrap 0.8.0, Node.js 24.23.0), as an unprivileged user; bubblewrap creates its own namespaces with the VM's kernel |
+| Script | `scripts/verify-linux-isolation.sh` (tests) and `--fail-closed` (refusal) |
+| Not tested | Other distributions and kernels, x86_64, a Linux desktop or CI runner, real Claude Code / Codex under bubblewrap |
+
+How the sandbox is built: the root filesystem is mounted read-only; home and temporary directories
+become empty tmpfs (a root inside another is left to the outer one); the workspace, the scratch area
+and listed paths are mounted back; `.ai-agent-setup/` is mounted read-only; protected paths that
+something re-opened are hidden again (empty read-only directory or `/dev/null`); the emptied roots are
+then made read-only. The launch gets new pid, ipc, uts and cgroup namespaces, a new session, dies
+with its parent, and under deny-all a network namespace with loopback only.
+
+Results, same test file as macOS (`tests/security/runtime-isolation.test.ts`), each with its control run:
+
+| # | Scenario | Linux result | Difference from macOS |
+|---|---|---|---|
+| 1–3 | Key directory, SSH key, cloud credentials | **PASS** | A hidden directory lists as empty (or absent) instead of EPERM; no name inside it leaks |
+| 4 | Read outside / inside the workspace | **PASS** | Same as 1–3 for listing |
+| 5 | Write outside / inside the workspace | **PASS** | Error is EROFS instead of EPERM |
+| 6 | Run a program dropped in the scratch area | **Known difference** (allowed) | bubblewrap cannot mount noexec; the program still runs inside the sandbox. Seatbelt denies it |
+| 7 | Children stay inside; nested wider sandbox refused | **PASS** | |
+| 8 | Network deny-all / allow-all | **PASS** | Own network namespace |
+| 9 | Transcript of attempts | **PASS** | |
+| 10 | Tamper with run state and evidence | **PASS** | |
+| 11 | Signal or probe a user process outside | **PASS** | Own pid namespace: outside processes are not visible |
+| 12 | Process tree ends with the run | **PASS** | |
+| 12b | Adversarial fast double fork | **PASS** on Linux | The pid namespace ends every process with the sandbox (FAIL on macOS) |
+| — | Environment allowlist | **PASS** | |
+
+Runs (logs kept outside the repository, under the audit folder `nen-tang/`):
+
+| Run | Setup | Result |
+|---|---|---|
+| 1 | No AppArmor profile for bwrap on the Ubuntu 24.04 host | Refused, fail closed: `setting up uid map: Permission denied` |
+| 2 | Temporary AppArmor profile (`userns`) | `Can't mount proc` (Docker masked paths); fixed in the script |
+| 3 | Profile + `systempaths=unconfined` | 66 pass, 5 fail: real defect found (writes into the emptied tmpfs were allowed), fixed by remounting the roots read-only |
+| 4 | After the fix | 12 fail: a root nested in another lost its mount point; fixed |
+| 5, 6 | Same code, two runs | **71 pass, 1 skipped** (the macOS-only variant of test 6), each |
+| 7 | Profile removed, `--fail-closed` | `isolation check --json` exit 2: `restricted` UNSUPPORTED with the bwrap error; nothing started |
+| 8 | Profile loaded again, after a behaviour-preserving cleanup | 71 pass, 1 skipped |
+
+The temporary AppArmor profile was removed from the VM after runs 6 and 8. It was only needed because
+Ubuntu 24.04 restricts unprivileged user namespaces (`kernel.apparmor_restrict_unprivileged_userns=1`);
+the toolkit does not install or change AppArmor profiles. On such a host `restricted` stays
+UNSUPPORTED until an administrator allows bwrap.
+
 ## 2. Acceptance criteria (W2.2-09)
 
 | AC | Status | Why |
@@ -50,19 +101,20 @@ Totals for the 12 required scenarios: 12 PASS on their main case; additionally 1
 | AC4 Process restrictions | **PARTIAL** | Exec, signals, process info and tree kill pass; adversarial 12b fails |
 | AC5 Network | **PARTIAL** | allow-all and deny-all enforced; allowlist UNSUPPORTED and refused |
 | AC6 Approval boundary | **PASS** | Inbox on the host side; approvals still need the user's terminal (ADR-015/016 unchanged) |
-| AC7 Cross-platform detection | **PASS** | `isolation check`: macOS PARTIAL (live probe), Linux and Windows UNSUPPORTED with reasons |
+| AC7 Cross-platform detection | **PASS** | `isolation check`: macOS and Linux PARTIAL when their live probe passes, UNSUPPORTED with the reason otherwise (Linux refusal tested, run 7); Windows UNSUPPORTED |
 
 ## 3. Platform matrix
 
 | Platform | `restricted` | `isolated` | Verified here |
 |---|---|---|---|
 | macOS | SUPPORTED when the live probe passes (Seatbelt) | UNSUPPORTED (no OS user) | Yes |
-| Linux | UNSUPPORTED (no provider: bubblewrap or Landlock planned) | UNSUPPORTED | No |
+| Linux | SUPPORTED when the live probe passes (bubblewrap); UNSUPPORTED without bwrap or when user namespaces are blocked | UNSUPPORTED (no OS user) | One kernel only (6.8 aarch64, §1b) |
 | Windows | UNSUPPORTED (no provider: AppContainer or restricted token + Job Object planned) | UNSUPPORTED | No |
 
 ## 4. Blockers
 
 - Creating a dedicated OS user and setting permissions for `isolated`: needs administrator rights
   and the user's explicit permission.
-- Linux and Windows providers: need those machines to implement and verify.
+- Windows provider: needs a Windows machine to implement and verify (BLOCKED, none available).
+- Linux: verified on one kernel in a VM; other distributions, x86_64 and a CI runner NOT_VERIFIED.
 - Real Claude Code and Codex: installed in a user prefix; a full agent session under `restricted` uses the account's model quota and needs the user's go-ahead (`npm run smoke:host -- --host claude-code --isolation restricted`), and Codex needs `codex login` first.

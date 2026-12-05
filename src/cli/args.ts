@@ -1,4 +1,4 @@
-export const COMMANDS = ['create', 'setup', 'update', 'diff', 'doctor', 'rollback', 'catalog', 'plan', 'explain', 'impact', 'gates', 'run', 'isolation', 'report', 'spec', 'design'] as const;
+export const COMMANDS = ['create', 'setup', 'update', 'diff', 'doctor', 'rollback', 'catalog', 'plan', 'explain', 'impact', 'gates', 'run', 'isolation', 'report', 'spec', 'design', 'memory', 'handoff', 'hosts', 'pack', 'explore', 'repo'] as const;
 export type Command = (typeof COMMANDS)[number] | 'help' | 'version';
 
 const INFO_WORDS: readonly string[] = ['help', 'version'];
@@ -54,9 +54,22 @@ const VALUE_FLAGS: Record<string, string> = {
   '--stack': 'stack',
   '--product': 'product',
   '--locale': 'locale',
+  '--tag': 'tag',
+  '--limit': 'limit',
+  '--kind': 'kind',
+  '--statement': 'statement',
+  '--scope': 'scope',
+  '--to': 'to',
+  '--status': 'status',
+  '--grant': 'grant',
+  '--digest': 'digest',
+  '--from': 'from',
+  '--pack': 'pack',
+  '--depth': 'depth',
 };
 
 const SWITCHES: Record<string, string> = {
+  '--mermaid': 'mermaid',
   '-y': 'yes',
   '--yes': 'yes',
   '-c': 'codegraph',
@@ -74,6 +87,7 @@ const SWITCHES: Record<string, string> = {
   '--decline': 'decline',
   '--kpi': 'kpi',
   '--all': 'all',
+  '--from-existing': 'from-existing',
 };
 
 export interface ParsedArgs {

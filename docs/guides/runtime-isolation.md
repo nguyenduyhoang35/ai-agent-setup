@@ -56,7 +56,7 @@ not. The same report is stored as signed evidence of the run (variable names onl
 | Platform | `restricted` | `isolated` |
 |---|---|---|
 | macOS | Supported (verified on macOS 26.2) | Not available |
-| Linux | Not available yet | Not available |
+| Linux | Supported with bubblewrap when unprivileged user namespaces are allowed (verified on one kernel, 6.8 aarch64) | Not available |
 | Windows | Not available yet | Not available |
 
 ## Known limits
@@ -66,3 +66,10 @@ writable; no domain allowlist; a deliberately escaping process (fast double fork
 environment) can outlive the run but stays sandboxed; Apple marks `sandbox-exec` as deprecated (the
 toolkit probes it before every run); real Claude Code and Codex under the sandbox are not verified
 yet, and Codex's own sandbox cannot start inside another sandbox.
+
+On Linux: install bubblewrap (`apt install bubblewrap`). Ubuntu 24.04 and later restrict
+unprivileged user namespaces with AppArmor; there `isolation check` reports `restricted` UNSUPPORTED
+with the bwrap error until an administrator allows bwrap. Do not lower the restriction for the whole
+system to get past it; ask the administrator. Differences from macOS: a hidden directory looks empty
+instead of refusing; a program the agent writes into the workspace or scratch area can run (inside
+the sandbox); no seccomp filter.

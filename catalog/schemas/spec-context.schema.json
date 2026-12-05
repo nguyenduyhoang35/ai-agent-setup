@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-agent-setup:contracts:v1:spec-context",
+  "title": "Spec task context package",
+  "description": "The minimal context `spec context` builds for one task, trimmed to a byte budget, with the digest of the inputs it was built from (stale when they change).",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "spec",
+    "task",
+    "inputsSha256",
+    "budgetBytes",
+    "bytes",
+    "items",
+    "dropped",
+    "gates",
+    "agent"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "spec-context/v1"
+    },
+    "spec": {
+      "$ref": "urn:ai-agent-setup:catalog:v1:envelope#/$defs/slug"
+    },
+    "task": {
+      "type": "string",
+      "pattern": "^T-\\d{3}$"
+    },
+    "inputsSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "budgetBytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "task",
+              "requirement",
+              "scenario",
+              "nfr",
+              "principle",
+              "decision",
+              "memory",
+              "assumption",
+              "risk",
+              "contract",
+              "role",
+              "file",
+              "related",
+              "out-of-scope"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "dropped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "task",
+              "requirement",
+              "scenario",
+              "nfr",
+              "principle",
+              "decision",
+              "assumption",
+              "risk",
+              "contract",
+              "role",
+              "file",
+              "memory",
+              "related",
+              "out-of-scope"
+            ]
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "gates": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "agent": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

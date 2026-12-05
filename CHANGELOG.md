@@ -7,6 +7,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Catalog packs (preview): `pack add|update|remove|list|verify|search` installs agents, skills, rules,
+  workflows, capabilities and domains from a directory, a git repository (exact commit recorded) or a
+  registry index (digest checked). The preview names the entries every session will read. A person
+  confirms each install and removal at a terminal, and
+  agents are asked before they run `pack add|update|approve|remove`. The pack is copied without
+  following links before it is checked. Packs may not contain code, links, special files, `.git`,
+  control characters (also written as YAML escapes), invisible or direction-changing characters,
+  `` !`command` `` or ```` ```! ```` blocks, the toolkit's section marker, tools, profiles or policies.
+  They may not ask for more than `fs.read`/`fs.write` without a grant, and their agents must list their
+  tools; pack agents are not written for Codex, whose agent files cannot limit tools. An entry that
+  would write a file another entry writes is refused (`E_OUTPUT_COLLISION`), and so is one that takes a
+  toolkit name (`E_PACK_NAME_TAKEN`). The digest is locked in `.ai-agent-setup/packs.lock.json`. Each
+  install is also approved on this machine with a key that is not in the project, so a lock and pack
+  copied in by someone else are not used until a person runs `pack approve`, and `pack update` does not
+  take the source or grants of an unapproved lock. Every setup checks both. `rollback` undoes pack
+  changes but never restores an approval. See docs/guides/packs.md.
+- Repository intelligence (preview): `repo index|status|map|related` builds the import graph of
+  JavaScript/TypeScript, Python, Go, Java and Kotlin sources. The index lives in an ignored file, and later
+  runs read only the files that changed. It shows modules, their dependencies and cycles, and the files a
+  change reaches. `impact` lists the files that import a change, and `spec context` carries the files one
+  import away from a task. See docs/guides/repo-intelligence.md.
+- `explore`: search the catalog and installed packs, preview an entry, and see what a profile installs
+  before setup.
+- Host capability matrix (preview): `hosts list|show|check` gives, for Claude Code, Codex, Cursor,
+  Windsurf, GitHub Copilot, Gemini CLI, OpenCode and Cline, what the toolkit supports (native,
+  emulated or UNSUPPORTED with a fallback) and how each claim is known (observed on the host, generated
+  and tested, or documentation only). Only Claude Code is verified end to end. See docs/guides/hosts.md.
+- `spec agents --host` and `design export --agent` also write rules for GitHub Copilot
+  (`.github/instructions/`), OpenCode (`.opencode/skills/`) and Cline (`.clinerules/`) when named; Gemini
+  CLI is reported as UNSUPPORTED with its fallback. The default four hosts get the same bytes as before.
+- `gate.contract-compat` (preview): compares each OpenAPI, JSON Schema or GraphQL contract (named by a
+  locked spec or in `gates.json`) with its version at the base commit, and fails on a change that can
+  break an existing client. Intended breaking changes are accepted by a person in `gates.json`; protobuf
+  contracts are NOT_VERIFIED.
+- `gate.runtime-journey` (preview): runs the journeys in `.ai-agent-setup/journeys/` in headless Chrome
+  (DevTools protocol over a pipe). It can start the project's server, and fails on a failed step, a
+  console error, an uncaught exception or a failed request, with screenshots as evidence. See
+  docs/guides/runtime-verification.md.
+- Project memory (preview): `memory propose|approve|reject|retire|revise|rollback|list|show|relevant|check`.
+  Anti-patterns, decisions and conventions with evidence. Confidence is derived from verified evidence
+  (signed runs, existing commits). Approval needs a person at a terminal who gives their name. History
+  is append-only, decisions are signed, and only approved, trusted entries reach an agent, as advice
+  in the spec context package. See docs/guides/project-memory.md.
+- `handoff write|show`: where work stands (spec tasks and notes, recent runs, changed files, memory,
+  next steps), written to `.ai-agent-setup/handoff/`.
+- Runtime isolation on Linux: profile `restricted` through bubblewrap (`linux-bubblewrap` provider),
+  with a live probe that refuses when bwrap is missing or user namespaces are blocked. Verified on one
+  kernel (6.8 aarch64); see docs/v2/12 §1b for the differences from macOS.
+- Benchmark reports give, per arm, the test pass rate, the regression rate (the fixture's own tests,
+  now recorded on their own in each trial) and the share of trials a person must settle, each with
+  its count and what it is out of. Not measured shows as `n/a`, not 0.
+
 ### Security
 - `setup`, `update` and `rollback` refuse, before any write, paths and links that lead outside the project
   or into `.git`; run, gate and report artifacts follow the same rule. A rollback journal is checked as a
@@ -18,12 +71,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A file the toolkit replaces keeps its permissions, so a private file merged by `setup` stays private,
   and a file with more than one hard link (its other name may be outside the project) is refused
   instead of being read and copied.
+- The bundled policy asks before an agent runs `rollback` or writes host configuration
+  (`.claude/settings*.json`, `.claude/hooks/`, `.codex/config.toml`, `.codex/hooks*`, `.mcp.json`,
+  `.git/hooks/`, `.git/config`), so an agent cannot change the hooks or settings that check it.
+- CLI output and errors replace control characters with `?`, and the schema validator quotes unknown
+  property names, so a crafted lock, index or argument cannot send terminal escapes.
 - V1 `settings.json` (downloaded by 1.x into every new project) no longer pre-approves every `rm`, `curl`,
   `git`, `node`, `docker`, file change, page fetch or MCP tool, and no longer contains paths of the
   maintainer's machine. Read-only, test and bookkeeping commands stay allowed; deleting, pushing and
   publishing ask first. Existing projects are not changed: see step 4 of the migration guide.
 
 ### Added
+- Spec intelligence (opt-in, [doc 18](docs/v2/18-spec-intelligence.md)), built on Spec Core. Specs
+  may state NFRs, scope, assumptions, decisions, risks, contracts and UI facets.
+  - `spec analyze` scores readiness and finds vague, contradictory or misclassified requirements,
+    unconfirmed assumptions, APIs without a contract and risky tasks without a rollback.
+  - It also prints waves, the critical path, work packages and nine roles mapped to catalog agents.
+  - The lock is `spec-lock/v2`; v1 locks are still read.
+- Three workflows (`spec workflow greenfield|brownfield|change`), with `spec constitution`,
+  `spec discover`, `spec baseline`, `spec impact` and `spec change propose|review|apply|verify|archive`.
+  Change deltas are bound to the base digest, and archiving requires a fresh verification.
+- Per-task context packages within a byte budget (`spec context`), task checkpoints and
+  `spec resume` with stale-context detection.
+- Four new gates:
+  - `gate.spec-quality`;
+  - `gate.spec-contracts`;
+  - `gate.spec-tasks`;
+  - `gate.spec-change`, which checks change locks against an authority copy.
+
+  None of them is in a profile.
+- `spec agents` writes one instruction body for Claude Code, Codex, Cursor and Windsurf. A digest
+  marker shows when a file is outdated or was edited by hand.
+- A deterministic before/after benchmark of 8 scenarios (`tests/benchmark/spec-intelligence`).
 - Regression gates ([docs/v2/17](docs/v2/17-regression-gates.md)), comparing the working tree with
   the base commit it starts from, run in a temporary git worktree:
   - `gate.no-regression`: FAIL when a test that passed on the base now fails, is skipped or no
@@ -33,8 +112,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `gate.coverage-no-drop`: FAIL when a coverage metric drops more than 0.5 points.
 - Per-test report readers: JUnit XML, TRX, Jest/Vitest JSON, RSpec JSON, `go test -json`,
   `cargo test` output, Dart/Flutter JSON; default report commands for every supported stack.
+- Design engineering (preview, [guide](docs/guides/design-engineering.md)), not part of 2.1.2:
+  - knowledge base imported from ui-ux-pro-max-skill (MIT, `b37ebc7`) with file and row for every
+    record, searchable with `design search`; domain (legal/government, dashboard, e-commerce…) and
+    platform (web, iOS, Android, desktop) guidance with sources;
+  - `gate.design-slop`: 22 rules on the source code; P0–P2 fail, P3 is advice; exceptions are marked
+    on the line and stay in the evidence;
+  - `gate.design-render` measures rendered contrast, text and target sizes, labels, alt text and
+    heading order, and compares screenshots with a baseline a person approves (`design baseline`);
+  - `design init --stack` writes Tailwind, shadcn, Ant Design or React Native themes from the tokens;
+    `design extract` and `init --from-existing` keep a project's existing colours and fonts;
+  - `design critique` scores only what the gates measured; any P0–P2 finding is FAIL;
+  - `design export` writes the same design instructions for Claude Code, Codex, Cursor and Windsurf.
+- `THIRD_PARTY_NOTICES.md` in the package.
 
 ### Changed
+- The install journal also records deleted files, with a backup, so `rollback` restores them.
+- Commands piped into a reader that stops early (`| head`) exit quietly instead of printing an EPIPE error.
+- `run deliver --host` with a known host that has no delivery adapter now says UNSUPPORTED and what to
+  do instead, rather than "Unknown host".
 - `npm run build` empties `dist/` first, `npm pack` and `npm publish` build first, and `release:check`
   fails when a published `dist/` file has no source in `src/` (or a source module is not published), so
   output of an earlier build cannot be published.
@@ -66,11 +162,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registered by each workspace.
 
 ### Fixed
+- `spec context`: a package that had to drop a `memory` item to fit its budget did not match its own
+  schema (`spec-context.schema.json` listed `memory` among items but not among dropped items).
+- Browser gates: a browser that exits at start (for example Chromium whose sandbox cannot start under
+  AppArmor on Ubuntu 23.10+) no longer crashes the CLI with an uncaught pipe error. The gate is
+  NOT_VERIFIED and says why; the toolkit still never runs Chrome without its sandbox.
+- `gate.design-render`: its timeout (2 minutes by default) now bounds the whole gate. It used to apply to
+  each of the six browser launches per page, so one page could hold the gate for 12 minutes. When the time
+  is used up, the pages and widths not rendered are named and the gate is NOT_VERIFIED.
 - A fresh install no longer fails its own `gate.security-scan`: two examples in the installed content are
   reworded, and the scan no longer takes an ordinary word after "Basic" for credentials (HTTP Basic
   credentials, the base64 of `user:password`, are still reported).
 - Gates recognise `bun.lock` (and `npm-shrinkwrap.json`) like project detection does, so Bun projects are
   tested with `bun run`, not `npm run`.
+- `update` deletes the host files of a catalog entry that no longer exists (a removed pack, for
+  example). A file someone edited since install is kept and reported as a conflict.
+- `rollback` undid the wrong transaction when two were made in the same second; journals are now ordered
+  by time and then by their counter.
+- The instructions file (`CLAUDE.md`, `AGENTS.md`) lists each workflow and agent description on one
+  line, so a multi-line description cannot start new Markdown in it.
 - `doctor` reports a broken transaction journal (`INVALID_TRANSACTION`) instead of crashing, and
   `rollback` restores the permissions a file had.
 - MCP servers: nine entries named npm packages that were never published (Playwright, Vercel, Linear,

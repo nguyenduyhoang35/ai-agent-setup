@@ -2,14 +2,22 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { createProject } from '../app/create';
-import { runImpact } from '../app/impact';
+import { impactDependents, runImpact } from '../app/impact';
+import { keepApprovalsFrom, PACK_APPROVALS } from '../app/packs';
 import { readPlan, runPlan } from '../app/plan';
 import { runSetup, type SetupOutcome } from '../app/setup';
 import { doctor, MANIFEST_PATH, readManifest, rollback, type ConflictStrategy, type PlannedChange } from '../installer';
 import { ADAPTER_IDS, type AdapterId } from '../registry';
+import { printable } from '../shared/printable';
+import { readProjectFile } from '../shared/project-fs';
 import { oneOf, parseArgs, single, UsageError, type ParsedArgs } from './args';
 import { runCatalogValidate } from './catalog-validate';
 import { commandGates, commandIsolation, commandReport, commandRun } from './run-commands';
+import { commandExplore } from './explore-commands';
+import { commandRepo } from './repo-commands';
+import { commandHosts } from './hosts-commands';
+import { commandPack } from './pack-commands';
+import { commandHandoff, commandMemory } from './memory-commands';
 import { commandDesign, commandSpec } from './spec-commands';
 import { MODES, planOverrides } from './plan-options';
 import { renderImpact, renderPlan } from './plan-output';
@@ -86,8 +94,25 @@ Advanced commands:
   ${BIN} catalog validate [catalog-dir]  Validate a catalog
   ${BIN} spec <action> …                 Spec Core (preview): specify "<request>" --id <id>, clarify <id>
                                          [--answer Q-1=…], check, plan, tasks, verify <id> [--run <run-id>]
-  ${BIN} design <action> …               Design Core (preview): recommend "<brief>", init "<brief>"
-                                         [--product id] [--stack s] [--locale vi], check
+                                         constitution, analyze|roles <id>, discover, baseline, impact,
+                                         context <id> <task>, checkpoint <id> <task> <state>, resume <id>,
+                                         workflow <greenfield|brownfield|change>, agents,
+                                         change propose|review|apply|verify|archive <spec> <change>
+  ${BIN} design <action> …               Design Core (preview): recommend "<brief>", search "<words>",
+                                         extract, init "<brief>" [--product id] [--stack s] [--locale vi]
+                                         [--from-existing], check, critique, baseline, export [--agent …]
+  ${BIN} memory <action> …               Project memory (preview): list, show, relevant --files, check,
+                                         propose --kind --title --statement --scope --evidence, revise,
+                                         approve|reject|retire <id> --by "<name>", rollback <id> --to <v>
+  ${BIN} handoff write|show              Where work stands for the next session (--message "…")
+  ${BIN} hosts list|show <host>|check    What each coding agent host supports, how it is known, and the
+                                         fallback when it is not (read-only; --json)
+  ${BIN} pack add|update|approve|remove|list|verify|search   Catalog packs from a directory, git or a
+                                         registry (preview): checked, pinned by digest, approved by a person
+                                         on each machine
+  ${BIN} explore [words] | show <id> | profile <id>   Search the catalog and installed packs (read-only)
+  ${BIN} repo index|status|map|related <file…>   Import graph of the project (preview): architecture
+                                         map, module cycles, files related to a change (--depth, --mermaid)
 
 Plan options:
       --project <dir>      Project to plan for (default: current directory)
@@ -113,7 +138,7 @@ Run options:
       --decline            approve-step: decline instead of approve
 `;
 
-const ADVANCED_COMMANDS = ['plan', 'explain', 'impact', 'run', 'report', 'isolation', 'catalog', 'spec', 'design'];
+const ADVANCED_COMMANDS = ['plan', 'explain', 'impact', 'run', 'report', 'isolation', 'catalog', 'spec', 'design', 'memory', 'handoff', 'hosts', 'pack', 'explore', 'repo'];
 
 /** Everyday help, plus the advanced commands with --all or when asking about one of them. */
 function helpText(args: ParsedArgs): string {
@@ -236,8 +261,9 @@ function commandPlan(args: ParsedArgs, io: CliIO): number {
 
 function commandImpact(args: ParsedArgs, io: CliIO): number {
   const since = single(args, 'since');
-  const outcome = runImpact({ root: resolve(io.cwd, single(args, 'project') ?? '.'), files: args.positionals, ...(since ? { since } : {}) });
-  io.write(args.switches.has('json') ? `${JSON.stringify(outcome.impact, null, 2)}\n` : renderImpact(outcome));
+  const root = resolve(io.cwd, single(args, 'project') ?? '.');
+  const outcome = runImpact({ root, files: args.positionals, ...(since ? { since } : {}) });
+  io.write(args.switches.has('json') ? `${JSON.stringify(outcome.impact, null, 2)}\n` : renderImpact(outcome, impactDependents(root, outcome.impact)));
   return 0;
 }
 
@@ -257,12 +283,20 @@ function commandDoctor(args: ParsedArgs, io: CliIO): number {
 }
 
 function commandRollback(args: ParsedArgs, io: CliIO): number {
-  const result = rollback(resolve(io.cwd, args.positionals[0] ?? '.'), { force: args.switches.has('force') });
+  const root = resolve(io.cwd, args.positionals[0] ?? '.');
+  const approvals = readProjectFile(root, PACK_APPROVALS)?.toString('utf8') ?? null;
+  const result = rollback(root, { force: args.switches.has('force') });
+  // A pack approval is a person's decision: rollback may withdraw one, never restore one.
+  const withdrawn = keepApprovalsFrom(root, approvals);
   io.write(`Rolled back ${result.transactionId}: restored ${result.restored.length} file(s), removed ${result.removed.length} file(s).\n`);
+  if (withdrawn.length) io.write(`Pack approval(s) not restored: ${withdrawn.join(', ')}. Read the pack, then run pack approve.\n`);
   return 0;
 }
 
-export async function main(argv: readonly string[], io: CliIO): Promise<number> {
+export async function main(argv: readonly string[], terminal: CliIO): Promise<number> {
+  // Output can quote text from outside the toolkit (packs, registries, diffs): no control character
+  // other than tab and newline reaches the terminal, whichever command prints it.
+  const io: CliIO = { ...terminal, write: (text) => terminal.write(printable(text)), error: (text) => terminal.error(printable(text)) };
   try {
     const args = parseArgs(argv);
     switch (args.command) {
@@ -302,6 +336,18 @@ export async function main(argv: readonly string[], io: CliIO): Promise<number> 
         return await commandSpec(args, io);
       case 'design':
         return await commandDesign(args, io);
+      case 'memory':
+        return await commandMemory(args, io);
+      case 'handoff':
+        return commandHandoff(args, io);
+      case 'hosts':
+        return commandHosts(args, io);
+      case 'pack':
+        return await commandPack(args, io);
+      case 'explore':
+        return commandExplore(args, io);
+      case 'repo':
+        return commandRepo(args, io);
       case 'catalog':
         if (args.positionals[0] !== 'validate') throw new UsageError('Usage: catalog validate [catalog-dir]');
         return runCatalogValidate(resolve(io.cwd, args.positionals[1] ?? join(PACKAGE_ROOT, 'catalog')), (line) => io.write(`${line}\n`));
@@ -326,6 +372,11 @@ function terminalAsk(): Ask {
 
 /** Entry point used by bin/cli.js. */
 export function run(argv: readonly string[]): void {
+  // A reader that stops early (`| head`) closes the pipe; that is not an error of the command.
+  process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+    if (error.code === 'EPIPE') process.exit(process.exitCode ?? 0);
+    throw error;
+  });
   const io: CliIO = {
     cwd: process.cwd(),
     write: (text) => process.stdout.write(text),

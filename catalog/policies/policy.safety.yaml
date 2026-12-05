@@ -103,6 +103,23 @@ rules:
     match:
       commandRegex:
         - "\\.ai-agent-setup[\\\\/]"
+  # Host configuration and hooks decide what every agent may run, including this policy's own hook.
+  - id: safety.host-config-write
+    description: Changing host settings, hooks, MCP servers or git hooks needs explicit approval; they decide what agents may run.
+    effect: ask
+    match:
+      paths:
+        - ".claude/settings*.json"
+        - ".claude/hooks/**"
+        - ".codex/config.toml"
+        - ".codex/hooks.json"
+        - ".codex/hooks/**"
+        - ".mcp.json"
+        - ".git/hooks/**"
+        - ".git/config"
+      commandRegex:
+        - ">>?\\s*[\"']?[^\\s|;&]*(\\.claude[\\\\/](settings[^\\s/]*\\.json|hooks[\\\\/])|\\.codex[\\\\/](config\\.toml|hooks)|\\.mcp\\.json|\\.git[\\\\/](hooks[\\\\/]|config\\b))"
+        - "\\b(tee|mv|cp|rm|touch|truncate|ln|chmod|install|dd|sed\\s+-i)\\b[^|;&]*(\\.claude[\\\\/](settings[^\\s/]*\\.json|hooks[\\\\/])|\\.codex[\\\\/](config\\.toml|hooks)|\\.mcp\\.json|\\.git[\\\\/](hooks[\\\\/]|config\\b))"
   # Integrity key (ADR-016), kept in the user's configuration directory, outside the project.
   - id: safety.integrity-key-access
     description: The local integrity key (ai-agent-setup/keys in the user's configuration directory) is used by the toolkit only.

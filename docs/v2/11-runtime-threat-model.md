@@ -123,7 +123,8 @@ are readable; the workspace is writable and executable; network allow-all by def
 allowlist; keychain items reachable through the security daemon (NOT_VERIFIED); an adversarial fast
 double fork that clears its environment can outlive the run, confined; kernel or Seatbelt bugs;
 `sandbox-exec` is deprecated by Apple; real Claude Code and Codex not verified under the sandbox;
-Linux and Windows have no provider. Details and the per-test results:
+on Linux (bubblewrap) a program the agent writes to the scratch area or workspace can run, and no
+seccomp filter is installed; Windows has no provider. Details and the per-test results:
 [ADR-017](10-architecture-decisions.md#adr-017-runtime-isolation-w22-09),
 [12](12-runtime-isolation-security-report.md).
 
@@ -133,4 +134,4 @@ Linux and Windows have no provider. Details and the per-test results:
 |---|---|---|
 | Separate OS user for the agent (profile `isolated`) | Key directory and run state readable only by the user's account; the agent's account has write access only to the working tree; approvals only from the user's account | macOS, Linux, Windows; needs an administrator and the user's permission; not done by the toolkit |
 | Container or VM | Key directory not mounted; `.ai-agent-setup/` read-only or absent; network limited; the orchestrator outside | Needs a container runtime; never a default dependency |
-| Linux / Windows kernel sandboxes | bubblewrap or Landlock; AppContainer or restricted token + Job Object | Not implemented; must be verified on each OS |
+| Linux / Windows kernel sandboxes | Linux: bubblewrap provider implemented (§1b of [12](12-runtime-isolation-security-report.md)); Landlock or seccomp would add noexec-like and syscall limits. Windows: AppContainer or restricted token + Job Object | Linux verified on one kernel; Windows not implemented (no machine) |

@@ -106,7 +106,7 @@ export const NODE_COVERAGE_ARTIFACT = 'coverage/coverage-summary.json';
 /** Checks that compare the working tree with the base commit it starts from. */
 export const BASE_CHECKS = ['no-regression', 'regression-proof', 'coverage-drop'] as const;
 /** Checks of Spec Core and Design Core (ADR-018/019 drafts); opt-in, no profile requires them. */
-export const SPEC_DESIGN_CHECKS = ['spec-trace', 'design-system', 'design-render'] as const;
+export const SPEC_DESIGN_CHECKS = ['spec-trace', 'design-system', 'design-render', 'design-slop'] as const;
 export type GateCheck = 'secret-scan' | 'coverage' | 'dependency-audit' | (typeof BASE_CHECKS)[number] | (typeof SPEC_DESIGN_CHECKS)[number];
 
 export interface GateDefinition {
@@ -244,6 +244,14 @@ export const GATES: readonly GateDefinition[] = [
     timeoutMs: 2 * MINUTE,
   }),
   gate({
+    id: 'gate.design-slop',
+    category: 'accessibility',
+    title: 'Design source checks: no generic generated-UI patterns (P2) and no accessibility barriers in source (P1); P3 findings reported as advice',
+    support: 'built-in',
+    check: 'design-slop',
+    timeoutMs: MINUTE,
+  }),
+  gate({
     id: 'gate.deployment-readiness',
     category: 'deployment-readiness',
     title: 'Deployment readiness',
@@ -251,6 +259,14 @@ export const GATES: readonly GateDefinition[] = [
     requires: ['gate.build', 'gate.unit-tests', 'gate.security-scan'],
     timeoutMs: 0,
   }),
+  // Spec intelligence gates (src/quality/spec-gates.ts): read files only, opt-in, routed by id.
+  gate({ id: 'gate.spec-quality', category: 'documentation', title: 'Spec quality: every locked spec scores at least 80 on the readiness checks, with no contradiction', support: 'built-in', threshold: 80, timeoutMs: MINUTE }),
+  gate({ id: 'gate.spec-contracts', category: 'documentation', title: 'Spec contracts: every contract a locked spec names exists and parses (OpenAPI, JSON Schema, GraphQL, protobuf)', support: 'built-in', timeoutMs: MINUTE }),
+  gate({ id: 'gate.spec-tasks', category: 'documentation', title: 'Spec tasks: every task is recorded done with its files present; a blocked task fails', support: 'built-in', timeoutMs: MINUTE }),
+  // Runtime verification gates (src/quality/runtime-gates.ts, P2): opt-in, routed by id.
+  gate({ id: 'gate.contract-compat', category: 'integration', title: 'Contract compatibility: no breaking change to an OpenAPI, JSON Schema or GraphQL contract since the base commit', support: 'built-in', timeoutMs: 2 * MINUTE }),
+  gate({ id: 'gate.runtime-journey', category: 'e2e', title: 'User journeys in a headless browser: every step passes, with no console error, uncaught exception or failed request', support: 'built-in', timeoutMs: 5 * MINUTE }),
+  gate({ id: 'gate.spec-change', category: 'documentation', title: 'Spec changes: every active change proposal passes review and its lock still matches the change and the living spec', support: 'built-in', timeoutMs: MINUTE }),
 ];
 
 export function gateById(id: string): GateDefinition | undefined {

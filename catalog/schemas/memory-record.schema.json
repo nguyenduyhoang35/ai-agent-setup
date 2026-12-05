@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-agent-setup:contracts:v1:memory-record",
+  "title": "Project memory record",
+  "description": "One anti-pattern, decision or convention of the project (.ai-agent-setup/memory/<id>.json). Versions are append-only: a proposal, each decision, revision and rollback adds one. Only an approved current version reaches an agent, as advice; memory never changes code or decides a gate.",
+  "type": "object",
+  "required": ["schemaVersion", "id", "versions"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": "memory-record/v1" },
+    "id": { "type": "string", "pattern": "^(AP|DEC|CONV)-[0-9]{3,}$" },
+    "versions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/version" } }
+  },
+  "$defs": {
+    "version": {
+      "type": "object",
+      "required": ["version", "kind", "title", "statement", "scope", "evidence", "status", "confidence", "decidedBy", "reason", "at", "from", "signature"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "kind": { "enum": ["anti-pattern", "decision", "convention"] },
+        "title": { "type": "string", "minLength": 1 },
+        "statement": { "type": "string", "minLength": 1 },
+        "scope": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "ref"],
+            "additionalProperties": false,
+            "properties": {
+              "type": { "enum": ["run", "commit", "file", "url", "note"] },
+              "ref": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "status": { "enum": ["proposed", "approved", "rejected", "retired"] },
+        "confidence": { "enum": ["low", "medium", "high", null] },
+        "decidedBy": { "type": ["string", "null"], "minLength": 1 },
+        "reason": { "type": ["string", "null"] },
+        "at": { "$ref": "urn:ai-agent-setup:contracts:v1:gate-record#/$defs/timestamp" },
+        "from": { "type": ["integer", "null"], "minimum": 1 },
+        "signature": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["key", "mac"],
+              "additionalProperties": false,
+              "properties": {
+                "key": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+                "mac": { "type": "string", "pattern": "^hmac-sha256:[0-9a-f]{64}$" }
+              }
+            },
+            { "type": "null" }
+          ]
+        }
+      }
+    }
+  }
+}

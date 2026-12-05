@@ -219,4 +219,6 @@ export interface LoadedEntry<T = CatalogEntry> {
   file: string;
   /** Kind implied by the directory the file was found in. */
   directoryKind: EntityKind;
+  /** The installed pack the entry comes from; absent for the bundled catalog. */
+  pack?: string;
 }

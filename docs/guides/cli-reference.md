@@ -58,6 +58,10 @@ Gate commands come from your configuration first, then your `package.json` scrip
 of your stack (see [docs/v2/16](../v2/16-language-packs.md)). A gate with no command, or whose tool is
 missing, is NOT_VERIFIED with the reason and the fix, never PASS.
 
+Runtime verification gates (opt-in): `gate.contract-compat` compares interface contracts with the base
+commit, and `gate.runtime-journey` runs user journeys in headless Chrome. See
+[runtime verification](runtime-verification.md).
+
 Regression gates compare the working tree with the commit it starts from (merge base with
 `origin/HEAD`, `main` or `master`; `gates["<id>"].base` to change): `gate.no-regression` (no test that
 passed there fails, is skipped or disappears), `gate.regression-proof` (a test fails before the
@@ -84,3 +88,42 @@ with a key kept in your configuration directory.
 |---|---|
 | `report [dir]` | Runs by status and integrity, gate pass rate (verified runs only), durations, tokens per host and per accepted outcome; `--since <date>`, `--json`, `--kpi` for every KPI of [docs/v2/09 §6](../v2/09-testing-and-benchmark-strategy.md), measured or NOT_VERIFIED with the reason |
 | `isolation check` | What each isolation profile (`none`, `restricted`, `isolated`) enforces on this machine; exit code 2 when a profile cannot be enforced |
+
+## Project memory and handoff (preview)
+
+| Command | What it does |
+|---|---|
+| `memory propose --kind anti-pattern\|decision\|convention --title … --statement … --scope globs --evidence …` | Propose an entry with evidence (`run:`, `commit:`, `file:`, `url:`, `note:`) |
+| `memory approve\|reject\|retire <id> --by "<name>"`, `memory rollback <id> --to <v> --by "<name>"` | A person's decision (interactive terminal; you type the id back) |
+| `memory revise`, `list`, `show`, `relevant --files`, `check` | New version, listing, history, what an agent receives, evidence check (exit 1 when broken) |
+| `handoff write [--message …]`, `handoff show` | Where work stands for the next session |
+
+Memory is advice only: approved, trusted entries go into `spec context` packages. See the
+[project memory guide](project-memory.md).
+
+## Coding agent hosts (preview)
+
+| Command | What it does |
+|---|---|
+| `hosts list [--json]` | The capability matrix: per host and capability, native / emulated / UNSUPPORTED and how it is known |
+| `hosts show <host> [--json]` | Mechanism, fallback, evidence and source of each capability |
+| `hosts check [--host h,…] [--project dir] [--json]` | Host programs on PATH and host files in the project (read-only) |
+
+`spec agents --host` and `design export --agent` take any host of the matrix (`claude-code`, `codex`,
+`cursor`, `windsurf`, `copilot`, `gemini-cli`, `opencode`, `cline`); with none named they write the
+first four. A host without a rule format is reported as UNSUPPORTED with its fallback (exit 2).
+`run deliver` refuses a host without a delivery adapter with UNSUPPORTED and its fallback. See the
+[hosts guide](hosts.md).
+
+## Catalog packs and explorer (preview)
+
+| Command | What it does |
+|---|---|
+| `pack add <dir \| git+<url>[#ref] \| <registry>:<id>[@v]> --by "<name>" [--grant p] [--digest sha256:…] [--dry-run]` | Fetch, check and, after a person types the pack id, install a pack |
+| `pack update <id> --by "<name>" [--from <source>]`, `pack remove <id>` | Update from the recorded source (only when the pack is approved on this machine; otherwise give `--from`), or remove after a person types the id; both are undone by `rollback`, which never restores an approval |
+| `pack approve <id> --by "<name>"` | Approve an installed pack on this machine after a person reads its files and types the id |
+| `pack list`, `pack verify`, `pack search <registry> [words]` | Installed packs; digest and approval check (exit 1 if either fails); a registry's offer |
+| `explore [words] [--kind] [--domain] [--pack]`, `explore show <id>`, `explore profile <id>` | Search the catalog and installed packs; preview an entry; what a profile installs |
+| `repo index`, `repo status`, `repo map [--mermaid]`, `repo related <file…> [--depth n]` | Import graph (preview): store the index (the only one that writes), check it is current (exit 1 stale, 2 none), modules and cycles, files around a change. See [repo-intelligence.md](repo-intelligence.md) |
+
+See the [packs guide](packs.md).

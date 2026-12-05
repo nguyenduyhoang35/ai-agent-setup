@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { main, type CliIO } from '../../../src/cli/main';
+import { capabilitiesFor } from '../../../src/isolation';
 import { REPO_ROOT } from '../../helpers/v1-cli';
 
 /**
@@ -355,14 +356,14 @@ describe('isolation check and deliver options (W2.2-09)', () => {
     const isolated = await cli(root, ['isolation', 'check', '--isolation', 'isolated']);
     expect(isolated.code).toBe(2);
     expect(isolated.out).toContain('Platforms:');
-    expect(isolated.out).toMatch(/Linux\s+UNSUPPORTED/);
+    expect(isolated.out).toMatch(process.platform === 'linux' ? /Linux\s+(PARTIAL|UNSUPPORTED)/ : /Linux\s+NOT_VERIFIED/);
     expect(isolated.out).toContain('Cannot start with this profile (nothing would run)');
     expect(isolated.out).not.toMatch(/\bSecure\b/);
 
     const json = await cli(root, ['isolation', 'check', '--isolation', 'restricted', '--network', 'deny', '--host', 'codex', '--json']);
     const report = JSON.parse(json.out) as { profile: string; network: { mode: string }; problems: string[] };
     expect(report).toMatchObject({ profile: 'restricted', network: { mode: 'deny-all' } });
-    expect(json.code).toBe(process.platform === 'darwin' ? 0 : 2);
+    expect(json.code).toBe(capabilitiesFor('restricted').profiles.restricted.status === 'SUPPORTED' ? 0 : 2);
 
     const allowlist = await cli(root, ['isolation', 'check', '--network', 'allow:api.example.com']);
     expect(allowlist.code).toBe(2);

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ai-agent-setup:contracts:v1:host-matrix",
+  "title": "Host capability matrix",
+  "description": "What this toolkit does with each coding agent host (hosts list --json): per capability, the toolkit's support (native, emulated, unsupported), the mechanism, the fallback when not native, and how the claim is known.",
+  "type": "object",
+  "required": ["schemaVersion", "capabilities", "hosts"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": "host-matrix/v1" },
+    "capabilities": { "type": "array", "items": { "$ref": "#/$defs/capability" }, "uniqueItems": true },
+    "hosts": { "type": "array", "items": { "$ref": "#/$defs/host" } }
+  },
+  "$defs": {
+    "hostId": { "enum": ["claude-code", "codex", "cursor", "windsurf", "copilot", "gemini-cli", "opencode", "cline"] },
+    "capability": { "enum": ["instructions", "scoped-rules", "skills", "policy-hook", "mcp", "headless-delivery", "structured-events", "token-usage"] },
+    "host": {
+      "type": "object",
+      "required": ["id", "name", "executable", "configPaths", "claims"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/hostId" },
+        "name": { "type": "string", "minLength": 1 },
+        "executable": { "type": ["string", "null"] },
+        "configPaths": { "type": "array", "items": { "type": "string" } },
+        "claims": {
+          "type": "object",
+          "required": ["instructions", "scoped-rules", "skills", "policy-hook", "mcp", "headless-delivery", "structured-events", "token-usage"],
+          "additionalProperties": false,
+          "properties": {
+            "instructions": { "$ref": "#/$defs/claim" },
+            "scoped-rules": { "$ref": "#/$defs/claim" },
+            "skills": { "$ref": "#/$defs/claim" },
+            "policy-hook": { "$ref": "#/$defs/claim" },
+            "mcp": { "$ref": "#/$defs/claim" },
+            "headless-delivery": { "$ref": "#/$defs/claim" },
+            "structured-events": { "$ref": "#/$defs/claim" },
+            "token-usage": { "$ref": "#/$defs/claim" }
+          }
+        }
+      }
+    },
+    "claim": {
+      "type": "object",
+      "required": ["support", "mechanism", "evidence"],
+      "additionalProperties": false,
+      "properties": {
+        "support": { "enum": ["native", "emulated", "unsupported"] },
+        "mechanism": { "type": "string", "minLength": 1 },
+        "fallback": { "type": "string", "minLength": 1 },
+        "evidence": { "enum": ["real-host", "partial-real-host", "generated", "fixture", "documented", "none"] },
+        "source": { "type": "string", "minLength": 1 },
+        "note": { "type": "string" }
+      },
+      "allOf": [
+        { "if": { "properties": { "support": { "enum": ["emulated", "unsupported"] } } }, "then": { "required": ["fallback"] } },
+        { "if": { "properties": { "support": { "const": "unsupported" } } }, "then": { "properties": { "evidence": { "const": "none" } } } },
+        { "if": { "properties": { "evidence": { "not": { "const": "none" } } } }, "then": { "required": ["source"] } }
+      ]
+    }
+  }
+}
